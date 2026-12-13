@@ -69,3 +69,11 @@ pipelines/agent-harness/state/*.tmp
 
 # Playwright MCP scratch output (snapshots, console logs) from browser-testing the site
 .playwright-mcp/
+
+# Generated site outputs (WP-P6) — rebuilt on deploy by .github/workflows/pages.yml
+# via `bash site/build_wiki.sh`. Hand-authored assets (`site/index.html`,
+# `site/data/catalog.json`, `site/build_wiki.sh`, `site/vendor/`) and the
+# local-R `site/pre1961/` export remain tracked.
+site/polities.csv
+site/polities.geojson
+site/wiki/
