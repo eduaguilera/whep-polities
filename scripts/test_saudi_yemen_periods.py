@@ -10,6 +10,8 @@ import unittest
 
 import yaml
 
+from _common import DEAD_STATUS
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -22,7 +24,7 @@ def reporting_period(iso3, year):
         row = yaml.safe_load(text.split("---", 2)[1])
         if (
             row.get("iso3") == iso3
-            and row.get("status") not in {"retired", "superseded"}
+            and row.get("status") not in DEAD_STATUS
             and row.get("start_year", 9999) <= year < row.get("end_year", 0)
         ):
             matches.append(row)
