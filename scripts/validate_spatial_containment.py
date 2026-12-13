@@ -97,7 +97,10 @@ LEGITIMATE_CONTAINERS = frozenset({
     # moved 1959 -> 1960 so that the year 1959, which belonged to no Senegalese polity while
     # 14 mitchell observations were being routed into it, is covered. Same polygon, same
     # containment relationships; only the code changed.
-    "MLI-1890-1960", "SEN-1854-1886", "SEN-1886-1960", "KEN-1891-1894",
+    # MLI-1890-1960 removed 2026-12-13 (issue 654): split into MLI-1890-1919, MLI-1919-1944, and
+    # MLI-1944-1960 under WP-P2; none of the era-accurate polygons contains >=3 contemporaneous
+    # polities of other families.
+    "SEN-1854-1886", "SEN-1886-1960", "KEN-1891-1894",
     "NGA-1886-1914", "ZWE-1891-1900",
     # AEF-1910-1960 added when its polygon was first built: French Equatorial Africa
     # is the union of Gabon, Ubangi-Shari, Chad and Middle Congo, so it necessarily

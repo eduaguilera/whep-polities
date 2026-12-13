@@ -5882,3 +5882,24 @@ Resolves the four remaining open items from [issue 688](https://github.com/eduag
 3. **South Vietnam pre-1954 (10 rows, Mitchell C4 groundnuts 1948–1953 and rubber 1950–1953):** under WP-P5, no pre-1954 South Vietnam polity is invented; South Vietnam (south of the 17th parallel) did not exist before the July 1954 Geneva partition, and both series continue smoothly across 1953→1954 into `RVN-1954-1975` (168,503.26 km²). Routed via two rules in `source_label_item_corrections.csv` and a `back_cast` alias to `RVN-1954-1975`.
 4. **Ghana 1956 (4 rows, Mitchell C1/C2 cassava, maize, millet and sorghum):** `GCT-1919-1956` ends at exclusive 1956, and creating a 1-year `GCT-1956-1957` polity with an identical 239k km² polygon would violate WP-P2's rule against splitting unchanged polygons. Routed via three 1956 item-scoped rules and a `back_cast` alias to `GHA-1957-2025` (238,989.91 km², identical to CShapes 452's post-plebiscite `1956-03-06` polygon).
 
+## wp-p2-border-splits-654
+
+**Date:** 2026-12-13
+**Touched:** MAR-1911-1958, NER-1922-1947, MRT-1920-1960, MLI-1890-1960 (superseded); MAR-1911-1956, MAR-1956-1958, NER-1922-1932, NER-1932-1947, MRT-1920-1944, MRT-1944-1960, MLI-1890-1919, MLI-1919-1944, MLI-1944-1960 (new); MOR-1904-1911, MAR-1958-1975, NER-1911-1922, NER-1947-1960, MRT-1960-1975, MLI-1960-2025, FNA-1912-1956, AOF-1895-1960, GUF-1816-1946 (updated).
+**Sources:** [cshapes-2.0](sources/cshapes-2.0.md), [biger-1995](sources/biger-1995.md), [wikipedia-french-africa-mandates-2026-08-13](sources/wikipedia-french-africa-mandates-2026-08-13.md), [wikipedia-african-colonial-2026-04-15](sources/wikipedia-african-colonial-2026-04-15.md), [wikipedia-self-ref-chain-2026-04-15](sources/wikipedia-self-ref-chain-2026-04-15.md), `data/final/source_stated_areas.csv`.
+**Kind:** proposal
+
+Audited all nine non-Vietnam `>= 5%` rows flagged in issue #654 against standing policy WP-P2 (split only when territorial area shifts by >= 5% AND real data spans both sides of the boundary year) and WP-P4 (match data to the exact territory the source measures).
+
+**Split (4 rows -> 9 era polities, old spanning rows marked `superseded`):**
+- `MAR-1911-1958` -> `MAR-1911-1956` (French Morocco, 350,273 km², 1,246 Layer B rows) + `MAR-1956-1958` (reunified Kingdom of Morocco +6.88%, 374,439 km², 36 Mitchell rows 1956–1957).
+- `NER-1922-1947` -> `NER-1922-1932` (1,181,830 km², 93 Layer B rows) + `NER-1932-1947` (+6.56% / +77,543 km² Dori and Fada N'Gourma from Upper Volta, 1,259,575 km², 155–195 Layer B rows; IIA stated area jumps 1,179,500 -> 1,250,850 km²).
+- `MRT-1920-1960` -> `MRT-1920-1944` (826,249 km², 164 Layer B rows) + `MRT-1944-1960` (+25.67% / +212,115 km² Hodh transfer from French Sudan by decree of 5 July 1944, 1,038,491 km², 48 Layer B rows).
+- `MLI-1890-1960` -> `MLI-1890-1919` (1,736,563 km², 3 Layer B rows), `MLI-1919-1944` (-15.68% Upper Volta detachment, 1,464,416 km², 219 Layer B rows), `MLI-1944-1960` (-14.48% Hodh transfer, 1,252,301 km², 145 Layer B rows). Sub-5% Upper Volta northern-cercles changes (1932 +3.32%, 1947 -3.74%) and 1959 Mali Federation (<365d; Mitchell reports Sudanese Republic alone) are not split. Replaces `MLI-1890-1960` and `MRT-1920-1960` in `AOF-1895-1960`'s partition, eliminating the +272,441 km² Upper Volta double count and clearing `validate_composition_sums.py`'s `SUM_BASELINE`.
+
+**Not split (5 rows):**
+- `GUF-1816-1946` (CShapes 6.406x at 1930 reflects Territoire de l'Inini administrative separation by decree of 6 June 1930, but IIA explicitly states `GUYANE FRANÇAISE` 88,240 km² in 1932–1933 and `GUYANE FRANÇAISE ET ININI` 90,000 km² in 1937, and FAO 1952 states 90,000 km²; splitting onto coastal-only 13,068 km² would violate WP-P4).
+- `AOF-1895-1960` (0 routed Layer B / `whep-normalize` rows before 1902; earliest Layer B row is 1918; CShapes `gwcode=430` ends 1904 with pre-AEF Saharan claims).
+- `SLB-1800-2025` (0 observed rows before 1899; earliest observed data is 1909 in `whep-normalize`, 1937 in Layer B, 1947 in `whep_crops`, 1961 in FAOSTAT).
+- `IDN-1963-1976` (no real border shift inside 1963–1975; West New Guinea transferred de facto 1 May 1963 and CShapes' 1969 step is de jure Act of Free Choice ratification, already settled under issue #23).
+- `LTU-1918-1923` (Lithuania held Vilnius for only ~6 weeks in Aug–Oct 1920; 5 `juan` 1919–1920 rows match Kaunas scale, `whep-normalize` starts 1921, and CShapes 1918 re-includes Klaipėda and overlaps `POL-1920-1921` by 27,970 km²; settled in PR #686).

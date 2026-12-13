@@ -75,12 +75,12 @@ DISPOSITIONS = ("none", "separate_series", "sum_risk")
 
 # Wholes whose parts do not sum to them, with the reason. See the docstring.
 #
-# AOF-1895-1960  sum 4,895,509 km2 against 4,623,068 (1.0589x, +272,441). Not a wrong member
-#                set -- the eight members' UNION equals the AOF polygon to 70 km2. The excess is
-#                MLI-1890-1960's 1905-vintage polygon still containing Upper Volta, which
-#                BFA-1947-1960 also claims: 272,319 km2, 99.999% of BFA. Removing this baseline
-#                requires MLI-1890-1960 to be re-bound or split at 1919/1947, not a registry edit.
-SUM_BASELINE = frozenset({"AOF-1895-1960"})
+# AOF-1895-1960  REMOVED 2026-12-13 (issue 654): previously summed to 4,895,509 km2 against
+#                4,623,068 (1.0589x, +272,441) because MLI-1890-1960 carried the 1905-vintage
+#                polygon still containing Upper Volta (272,319 km2 overlap with BFA-1947-1960).
+#                Splitting MLI-1890-1960 (to MLI-1944-1960) and MRT-1920-1960 (to MRT-1944-1960)
+#                under WP-P2 brought the 8-part sum to 4,622,954 km2 (ratio 1.0000).
+SUM_BASELINE = frozenset()
 
 # Pairs where the part is genuinely inside the whole historically but the polygons do not agree.
 #

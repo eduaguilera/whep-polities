@@ -343,9 +343,14 @@ cat(sprintf("[match] %d rows against %d WHEP polities...\n",
 # codes for dissolved/renamed entities (CSK → F51, RUS pre-1991 → F228,
 # TZA pre-1964 → TAN, etc.); we need those codes to resolve into the
 # `whep_by_iso` index too, not just real ISO3 codes.
-whep$lookup_key <- ifelse(is.na(whep$iso3_code) | whep$iso3_code == "",
-                          sub("-.*", "", whep$polity_code),
-                          whep$iso3_code)
+# Subnational rows recoded to ISO 3166-2 (e.g. `IDN-BA-1800-1949`) intentionally leave
+# `iso3_code` blank so they do not enter their parent country's ISO pool; skip the
+# prefix fallback for `subnational` rows so Bali cannot outspan colonial Dutch East Indies.
+whep$lookup_key <- ifelse(
+  is.na(whep$iso3_code) | whep$iso3_code == "",
+  ifelse(whep$polity_type == "subnational", NA_character_, sub("-.*", "", whep$polity_code)),
+  whep$iso3_code
+)
 whep_by_iso <- split(whep, whep$lookup_key)
 
 # Known historical/modern name pairs — kept here so `match_one` can use them

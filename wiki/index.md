@@ -14,17 +14,17 @@ double the real polity total.)
 
 | Metric | Value |
 |---|---|
-| Polities in the database | 1353 |
-| Polity pages | 1353 |
+| Polities in the database | 1362 |
+| Polity pages | 1362 |
 | Sources ingested | 46 |
-| `status: draft` | 1248 |
+| `status: draft` | 1253 |
 | `status: reviewed` | 59 |
-| `status: superseded` / `retired` | 23 / 23 |
+| `status: superseded` / `retired` | 27 / 23 |
 | Pages with no source citation | 630 |
-| Pages citing biger-1995 | 422 |
-| Open questions (`### oq-`) | 2010 |
+| Pages citing biger-1995 | 429 |
+| Open questions (`### oq-`) | 2011 |
 
-**By continent:** Europe 400 · Africa 294 · Asia 268 · North America 164 · South America 162 · Oceania 62 · World 2
+**By continent:** Europe 400 · Africa 303 · Asia 268 · North America 164 · South America 162 · Oceania 62 · World 2
 
 Regenerate with `python3 scripts/update_wiki_index.py`. The authoritative
 catalog is `data/final/polities_database.csv`; the per-continent notes below
@@ -349,7 +349,7 @@ are a **curated selection**, not a complete listing.
 - [Ghana](polities/gha-1957-2025.md) — `GHA-1957-2025`, draft.
 - [Kenya](polities/ken-1963-2025.md) — `KEN-1963-2025`, reviewed.
 - [Libya](polities/lby-1951-2025.md) — `LBY-1951-2025`, reviewed.
-- [Morocco (to 1958)](polities/mar-1911-1958.md) — `MAR-1911-1958`, draft.
+- [Morocco (to 1958)](polities/mar-1911-1958.md) — `MAR-1911-1958`, superseded.
 - [Morocco (1958-1975)](polities/mar-1958-1975.md) — `MAR-1958-1975`, draft.
 - [Morocco (1975-1979)](polities/mar-1975-1979.md) — `MAR-1975-1979`, reviewed.
 - [Morocco](polities/mar-1979-2025.md) — `MAR-1979-2025`, draft.

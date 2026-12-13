@@ -6,7 +6,7 @@ AEF-1910-1960,TCD-1919-1960,mitchell,1939,1951,French Equat Africa,chad,alias,is
 AOF-1895-1960,BEN-1898-1960,whep-normalize,1959,1959,french west africa (former),french dahomey,alias,alias,0,0,yes
 AOF-1895-1960,BFA-1947-1960,whep-normalize,1959,1959,french west africa (former),french upper volta,alias,alias,0,0,yes
 AOF-1895-1960,CIV-1947-1960,whep-normalize,1959,1959,french west africa (former),french ivory coast,alias,alias,0,0,yes
-AOF-1895-1960,MLI-1890-1960,whep-normalize,1959,1959,french west africa (former),mali,alias,alias,0,0,yes
+AOF-1895-1960,MLI-1944-1960,whep-normalize,1959,1959,french west africa (former),mali,alias,alias,0,0,yes
 AOF-1895-1960,NER-1947-1960,whep-normalize,1959,1959,french west africa (former),french niger,alias,alias,0,0,yes
 AOF-1895-1960,SEN-1886-1960,whep-normalize,1959,1959,french west africa (former),french senegal,alias,alias,0,0,yes
 AOI-1936-1941,ERI-1889-1952,fao1952,1937,1941,Africa Orientale Italiana;Ethiopia;Italian East Africa,eritrea,alias,name,34,66,no
@@ -135,8 +135,8 @@ FMS-1909-1946,MYS-08-1909-1946,whep-normalize,1909,1939,british federated malay 
 FMS-1909-1946,MYS-10-1909-1946,whep-normalize,1909,1939,british federated malay states,british selangor,alias,alias,0,0,yes
 FNA-1912-1956,DZA-1919-1962,fao1952,1934,1955,French North Africa;french north africa,French North Africa Algeria;algeria;french north africa algeria,alias;applied_alias,alias;applied_alias,3,6,yes
 FNA-1912-1956,DZA-1919-1962,whep-normalize,1934,1954,french algeria; french morocco; french tunisia,algeria;french algeria,alias,alias,0,0,yes
-FNA-1912-1956,MAR-1911-1958,fao1952,1934,1955,French North Africa;french north africa,French Morocco;French North Africa Morocco;french morocco;french north africa morocco,alias;applied_alias,alias;applied_alias;name,3,6,yes
-FNA-1912-1956,MAR-1911-1958,whep-normalize,1934,1954,french algeria; french morocco; french tunisia,French Morocco;french morocco,alias,alias,0,0,yes
+FNA-1912-1956,MAR-1911-1956,fao1952,1934,1955,French North Africa;french north africa,French Morocco;French North Africa Morocco;french morocco;french north africa morocco,alias;applied_alias,alias;applied_alias;name,3,6,yes
+FNA-1912-1956,MAR-1911-1956,whep-normalize,1934,1954,french algeria; french morocco; french tunisia,French Morocco;french morocco,alias,alias,0,0,yes
 FNA-1912-1956,TUN-1881-2025,fao1952,1937,1951,French North Africa;french north africa,French North Africa Tunisia;french north africa tunisia;tunisia,alias;applied_alias,alias;applied_alias;name,3,6,yes
 FNA-1912-1956,TUN-1881-2025,whep-normalize,1934,1954,french algeria; french morocco; french tunisia,french tunisia,alias,alias,0,0,yes
 GBM-1895-1946,FMS-1909-1946,whep-normalize,1909,1939,british malaya,british federated malay states,alias,alias,0,0,yes

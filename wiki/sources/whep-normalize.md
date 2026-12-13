@@ -257,7 +257,7 @@ wrong).
 | `spanish rio muni` | subunit | 4 | 1934-1938..1952 | Rio Muni: no polity |
 | `british mauritius: other islands` | subunit | 3 | 1937..1954 | the dependencies of Mauritius (Rodrigues, Agalega, Chagos, St Brandon...) other than the main island: no polity |
 | `british perim: socotra` | subunit | 3 | 1913..1937 | Socotra: no polity |
-| `french morocco (former)` | subunit | 3 | 1958..1960 | 1958-1960 '(former)': the former French zone inside independent Morocco has no polity after MAR-1911-1958 ends |
+| `french morocco (former)` | subunit | 5 | 1956..1960 | 1956-1960 '(former)': the former French zone inside independent Morocco has no polity after MAR-1911-1956 ends (MAR-1956-1958 is reunified Morocco including Northern Spanish Morocco, issue 654) |
 | `portuguese mozambique: nyassa company` | subunit | 3 | 1921-1925..1927 | Nyassa Company territory: no polity |
 | `british mauritius: other islands (excl rodrigues)` | subunit | 2 | 1937..1957 | the dependencies of Mauritius (Rodrigues, Agalega, Chagos, St Brandon...) other than the main island: no polity |
 | `british perim: khuriya muriya` | subunit | 2 | 1937..1947 | Kuria Muria islands: no polity |

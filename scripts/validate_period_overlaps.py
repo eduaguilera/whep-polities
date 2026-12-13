@@ -122,9 +122,13 @@ BASELINE_CROSS_FAMILY = frozenset({
     # and AOF ran to 1960 throughout, so both rows genuinely cover both spans.
     ("AOF-1895-1960", "BFA-1919-1932"),                 #  13y 1919-1932
     ("AOF-1895-1960", "BFA-1947-1960"),                 #  13y 1947-1960
-    ("AOF-1895-1960", "MRT-1920-1960"),                 #  40y 1920-1960
+    # MRT-1920-1960 split at 1944 and NER-1922-1947 split at 1932 on 2026-12-13 (issue 654, WP-P2);
+    # the federation overlap is unchanged, now spanning each constituent era period.
+    ("AOF-1895-1960", "MRT-1920-1944"),                 #  24y 1920-1944
+    ("AOF-1895-1960", "MRT-1944-1960"),                 #  16y 1944-1960
     ("AOF-1895-1960", "NER-1911-1922"),                 #  11y 1911-1922
-    ("AOF-1895-1960", "NER-1922-1947"),                 #  25y 1922-1947
+    ("AOF-1895-1960", "NER-1922-1932"),                 #  10y 1922-1932
+    ("AOF-1895-1960", "NER-1932-1947"),                 #  15y 1932-1947
     ("AOF-1895-1960", "NER-1947-1960"),                 #  13y 1947-1960
     # Pakistan and East Pakistan/Bangladesh: one state until 1971, two after, with the
     # BGD polygon inside PAK's for the pre-1971 rows.

@@ -50,11 +50,11 @@
   "cow_code",
   "wiki_status"
  ],
- "identity_sha256": "6c837cc60e720034f193a9cccbc0975acce86ee212ff36a8e7c090497d2941cd",
+ "identity_sha256": "22ffabf2ce42fa8161f5a4991e4899422399e59e67bb710fd88e572ee960b453",
  "counts": {
-  "total": 1353,
-  "live": 1307,
-  "dead": 46
+  "total": 1362,
+  "live": 1312,
+  "dead": 50
  },
  "dead_status": [
   "retired",
@@ -89,9 +89,13 @@
   "IND-1800-1893",
   "IRQ-1921-2025",
   "ITA-1861-1919",
+  "MAR-1911-1958",
+  "MLI-1890-1960",
   "MNE-1913-1915",
   "MOR-1904-1956",
   "MOR-1956-1958",
+  "MRT-1920-1960",
+  "NER-1922-1947",
   "PER-1825-1909",
   "PRY-1811-1938",
   "RAFR-1850-2021",
@@ -213,7 +217,7 @@
  },
  "label_alias_map": {
   "path": "data/final/label_alias_map.csv",
-  "sha256": "4bd95cfe3e84c394905548baf890e6b8183bcc162e4f6a08978e3413fe0c9660",
+  "sha256": "f83b81e085e6e9c9846d086013d5468b30ca1a7a68a782b839de74620347e128",
   "aliases": 3303,
   "labels": 1807,
   "sources": [
@@ -255,7 +259,7 @@
  },
  "label_item_corrections": {
   "path": "data/final/source_label_item_corrections.csv",
-  "sha256": "69bd4738946a42c9ae9aadfbebd66587ab3a83db392b468ebe59f87b5e736f45",
+  "sha256": "f0cf32dfac0b5dfa3dffdd011c808dc414be9486ffcfb8a55b7e2f8a4d6cde53",
   "rules": 134,
   "observed_rows": 1589,
   "scoped_rules": 27,
@@ -269,8 +273,8 @@
  },
  "stated_area_basis": {
   "path": "data/final/source_stated_area_basis.csv",
-  "bases": 432,
-  "polities": 302,
+  "bases": 433,
+  "polities": 303,
   "sources": [
    "fao",
    "iia"
@@ -1726,7 +1730,8 @@
   "MAN-1932-1945",
   "MAN-1945-1950",
   "MAN-1950-1955",
-  "MAR-1911-1958",
+  "MAR-1911-1956",
+  "MAR-1956-1958",
   "MAR-1958-1975",
   "MAR-1975-1979",
   "MAR-1979-2025",
@@ -1772,7 +1777,9 @@
   "MHL-1874-2025",
   "MKD-1991-2025",
   "MKY-1918-1962",
-  "MLI-1890-1960",
+  "MLI-1890-1919",
+  "MLI-1919-1944",
+  "MLI-1944-1960",
   "MLI-1960-2025",
   "MLT-1800-2025",
   "MMR-1800-1826",
@@ -1793,7 +1800,8 @@
   "MOZ-1800-1891",
   "MOZ-1891-1975",
   "MOZ-1975-2025",
-  "MRT-1920-1960",
+  "MRT-1920-1944",
+  "MRT-1944-1960",
   "MRT-1960-1975",
   "MRT-1975-1979",
   "MRT-1979-2025",
@@ -1830,7 +1838,8 @@
   "NCL-1800-2025",
   "NDB-1823-1894",
   "NER-1911-1922",
-  "NER-1922-1947",
+  "NER-1922-1932",
+  "NER-1932-1947",
   "NER-1947-1960",
   "NER-1960-2025",
   "NFK-1914-2025",
