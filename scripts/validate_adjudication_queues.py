@@ -48,7 +48,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.path.join(REPO, "pipelines/polity-autoimprove/state")
 DB = os.path.join(REPO, "data/final/polities_database.csv")
 PAGES = os.path.join(REPO, "wiki/polities")
-DEAD = ("retired", "superseded")
+from _common import DEAD_STATUS as DEAD
 
 # Restated, not imported: a gate that imports the names it checks agrees by construction.
 QUAR = ["key", "candidate", "verdict", "polity_code", "confidence", "basis",

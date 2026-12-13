@@ -62,7 +62,7 @@ CSV_PATH = os.path.join(REPO, "data/final/polities_database.csv")
 # `superseded` rows as LIVE -- 728 against the repo convention's 708 -- and any
 # name it flagged where one member was superseded was an artifact of that, not an
 # ambiguity a data source could ever hit.
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 BASELINE_PATH = os.path.join(
     REPO, "scripts/validate_live_name_ambiguity_baseline.txt"
 )

@@ -20,7 +20,7 @@
 #
 # Env:
 #   WHEP_REPO  path to a WHEP checkout (pins cache + area registry).
-#              Default /home/usuario/WHEP.
+#              Default ~/WHEP.
 
 # Rscript --vanilla starts in the C locale; area names are UTF-8 (Türkiye,
 # Côte d'Ivoire), so string handling needs a UTF-8 locale.
@@ -36,7 +36,7 @@ suppressMessages({
 args <- commandArgs(trailingOnly = TRUE)
 apply_aliases <- !("--no-apply" %in% args)
 
-whep_repo <- Sys.getenv("WHEP_REPO", unset = "/home/usuario/WHEP")
+whep_repo <- path.expand(Sys.getenv("WHEP_REPO", unset = "~/WHEP"))
 # Refuses to write a crosswalk naming a polity code data cannot be routed to (issue 17).
 source(file.path("pipelines", "lib", "orphan_guard.R"))
 pipe_dir <- file.path("pipelines", "faostat-era-matching")

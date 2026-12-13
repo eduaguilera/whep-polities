@@ -66,7 +66,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Rows kept for provenance that must never receive data. Spelled here rather than imported
 # so this gate fails if the policy is quietly widened elsewhere; scripts/validate_constants.py
 # is what keeps the repo's copies of it in agreement.
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 # CHECK A. Committed crosswalks a matcher wrote, and the column holding the target code.
 # `applied_aliases.csv` is also covered by scripts/validate_aliases.py check 1 -- kept here

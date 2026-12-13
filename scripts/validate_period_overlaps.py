@@ -94,7 +94,7 @@ POLITIES = os.path.join(REPO, "data/final/polities_database.csv")
 SUCCESSOR_MAP = os.path.join(REPO, "data/final/iso3_successor_map.csv")
 MANIFEST = os.path.join(REPO, "data/final/polities_manifest.json")
 
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 # Each entry is the pair of codes, sorted, that may overlap. See the docstring.
 BASELINE = frozenset({

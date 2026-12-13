@@ -43,7 +43,7 @@ from collections import defaultdict
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLITIES = os.path.join(REPO, "data/final/polities_database.csv")
 
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 BASELINE = frozenset({
     # Both pairs removed 2026-08-05, fixed rather than accepted:

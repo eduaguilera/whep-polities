@@ -128,7 +128,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data/final/polities_database.csv")
 DEST = os.path.join(REPO, "data/final/iso3_successor_map.csv")
 
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 FIRST_YEAR, LAST_YEAR = 1850, 2025
 MAX_DEPTH = 6
 

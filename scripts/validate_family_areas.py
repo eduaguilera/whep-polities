@@ -38,7 +38,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLITIES_CSV = os.path.join(REPO, "data/final/polities_database.csv")
 POLITIES_GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
 
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 # Family periods whose area is legitimately out of scale. See the docstring.
 #

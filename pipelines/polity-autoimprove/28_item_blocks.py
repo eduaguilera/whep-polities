@@ -52,12 +52,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 STATE = os.path.join(HERE, "state")
 OUT = os.path.join(STATE, "item_blocks.csv")
-DEFAULT_PANEL = os.path.expanduser(os.environ.get("WHEP_LAYER_B") or os.environ.get("WHEP_LAYERB")
-    # ONE PANEL, EITHER SPELLING (issue 629). Two names were in use -- WHEP_LAYERB in
-    # 01_match_and_findings.py and extdata.py, WHEP_LAYER_B in the other 17 tools -- so
-    # neither redirected the whole pipeline and setting one left stage 01 matching against
-    # a different panel than the analysis stages measured.
-    or "~/Nextcloud/whep/layer_b/consolidated_layer_b.parquet")
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extdata
+
+DEFAULT_PANEL = extdata.LAYER_B
 
 # Four distinct items sharing one value. Three would admit real coincidences among small producers --
 # a country reporting 1,000 head of three different animals is unremarkable -- and the observed blocks

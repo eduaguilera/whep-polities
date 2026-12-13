@@ -25,15 +25,15 @@ arg_value <- function(name, default = NULL) {
 }
 
 default_whep_repo <- function() {
-  candidates <- c(
-    path.expand("~/refactor/polities-database"),
-    path.expand("~/WHEP")
-  )
-  hit <- candidates[dir.exists(candidates)]
-  if (!length(hit)) {
-    stop("Could not find WHEP checkout. Pass --whep-repo=/path/to/WHEP.")
+  env_repo <- Sys.getenv("WHEP_REPO", unset = "")
+  if (nzchar(env_repo)) {
+    return(path.expand(env_repo))
   }
-  hit[[1]]
+  candidate <- path.expand("~/WHEP")
+  if (dir.exists(candidate)) {
+    return(candidate)
+  }
+  stop("Could not find WHEP checkout. Set WHEP_REPO or pass --whep-repo=/path/to/WHEP.")
 }
 
 script_file <- grep("^--file=", commandArgs(FALSE), value = TRUE)

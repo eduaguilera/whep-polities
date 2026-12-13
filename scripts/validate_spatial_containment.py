@@ -41,7 +41,7 @@ import pandas as pd
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
 EQUAL_AREA = "ESRI:54034"
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 # Polities that legitimately contain others, because they WERE the larger entity:
 # empires containing their possessions, colonial federations containing their

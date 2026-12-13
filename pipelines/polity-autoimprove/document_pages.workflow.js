@@ -13,7 +13,7 @@ export const meta = {
 // assertion-verification pipeline reads when judging data matches, so an
 // undocumented page propagates uncertainty into every verdict that touches it.
 const A = (typeof args === 'string') ? JSON.parse(args) : (args || {})
-const repo = A.repo || '/home/usuario/whep-polities'
+const repo = A.repo || (typeof process !== 'undefined' && process.env && process.env.WHEP_POLITIES_REPO) || (typeof __dirname !== 'undefined' ? `${__dirname}/../..` : '.')
 const codes = Array.isArray(A.codes) ? A.codes : []
 const M = { model: 'sonnet', effort: 'medium' }
 

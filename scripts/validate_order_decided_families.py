@@ -58,7 +58,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data/final/polities_database.csv")
 ALIAS_PATH = os.path.join(REPO, "pipelines/polity-autoimprove/state/applied_aliases.csv")
 
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 FIRST_YEAR, LAST_YEAR = 1800, 2025
 
 # (iso, candidate codes) -> why order decides, and what was done about it.

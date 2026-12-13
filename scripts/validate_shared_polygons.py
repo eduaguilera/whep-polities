@@ -94,7 +94,7 @@ CSV = os.path.join(REPO, "data/final/polities_database.csv")
 GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
 FAOSTAT_MAP = os.path.join(REPO, "data/final/faostat_area_polity_map.csv")
 EQUAL_AREA = "ESRI:54034"
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 # The twelve cross-family pairs that DO coexist while sharing a polygon in the
 # consumer's embedded copy, measured on WHEP's data/polities.rda at 603 rows. Every

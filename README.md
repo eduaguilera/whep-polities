@@ -44,23 +44,7 @@ You don't have to run the fetches if you only want to consume the committed `dat
 
 ## Validation
 
-Thirty-eight checks guard the database, and a thirty-ninth checks the checks -- the
-count matches the `validate_*`/`crosscheck_*`/`audit_*` scripts under `scripts/`,
-which is what `selftest_gates.py` enumerates, so it is checkable rather than prose.
-(Counted on 2026-08-13 while adding `validate_year_semantics.py`: the prose said
-thirty-five against a real thirty-six, so the sentence claiming to be checkable was
-itself the stale one. It is words, and `selftest_gates` compares script names, not
-numbers.) Most
-Thirty-seven checks guard the database, and a thirty-eighth checks the checks -- the
-count matches the `validate_*`/`crosscheck_*`/`audit_*` scripts under `scripts/`,
-which is what `selftest_gates.py` enumerates, so it is checkable rather than prose.
-(It said thirty-five while `scripts/` held thirty-six, so the recount to thirty-seven on
-2026-08-13 adds one gate and corrects one drift — `selftest_gates` verifies that every
-gate is *named* here, not that the tally in this sentence is right, which is precisely
-why the tally drifted.) Most
-exist because that class of error was **found in the data**, not hypothesised; the
-few marked *(guard)* below hold a property that is true today and would be costly
-to lose. All are worth keeping green:
+Every `validate_*`, `crosscheck_*`, and `audit_*` script under `scripts/` guards the database, and `selftest_gates.py` checks that every one runs in CI, is named here, and fails on an injected defect. Most exist because that class of error was **found in the data**, not hypothesised; the few marked *(guard)* below hold a property that is true today and would be costly to lose. All are worth keeping green:
 
 ```bash
 # the published contract still matches the wiki
@@ -75,7 +59,6 @@ python3 pipelines/polity-autoimprove/44_border_stability.py --check   # did the 
 python3 pipelines/polity-autoimprove/08_source_stated_areas.py --check
 python3 scripts/write_feature_index.py --check
 python3 scripts/write_iso3_successor_map.py --check
-python3 scripts/write_iso3_successor_map.py
 python3 scripts/write_stated_area_basis.py --check   # which territory each source counted, per (polity, source)
 
 # provenance and internal consistency
@@ -90,7 +73,6 @@ python3 scripts/validate_unranged_aliases.py
 python3 scripts/validate_alias_chain_overlaps.py
 python3 scripts/validate_live_name_ambiguity.py
 python3 scripts/validate_local_iso_codes.py
-python3 scripts/crosscheck_matchers.py
 python3 scripts/validate_matcher_fixture.py        # the matching RULES, and 00_intake.py itself, run on a committed synthetic fixture
 python3 scripts/crosscheck_matchers.py            # all three matchers, incl. the pre-1961 R one via its committed crosswalk
 python3 scripts/validate_matcher_orphan_guard.py   # matcher output routes to a live polity, and the matchers refuse to write when it does not

@@ -105,6 +105,9 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import extdata
 ROOT = os.path.dirname(os.path.dirname(HERE))
 STATE = os.path.join(HERE, "state")
 
@@ -120,8 +123,7 @@ ap.add_argument("--nest-frac", type=float, default=0.5,
                 help="a pair nests when the intersection exceeds this share of the SMALLER polygon")
 ap.add_argument("--no-geometry", action="store_true",
                 help="skip the nesting screen (no geopandas / no gpkg available)")
-ap.add_argument("--layer-b", default=os.path.expanduser(
-    "~/Nextcloud/whep/layer_b/consolidated_layer_b.parquet"),
+ap.add_argument("--layer-b", default=extdata.LAYER_B,
     help="the panel the assertions were derived from; needed for the inclusion test")
 ap.add_argument("--additive-units", default="tonnes,ha,heads,1000 tonnes,1000 hectares,"
                 "1000 heads,Bushels,1000 people,Gallons,tons,Tons,hectoliters,1000000 hectares",

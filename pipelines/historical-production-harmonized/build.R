@@ -2,28 +2,35 @@
 
 args <- commandArgs(trailingOnly = TRUE)
 
-layer_b_path <- if (length(args) >= 1L) {
-  path.expand(args[[1]])
-} else {
-  "/home/usuario/Nextcloud/whep/layer_b/consolidated_layer_b.parquet"
-}
-matches_path <- if (length(args) >= 2L) {
-  path.expand(args[[2]])
-} else {
-  "/home/usuario/whep-polities/pipelines/polity-autoimprove/state/matched_rows.parquet"
-}
-out_dir <- if (length(args) >= 3L) {
-  path.expand(args[[3]])
-} else {
-  "/home/usuario/Nextcloud/whep/historical_production_harmonized"
-}
-
 file_arg <- grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
 script_dir <- if (length(file_arg)) {
   dirname(normalizePath(sub("^--file=", "", file_arg[[1L]])))
 } else {
   file.path(getwd(), "pipelines/historical-production-harmonized")
 }
+repo_root <- normalizePath(file.path(script_dir, "..", ".."), mustWork = FALSE)
+nextcloud_dir <- path.expand(Sys.getenv("WHEP_NEXTCLOUD_DIR", unset = "~/Nextcloud"))
+whep_repo <- path.expand(Sys.getenv("WHEP_REPO", unset = "~/WHEP"))
+
+layer_b_env <- Sys.getenv("WHEP_LAYER_B", unset = Sys.getenv("WHEP_LAYERB", unset = ""))
+layer_b_path <- if (length(args) >= 1L) {
+  path.expand(args[[1]])
+} else if (nzchar(layer_b_env)) {
+  path.expand(layer_b_env)
+} else {
+  file.path(nextcloud_dir, "whep", "layer_b", "consolidated_layer_b.parquet")
+}
+matches_path <- if (length(args) >= 2L) {
+  path.expand(args[[2]])
+} else {
+  file.path(repo_root, "pipelines", "polity-autoimprove", "state", "matched_rows.parquet")
+}
+out_dir <- if (length(args) >= 3L) {
+  path.expand(args[[3]])
+} else {
+  file.path(nextcloud_dir, "whep", "historical_production_harmonized")
+}
+
 source(file.path(script_dir, "R", "resolve_collapse_groups.R"))
 # The tracked resolution table describes the real panel; an explicit-argument run over another
 # panel still writes its outputs but leaves the record alone unless asked.
@@ -31,7 +38,7 @@ write_tracked_state <- length(args) < 2L || nzchar(Sys.getenv("WHEP_WRITE_COLLAP
 
 if (!requireNamespace("whep", quietly = TRUE)) {
   if (requireNamespace("pkgload", quietly = TRUE)) {
-    pkgload::load_all("/home/usuario/WHEP-polities-reconcile", quiet = TRUE)
+    pkgload::load_all(whep_repo, quiet = TRUE)
   } else {
     stop("Package `whep` is not available and `pkgload` is not installed.")
   }

@@ -89,7 +89,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB = os.path.join(REPO, "data/final/polities_database.csv")
 ALIAS = os.path.join(REPO, "data/final/label_alias_map.csv")
 SUCCESSOR_MAP = os.path.join(REPO, "data/final/iso3_successor_map.csv")
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 CODE_RE = re.compile(r"^(.*)-(\d{4})-(\d{4})$")
 
 # (earlier_code, later_code) pairs with a known gap between them. See the docstring:

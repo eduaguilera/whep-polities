@@ -96,7 +96,7 @@ PIN_TOLERANCE = 0.02  # 2%
 # known source defect from a repair that regressed.
 UNREPAIRABLE: dict[str, str] = {}
 
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 
 def main() -> int:
