@@ -131,24 +131,6 @@ WIKI_DIR = os.path.join(REPO, "wiki/polities")
 CEILING = 2025
 from _common import DEAD_STATUS
 
-# --- A: targets that name no row in the database -----------------------------------------
-# Every one of these names a real historical entity that simply has no row yet. They are NOT
-# typos -- the 9 that were typos were repaired in the same change that added this gate, each
-# resolved by the database's own convention that a predecessor ends exactly where its row
-# begins. Creating these polities is tracked separately; until then the reference records an
-# intent that the database cannot yet satisfy, which is better than deleting it and losing
-# the fact that the predecessor existed.
-BASELINE_DEAD = {
-    # EMPTIED 2026-09-24 (7 -> 0). Each entry was repointed at the row that exists or removed:
-    #   CZN-1903-1979 pred PAN-1800-1979  -> COL-1830-1903 (the isthmus was Colombian until 1903)
-    #   HUN-1920-1938 pred HUN-1919-1920  -> HUN-1918-1920 (which already named HUN-1920-1938)
-    #   BRL-1945-1949 succ EBL-1949-1990  -> F77-1949-1990 (East Berlin had no row of its own)
-    #   CAN-1948-2025 pred CAN-1866-1948  -> CAN-1886-1948 (dead to dead, as before, but real)
-    #   BRL-1938-1945 pred BRL-1920-1938, SYR-1920-1922 pred SYR-1918-1920 and
-    #   TNGU-1920-1949 pred GNGU-1884-1914 -> removed; each page now says in prose which entity
-    #   preceded it and that it has no row. The missing polities stay recorded on those pages.
-}
-
 # --- D: rows at the ceiling that declare a successor ---------------------------------------
 # Only LIVE rows are reported. These three are dead rows using `successor:` for SUPERSESSION
 # -- "the finer rows that replaced me" -- which is a real convention in this database even
@@ -305,10 +287,8 @@ def main() -> int:
         for t in links(r.get(f))
         if t not in by
     }
-    for key in sorted(dead - set(BASELINE_DEAD)):
+    for key in sorted(dead):
         problems.append(f"DEAD TARGET: {key[0]} {key[1]} -> {key[2]} names no row in the database")
-    for key in sorted(set(BASELINE_DEAD) - dead):
-        stale.append(f"BASELINE_DEAD {key} no longer reproduces -- remove it")
 
     # B -------------------------------------------------------------------------------------
     for r in rows:
@@ -453,7 +433,7 @@ def main() -> int:
     print(f"rows: {len(rows)}")
     print(f"pages claiming to replace themselves: {len(self_replacing)}")
     print(f"chain edges: {sum(len(links(r.get(f))) for r in rows for f in ('predecessor', 'successor')):,}")
-    print(f"dead targets: {len(dead)} ({len(BASELINE_DEAD)} baselined)")
+    print(f"dead targets: {len(dead)}")
     print(f"cycles: {len(cycles)}")
     print(f"ceiling rows declaring a successor: {len(ceiling)} ({len(BASELINE_CEILING)} baselined, all dead)")
     print(f"broken page links: {len(broken)} ({len(BASELINE_LINKS)} baselined)")

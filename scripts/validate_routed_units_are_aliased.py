@@ -60,10 +60,6 @@ POLDB = os.path.join(REPO, "data/final/polities_database.csv")
 # back_cast says the values are a reconstruction, unroutable says no territory existed.
 ROUTED = ("matched", "proposed")
 
-# Units knowingly left without an alias for part of a routed span, each with the reason.
-# Bidirectional: a new one fails, and a resolved one must be removed or this fails too.
-BASELINE = {}
-
 
 def extra_page_codes(raw: str) -> list[str]:
     """Polity codes of a unit's second and later eras, from the ledger's `extra_pages`.
@@ -162,19 +158,10 @@ def main() -> int:
                 problems.append((r["country"], r["unit_id"], r.get("admin_name") or "",
                                  min(missing), max(missing), len(missing), codes[0]))
 
-    live = {p[1] for p in problems}
-    stale = sorted(set(BASELINE) - live)
-    if stale:
-        print(f"FAIL: {len(stale)} baseline entr(ies) no longer needed -- remove them:")
-        for unit in stale:
-            print(f"  {unit}: {BASELINE[unit]}")
-        return 1
-
-    unbaselined = [p for p in problems if p[1] not in BASELINE]
-    if unbaselined:
-        print(f"FAIL: {len(unbaselined)} routed unit(s) whose data cannot reach the polity "
+    if problems:
+        print(f"FAIL: {len(problems)} routed unit(s) whose data cannot reach the polity "
               f"they were routed to\n")
-        for country, unit, name, lo, hi, n, code in sorted(unbaselined, key=lambda p: -p[5]):
+        for country, unit, name, lo, hi, n, code in sorted(problems, key=lambda p: -p[5]):
             print(f"  {unit:24} ({country}) {lo}-{hi}, {n} year(s) with no alias")
             print(f"      routed to {code}, which is alive for those years; the label "
                   f"{unit!r} / {name!r} resolves to nothing there")
@@ -182,12 +169,11 @@ def main() -> int:
               "decision, the page and the polity all exist and no data arrives -- and every "
               "report keyed on the polity still looks complete. Add the rule to "
               "pipelines/polity-autoimprove/state/applied_aliases.csv and regenerate with "
-              "scripts/write_label_alias_map.py, or baseline it here with the reason.")
+              "scripts/write_label_alias_map.py.")
         return 1
 
     print(f"PASS: every routed year of {checked} unit(s) with a matched/proposed coverage "
-          f"segment resolves to the polity it was routed to "
-          f"({len(BASELINE)} baselined)")
+          f"segment resolves to the polity it was routed to")
     return 0
 
 

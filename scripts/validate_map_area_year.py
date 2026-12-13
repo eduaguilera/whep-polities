@@ -68,18 +68,6 @@ DB = os.path.join(REPO, "data/final/polities_database.csv")
 EDGES = os.path.join(REPO, "data/final/polity_containment.csv")
 from _common import DEAD_STATUS
 
-# (area_code, year) pairs known to have two live answers. See the module docstring.
-#
-# EMPTY, and both entries it used to hold were removed after the data was fixed rather than
-# after the convention was argued:
-#   ("240", 1917) cleared 2026-08-05 by the Group A alias clip (issue 90) -- the outgoing row
-#                 stopped claiming 1917, which its successor covers.
-#   ("205", 1975) cleared 2026-08-11 by the match.R registry fix (553d9b5).
-# Measured on 2026-08-13 over 297 mappings: 0 ambiguous (area, year) pairs. Kept as an empty
-# frozenset rather than deleted so the arm below still names any regression, and frozenset
-# rather than {} because an emptied bare set literal is a dict.
-BASELINE = frozenset()
-
 
 def live_polity_codes() -> set:
     with open(DB, encoding="utf-8") as fh:
@@ -315,16 +303,11 @@ def main() -> int:
             f"coverage but no longer does — remove it from BASELINE_YEAR_END_PAST_COVERAGE"
         )
 
-    for key in sorted(set(observed) - BASELINE):
+    for key in sorted(observed):
         codes = ", ".join(observed[key])
         problems.append(
             f"NEW ambiguity: area {key[0]} year {key[1]} resolves to {codes} — "
             f"a consumer joining on year containment picks by row order"
-        )
-    for key in sorted(BASELINE - set(observed)):
-        problems.append(
-            f"area {key[0]} year {key[1]} is baselined as ambiguous but no longer is — "
-            f"remove it from BASELINE in this script"
         )
 
     if problems:

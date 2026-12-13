@@ -54,6 +54,8 @@ import os
 import re
 import sys
 
+from _common import load_baseline
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASIS = os.path.join(REPO, "pipelines/polity-autoimprove/state/territory_basis.csv")
 PAGES = os.path.join(REPO, "wiki/polities")
@@ -63,20 +65,6 @@ BASELINE_PATH = os.path.join(REPO, "scripts/validate_page_depth_baseline.txt")
 # citations". Kept identical so the gate measures the thing the issue named.
 BYTE_FLOOR = 2600
 CITE = re.compile(r"\]\(\.\./sources/")
-
-
-def load_baseline() -> set:
-    """Codes accepted as stubs today. Inline comments carry WHY, which is the useful
-    part of the file, so they are stripped rather than treated as codes."""
-    if not os.path.exists(BASELINE_PATH):
-        return set()
-    codes = set()
-    with open(BASELINE_PATH, encoding="utf-8") as fh:
-        for line in fh:
-            text = line.split("#", 1)[0].strip()
-            if text:
-                codes.add(text)
-    return codes
 
 
 def page_depth(code: str):
@@ -108,7 +96,7 @@ def main() -> int:
         print("FAIL: territory_basis.csv is empty")
         return 1
 
-    baseline = load_baseline()
+    baseline = load_baseline(BASELINE_PATH)
     receiving, stubs, missing_page = {}, {}, []
     for row in basis:
         code = (row.get("polity_code") or "").strip()

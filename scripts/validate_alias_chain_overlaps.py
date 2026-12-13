@@ -48,6 +48,8 @@ import os
 import sys
 from collections import defaultdict
 
+from _common import load_baseline
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALIAS_MAP = os.path.join(REPO, "data/final/label_alias_map.csv")
 
@@ -60,17 +62,6 @@ ALIAS_MAP = os.path.join(REPO, "data/final/label_alias_map.csv")
 BASELINE_PATH = os.path.join(
     REPO, "scripts/validate_alias_chain_overlaps_baseline.txt"
 )
-
-
-def load_baseline() -> set:
-    if not os.path.exists(BASELINE_PATH):
-        return set()
-    with open(BASELINE_PATH, encoding="utf-8") as fh:
-        return {
-            line.strip()
-            for line in fh
-            if line.strip() and not line.startswith("#")
-        }
 
 
 def main() -> int:
@@ -125,7 +116,7 @@ def main() -> int:
     print(f"(label, source) chains with more than one alias: {multi}")
     print(f"chains whose consecutive ranges touch: {len(overlapping)}")
 
-    baseline = load_baseline()
+    baseline = load_baseline(BASELINE_PATH)
     problems = []
     new = sorted(set(overlapping) - baseline)
     if new:

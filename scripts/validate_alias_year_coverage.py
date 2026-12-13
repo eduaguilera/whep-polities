@@ -68,6 +68,8 @@ import csv
 import os
 import sys
 
+from _common import load_baseline
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALIAS = os.path.join(REPO, "data/final/label_alias_map.csv")
 DB = os.path.join(REPO, "data/final/polities_database.csv")
@@ -77,21 +79,6 @@ BASELINE = os.path.join(REPO, "scripts/validate_alias_year_baseline.txt")
 # ending at the ceiling is not overclaiming anything. Same constant and same reason as
 # validate_map_area_year.py's CEILING. See the module docstring.
 CEILING = 2025
-
-
-def load_baseline() -> set:
-    if not os.path.exists(BASELINE):
-        return set()
-    out = set()
-    with open(BASELINE, encoding="utf-8") as fh:
-        for line in fh:
-            line = line.rstrip("\n")
-            if not line.strip() or line.lstrip().startswith("#"):
-                continue
-            parts = line.split("\t")
-            if len(parts) == 3:
-                out.add(tuple(parts))
-    return out
 
 
 def main() -> int:
@@ -141,7 +128,11 @@ def main() -> int:
             rows_at_risk += n
         observed[key] = (year_end, polity_end, n)
 
-    baseline = load_baseline()
+    baseline = {
+        tuple(parts)
+        for line in load_baseline(BASELINE)
+        if len(parts := line.split("\t")) == 3
+    }
     print(f"{len(aliases)} alias rows, {unknown_target} pointing at no known polity")
     print(f"claiming a year past their polity's coverage: {len(observed)}")
     print(f"observed rows on those aliases: {rows_at_risk:,}")

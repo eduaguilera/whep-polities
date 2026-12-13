@@ -73,15 +73,6 @@ GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
 # Above this, the target is a container rather than the territory the source observed.
 MAX_RATIO = 3.0
 
-# (unit_id, start_year, end_year, target) knowingly matched to a container. Empty since issue
-# 657 was resolved: the 25 segments baselined here (Italian NUTS regions, CHL-LI, COL-GUAVIARE,
-# MEX-BAJACALIFORNIA, ARG-SANTACRUZ, and three Australian colonies' 1900) were re-recorded --
-# as `back_cast` to the unit's own modern polity where no era polity of the same territory
-# exists, and as `matched` to the colony itself for the Australian 1900s, whose colonial rows
-# (end_year exclusive, 1901) already covered that year. Keep it empty: a new entry needs a
-# reason the rule above cannot express.
-BASELINE = frozenset()
-
 # The dispositions whose target must be the reporting unit's own territory.
 DISPOSITIONS = ("matched", "back_cast", "proposed")
 
@@ -195,20 +186,12 @@ def main() -> int:
         print("Fix what became unmeasurable, or update EXPECTED_SKIPS (both directions).")
         return 1
 
-    stale = sorted(set(BASELINE) - set(found))
-    if stale:
-        print(f"FAIL: {len(stale)} baseline entr(ies) no longer match a container -- remove them:")
-        for k in stale:
-            print(f"  {k[0]} {k[1]}-{k[2]} -> {k[3]}")
-        return 1
-
-    new = {k: v for k, v in found.items() if k not in BASELINE}
-    if new:
-        kinds = sorted({v[3] for v in new.values()})
-        print(f"FAIL: {len(new)} {'/'.join(f'`{d}`' for d in kinds)} segment(s) name a polity far "
+    if found:
+        kinds = sorted({v[3] for v in found.values()})
+        print(f"FAIL: {len(found)} {'/'.join(f'`{d}`' for d in kinds)} segment(s) name a polity far "
               f"larger than the territory the source reported\n")
         for (unit, lo, hi, target), (ratio, country, page, disp) in sorted(
-                new.items(), key=lambda kv: -kv[1][0]):
+                found.items(), key=lambda kv: -kv[1][0]):
             print(f"  {unit} ({country}) {lo}-{hi} {disp} -> {target}")
             print(f"      {ratio:.1f}x the area of {page}, this unit's own polity. The segment "
                   f"asserts the data is FOR that territory; at this ratio it is a part of it, and "
@@ -219,7 +202,7 @@ def main() -> int:
         return 1
 
     print(f"PASS: every {'/'.join(DISPOSITIONS)} segment names a polity within {MAX_RATIO}x "
-          f"the reporting unit's own territory ({len(BASELINE)} baselined)")
+          f"the reporting unit's own territory")
     return 0
 
 

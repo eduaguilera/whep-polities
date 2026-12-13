@@ -43,11 +43,6 @@ LEDGER = os.path.join(REPO, "pipelines/polity-autoimprove/state/review_ledger.cs
 DB = os.path.join(REPO, "data/final/polities_database.csv")
 from _common import DEAD_STATUS as DEAD
 
-# Rows recorded before this check existed and not yet re-derived. BIDIRECTIONAL: repair one and
-# this gate fails until its entry is deleted, so the list can only shrink.
-# EVERY BASELINE MUST BE A frozenset({...}), NOT A BARE {...}.
-BASELINE_DEAD_KEYS = frozenset()
-
 # Signal B is a CEILING, not a failure list. A polity judged `correct` and LATER superseded by a
 # split was correctly judged at the time -- the verdict is stale, not wrong, and the row still
 # exists. Pinning it stops the class growing while leaving the seven alone. Measured 2026-08-17.
@@ -149,8 +144,6 @@ def main() -> int:
             f"as though nobody had looked at them. If this status is intended, add it to "
             f"LEDGER_STATUSES and say what those four filters should do with it")
     for key, status, last in sorted(dead_key):
-        if key in BASELINE_DEAD_KEYS:
-            continue
         problems.append(
             f"{key} is judged `{status}` (last run {last}) but no such polity exists. A re-span "
             f"renames the code and the ledger keeps the old one, so this verdict describes "
@@ -165,11 +158,6 @@ def main() -> int:
             f"the pinned ceiling of {BASELINE_RETIRED_CORRECT}. Such a verdict was true when it "
             f"was made and is merely stale, so the ceiling exists to stop the class growing "
             f"rather than to condemn the ones already there"
-        )
-    for key in sorted(BASELINE_DEAD_KEYS - {k for k, _s, _l in dead_key}):
-        problems.append(
-            f"{key} is baselined here as a dead ledger key but is not one any more — remove its "
-            f"entry, saying what was re-derived"
         )
 
     if problems:

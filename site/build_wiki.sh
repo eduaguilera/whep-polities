@@ -33,12 +33,15 @@ echo "  $(wc -l < "$SITE_DIR/polities.csv") rows → site/polities.csv"
 #      LineStrings and wrap the feature in a GeometryCollection. Skip it.
 #    Antimeridian crossings (CShapes Russia / USA) are handled by the
 #    Python block below.
-ogr2ogr -f GeoJSON /tmp/polities_raw.geojson "$GPKG" 2>/dev/null
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+RAW_GEOJSON="$TMP_DIR/polities_raw.geojson"
+ogr2ogr -f GeoJSON "$RAW_GEOJSON" "$GPKG" 2>/dev/null
 
-python3 - "$SITE_DIR" << 'PYEOF'
+python3 - "$SITE_DIR" "$RAW_GEOJSON" << 'PYEOF'
 import json, sys
 
-site_dir = sys.argv[1]
+site_dir, raw_geojson = sys.argv[1], sys.argv[2]
 
 def ring_area(ring):
     n = len(ring)
@@ -54,7 +57,7 @@ def simplify_ring(ring, max_pts=80):
     if r[0] != r[-1]: r.append(r[0])
     return r
 
-with open('/tmp/polities_raw.geojson') as f:
+with open(raw_geojson) as f:
     data = json.load(f)
 
 # RETIRED AND SUPERSEDED ROWS ARE NOT DRAWN, and they were until 2026-08-10.

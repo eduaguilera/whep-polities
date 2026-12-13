@@ -60,10 +60,6 @@ POLDB = os.path.join(REPO, "data/final/polities_database.csv")
 
 from _common import DEAD_STATUS as DEAD
 
-# Segments knowingly naming no polity, or one absent from the table, each with the reason.
-# Bidirectional: a new one fails, and a resolved one must be removed or this fails too.
-BASELINE = {}
-
 
 def main() -> int:
     if not os.path.exists(LEDGER):
@@ -102,14 +98,7 @@ def main() -> int:
                 elif disp == "back_cast":
                     unnamed.append(where)
 
-    problems = [(w, t) for w, t in unresolved if w not in BASELINE]
-    problems += [(w, "") for w in unnamed if w not in BASELINE]
-    stale = sorted(set(BASELINE) - {w for w, _ in unresolved} - set(unnamed))
-    if stale:
-        print(f"FAIL: {len(stale)} baseline entr(ies) no longer needed -- remove them:")
-        for w in stale:
-            print(f"  {w}: {BASELINE[w]}")
-        return 1
+    problems = list(unresolved) + [(w, "") for w in unnamed]
 
     if problems:
         print(f"FAIL: {len(problems)} coverage segment(s) name no live polity\n")
@@ -124,8 +113,7 @@ def main() -> int:
         print("\nThe unit's own `page_polity_code` in the same row is usually the answer.")
         return 1
 
-    print(f"PASS: all {segments} coverage segment(s) name a live polity where they name one "
-          f"({len(BASELINE)} baselined)")
+    print(f"PASS: all {segments} coverage segment(s) name a live polity where they name one")
     return 0
 
 

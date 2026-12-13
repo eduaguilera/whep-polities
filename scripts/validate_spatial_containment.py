@@ -305,52 +305,6 @@ LEGITIMATE_CONTAINERS = frozenset({
     "IND-1937-1947",
 })
 
-# Containers that are DEFECTS, tracked so the gate stays useful while they are
-# open. Bidirectional: one that stops containing must be removed from this set, so
-# the list shrinks as the polygons are fixed.
-# Empty: issue 45 is FIXED. RUS-1991-2014 carried the USSR polygon because
-# `polygon_feature_year: 1991` matched six CShapes time-steps and the winner was
-# decided by shapefile order; 1992 selects the durable 1991-2014 step and the row now
-# measures 16,882,058 km2 instead of 21,824,142. Kept as an empty frozenset rather
-# than deleted so a regression names the container.
-TRACKED_DEFECTS = frozenset()
-
-# Family pairs whose consecutive polygons do not overlap. Tracked, not accepted.
-# frozenset(...) rather than a bare {...}: when the last entry is removed — which
-# is the goal, once issue 46 is fixed — a bare literal becomes an empty DICT, and
-# `dict - set` raises TypeError. The gate would crash precisely when the data became
-# correct. Found by actually emptying it rather than assuming.
-# Empty: issue 46 is FIXED. IRN-1800-1828 was bound to Cliopatria's "United States
-# of America" and is now bound to "Qajar Dynasty" at 1800, so the two Iran periods
-# overlap as they should. Kept as an empty frozenset rather than deleted so a
-# regression names the pair.
-# EMPTY, AND IT WAS THE GROUPING THAT WAS WRONG RATHER THAN THE DATA.
-#
-# This held two pairs -- IDN-BLB/IDN-JVM and IDN-JVM/IDN-OTH -- with a note explaining that they
-# are a SIMULTANEOUS PARTITION of Indonesia rather than consecutive periods, so 0% overlap is the
-# required outcome and not the mis-binding this check looks for. That note ended: "If a second one
-# appears, teach the check about polity_type instead of adding two more lines here."
-#
-# A second appeared on 2026-08-10 -- MMR-1852-1885 against MMR-LWR-1852-1885, where Lower Burma is
-# built as the COMPLEMENT of Upper Burma, so 0% overlap is again correct by construction. Taking
-# the note's advice, but the property that separates them is not polity_type: it is that the family
-# prefix was being read as `polity_code.split("-")[0]`, which stops at the FIRST hyphen. A polity
-# code is `PREFIX-start-end` and its prefix can itself contain hyphens, so:
-#
-#     MMR-LWR-1852-1885  ->  "MMR"      grouped with Upper Burma, a different territory
-#     IDN-BLB-1949-1951  ->  "IDN"      grouped with Java and the other islands
-#     AZE-SSR-1920-1991  ->  "AZE"
-#
-# Reading it as `rsplit("-", 2)[0]` gives MMR-LWR, IDN-BLB, IDN-JVM, IDN-OTH and AZE-SSR their own
-# families, which is what they are. All 754 codes match `PREFIX-YYYY-YYYY`, so the split is safe,
-# and exactly 5 rows change family -- these five.
-#
-# WHAT THIS COSTS: AZE-1991-2025 and AZE-SSR-1920-1991 are no longer compared, and they arguably
-# ARE the same territory in successive periods. Measured before changing it, they overlap 100% of
-# the smaller, so nothing is being hidden today -- but a future mis-binding on that pair would go
-# unreported. Recorded rather than traded away silently.
-KNOWN_DISCONTINUOUS = frozenset()
-
 ap = argparse.ArgumentParser()
 # KNOWN LIMITATION, measured 2026-07-29. The default of 3 was chosen to keep the
 # baseline reviewable — at >=1 there are 95 containers, at >=2 there are 58, at >=3
@@ -436,20 +390,15 @@ print(f"{len(eq)} live polities with geometry")
 print(f"containers holding >={A.min_contained} contemporaneous polities of other "
       f"families: {len(observed)}")
 
-for code in sorted(observed & TRACKED_DEFECTS):
-    inside = sorted(contains[code])
-    print(f"\n  TRACKED DEFECT {code} contains {len(inside)}: "
-          f"{', '.join(inside[:6])}{' ...' if len(inside) > 6 else ''}")
-
 problems = []
-for code in sorted(observed - LEGITIMATE_CONTAINERS - TRACKED_DEFECTS):
+for code in sorted(observed - LEGITIMATE_CONTAINERS):
     inside = sorted(contains[code])
     problems.append(
         f"NEW container {code} holds {len(inside)} contemporaneous polities of "
         f"other families: {', '.join(inside[:6])}"
         + (" ..." if len(inside) > 6 else "")
     )
-for code in sorted((LEGITIMATE_CONTAINERS | TRACKED_DEFECTS) - observed):
+for code in sorted(LEGITIMATE_CONTAINERS - observed):
     problems.append(
         f"{code} is listed as a container but no longer contains "
         f">={A.min_contained} others — remove it from the list"
@@ -463,7 +412,7 @@ for code in sorted((LEGITIMATE_CONTAINERS | TRACKED_DEFECTS) - observed):
 # polygon_feature_id says so literally) and sits in North America, but the USA in
 # 1815 measured ~1,586,287 km2 against Iran's ~1,621,564 — a ratio of 0.98, so
 # every area-based check passes it. Magnitude cannot detect position.
-# rsplit, not split: a prefix can contain hyphens (MMR-LWR, IDN-BLB). See KNOWN_DISCONTINUOUS.
+# rsplit, not split: a prefix can contain hyphens (MMR-LWR, IDN-BLB).
 eq["prefix"] = eq.polity_code.str.rsplit("-", n=2).str[0]
 discontinuous = []
 for _prefix, fam in eq.groupby("prefix"):
@@ -489,18 +438,9 @@ print(f"\nconsecutive same-family periods overlapping <{A.continuity:.0%}: "
       f"{len(discontinuous)}")
 for a, b, frac in sorted(discontinuous, key=lambda r: r[2]):
     pair = f"{a} / {b}"
-    if pair in KNOWN_DISCONTINUOUS:
-        print(f"  TRACKED DEFECT {pair}  overlap {frac:.0%}")
-    else:
-        problems.append(
-            f"NEW discontinuity {pair}: consecutive periods of one family overlap "
-            f"only {frac:.0%} — one polygon is probably bound to the wrong feature"
-        )
-observed_pairs = {f"{a} / {b}" for a, b, _ in discontinuous}
-for pair in sorted(KNOWN_DISCONTINUOUS - observed_pairs):
     problems.append(
-        f"{pair} is tracked as discontinuous but now overlaps — remove it from "
-        f"KNOWN_DISCONTINUOUS"
+        f"NEW discontinuity {pair}: consecutive periods of one family overlap "
+        f"only {frac:.0%} — one polygon is probably bound to the wrong feature"
     )
 
 if problems:
