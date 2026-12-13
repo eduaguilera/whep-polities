@@ -287,11 +287,11 @@ FIXTURE = (
 # exclusive end year that no alias may claim (1956, 1960). A NEW qualified label in the
 # list is not covered until it is added here.
 QUALIFIED_LABEL_YEARS = (
-    ('australia (excl victoria)', None, "1934-1938"),
+    ('australia (excl victoria)', 'AUS-XVIC-1901-2025', "1934-1938"),
     ('british india (excl burma)', 'IND-1937-1947', "1926-1937"),
     ('british india (excl burma): british provinces', None, "1932-1936"),
     ('british mauritius: other islands (excl rodrigues)', None, "1937 1957"),
-    ('china (incl jehol, manchuria, sikang, sinkiang, taiwan, tibet)', None, "1947"),
+    ('china (incl jehol, manchuria, sikang, sinkiang, taiwan, tibet)', 'CHNT-1947-1949', "1947"),
     ('china (incl manchuria); taiwan', 'CHT-1950-2025', "1953"),
     ('french central african republic (former)', 'CAF-1919-1960', "1948-1952"),
     ('french guinea (former)', 'GIN-1894-1958', "1947-1952"),

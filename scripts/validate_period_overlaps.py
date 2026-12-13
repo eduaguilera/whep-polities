@@ -148,6 +148,11 @@ BASELINE_CROSS_FAMILY = frozenset({
     ("CHN-1913-1914", "TWN-1895-1945"),                 #   1y 1913-1914
     ("CHN-1914-1921", "TWN-1895-1945"),                 #   7y 1914-1921
     ("CHN-1921-1932", "TWN-1895-1945"),                 #  11y 1921-1932
+    # MAN-1907-1921 (Manchuria before 1921, added 2026-12-13, issue #706) sits subnationally
+    # inside Qing/Republic of China under the same issue-400 policy as MAN-1921-1932..MAN-1950-1955.
+    ("CHN-1895-1913", "MAN-1907-1921"),                 #   6y 1907-1913
+    ("CHN-1913-1914", "MAN-1907-1921"),                 #   1y 1913-1914
+    ("CHN-1914-1921", "MAN-1907-1921"),                 #   7y 1914-1921
     # MAN-1921-1932, the Manchuria region before Manchukuo, added 2026-09-24 for mitchell's
     # 1928-1931 regional series (7.0x smaller than China). Subnational inside CHN-1921-1932 by
     # design, under the same issue-400 policy as the 1950-1955 pair below.

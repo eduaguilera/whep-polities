@@ -5903,3 +5903,12 @@ Audited all nine non-Vietnam `>= 5%` rows flagged in issue #654 against standing
 - `SLB-1800-2025` (0 observed rows before 1899; earliest observed data is 1909 in `whep-normalize`, 1937 in Layer B, 1947 in `whep_crops`, 1961 in FAOSTAT).
 - `IDN-1963-1976` (no real border shift inside 1963–1975; West New Guinea transferred de facto 1 May 1963 and CShapes' 1969 step is de jure Act of Free Choice ratification, already settled under issue #23).
 - `LTU-1918-1923` (Lithuania held Vilnius for only ~6 weeks in Aug–Oct 1920; 5 `juan` 1919–1920 rows match Kaunas scale, `whep-normalize` starts 1921, and CShapes 1918 re-includes Klaipėda and overlaps `POL-1920-1921` by 27,970 km²; settled in PR #686).
+
+## whep-normalize-batch-2-2026-12-13
+
+**Date:** 2026-12-13
+**Kind:** ingest
+**Source:** [wikipedia-whep-normalize-2026-12-13](sources/wikipedia-whep-normalize-2026-12-13.md), [whep-normalize](sources/whep-normalize.md)
+**Polities:** 80 new polities (`AUS-XVIC-1901-2025`, `CHNT-1947-1949`, `KEUG-*`, `EGYSYR-1925-1961`, `TCAC-1921-1941`, `KORP-1953-2025`, `KRN-*`, `HIM4-1913-2025`, `TCDCAF-*`, `GABCOG-*`, `AEFXG-1919-1960`, `INDPAK-*`, `UKCD-1800-2025`, `SOMBI-1908-1960`, `CANUSA-1886-1949`, `COM-1886-1946`, `MDGCOM-1886-1960`, `RHOD-1911-1953`, `SYL-1953-1967`, `PYF-MAK-1880-2025`, `KIR-BAN-1900-2025`, `NRUBAN-1900-1952`, `KIR-PHX-1937-2025`, `YEM-PRM-1857-1967`, `YEM-SOC-1886-1967`, `ADCSOC-1886-1967`, `OMN-KM-1854-1967`, `ATF-*`, `ANT-SMSE-1816-2010`, `ANT-SXM-1816-2010`, `BES-SE-1816-2010`, `WIF-1958-1962`, `JAMTCA-1873-1962`, `JAMCYM-1863-1962`, `FWI-1816-2025`, `COKTKL-1926-1965`, `ATGKNA-1937-1960`, `JAMVCT-1937-1962`, `JAMLCA-1937-1962`, `MSRKNA-1937-1960`, `CCKCXR-1888-1958`, `NFL-LAB-1907-1949`, `JHN-1858-2025`, `MDW-1867-2025`, `WKI-1899-2025`, `NZL-CMP-1840-2025`, `PSE-GZ-1948-2025`, `CYR-*`, `TRP-*`, `FEZ-1951-1963`, `LBY-CT-1934-1963`, `LBY-CF-1943-1963`, `ESP-PEN/PENC/XPL-1833-2025`, `DEU-SL/FRZ/BIZ-*`, `BRL-1920-1938`, `GRC-DOD-1947-2025`, `FRA-ALS-*`, `ZAF-CAP-1910-1994`, `MAN-1907-1921`, `DZA-TSD-1902-1957`, `SVB-1900-1925`); re-edged `FRA-67-1919-2025`, `FRA-68-1919-2025`, and `KWA-1905-1945` per WP-P3.
+
+Resolved a second batch of previously unresolved `whep-normalize` territorial pairs (issue #706) using local geodata and exact unions/differences of existing polities, following standing policies WP-P2, WP-P3, WP-P5, and WP-P6b. Added 96 `whep-normalize`-scoped aliases (layer-B routing unchanged).

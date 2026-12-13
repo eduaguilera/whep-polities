@@ -129,6 +129,16 @@ BASELINE_EXPIRED_WINS = frozenset({
     ("CZE-CL-1918-1938", 1938),
     ("CZE-CL-1938-1945", 1945),
     ("GEI-1892-1916", 1916),
+    # Added 2026-12-13 (whep-normalize batch 2, issue #706), same family-unreachable mechanism:
+    # COM-1886-1946, CYR-1934-1943, and TRP-1912-1943 carry iso3: NA so bare COM/LBY ISO routing
+    # cannot land on them while their successors carry iso3 COM/LBY; KORP-1953-2025 is named
+    # "Korean Peninsula (...)" rather than "Korea (...)" so bare pre-1961 "Korea" in 1954/1960
+    # does not land on the combined peninsula aggregate. Explicit whep-normalize aliases route
+    # every boundary year cleanly (year_end <= end_year - 1).
+    ("COM-1886-1946", 1946),
+    ("CYR-1934-1943", 1943),
+    ("KORP-1948-1953", 1953),
+    ("TRP-1912-1943", 1943),
     ("F228-1856-1905", 1905),     # family unreachable
     ("F228-1914-1917", 1917),     # family unreachable
     ("F228-1917-1918", 1918),     # family unreachable
