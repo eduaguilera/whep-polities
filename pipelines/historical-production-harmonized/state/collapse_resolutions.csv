@@ -1244,21 +1244,21 @@ year,polity_code,item_prod_code,item_prod_name,unit,n_candidates,candidates,labe
 1949,LKA-1800-2025,976,Sheep,heads,2,fao1952=55000|mitchell=57000,Ceylon | sri lanka,sheep,fao1952=single|mitchell=single,source_precedence,fao1952,55000
 1950,LKA-1800-2025,976,Sheep,heads,2,fao1952=57000|mitchell=44000,Ceylon | sri lanka,sheep,fao1952=single|mitchell=single,source_precedence,fao1952,57000
 1951,LKA-1800-2025,976,Sheep,heads,2,fao1952=51000|mitchell=73000,Ceylon | sri lanka,sheep,fao1952=single|mitchell=single,source_precedence,fao1952,51000
-1949,MAR-1911-1958,1016,Goats,heads,2,fao1952=6805000|mitchell=7350000,French Morocco | morocco,goats,fao1952=single|mitchell=single,source_precedence,fao1952,6805000
-1950,MAR-1911-1958,1016,Goats,heads,2,fao1952=7350000|mitchell=8002000,French Morocco | morocco,goats,fao1952=single|mitchell=single,source_precedence,fao1952,7350000
-1951,MAR-1911-1958,1016,Goats,heads,2,fao1952=8002000|mitchell=9975000,French Morocco | morocco,goats,fao1952=single|mitchell=single,source_precedence,fao1952,8002000
-1949,MAR-1911-1958,1126,Camels,heads,2,fao1952=183000|mitchell=194000,French Morocco | morocco,camels,fao1952=single|mitchell=single,source_precedence,fao1952,183000
-1950,MAR-1911-1958,1126,Camels,heads,2,fao1952=194000|mitchell=201000,French Morocco | morocco,camels,fao1952=single|mitchell=single,source_precedence,fao1952,194000
-1951,MAR-1911-1958,1126,Camels,heads,2,fao1952=201000|mitchell=207000,French Morocco | morocco,camels,fao1952=single|mitchell=single,source_precedence,fao1952,201000
-1949,MAR-1911-1958,261,Olive oil,tonnes,2,fao1952=112000|mitchell=12000,French Morocco | morocco,"oil, olive, virgin | olive oil",fao1952=single|mitchell=single,withheld_contradiction,,
-1950,MAR-1911-1958,261,Olive oil,tonnes,2,fao1952=110000|mitchell=10000,French Morocco | morocco,"oil, olive, virgin | olive oil",fao1952=single|mitchell=single,withheld_contradiction,,
-1951,MAR-1911-1958,261,Olive oil,tonnes,2,fao1952=27000|mitchell=22000,French Morocco | morocco,"oil, olive, virgin | olive oil",fao1952=single|mitchell=single,source_precedence,fao1952,27000
-1949,MAR-1911-1958,564,Wine,tonnes,2,fao1952=50000|mitchell=49401,French Morocco | morocco,wine,fao1952=single|mitchell=single,source_precedence,fao1952,50000
-1950,MAR-1911-1958,564,Wine,tonnes,2,fao1952=71000|mitchell=70389,French Morocco | morocco,wine,fao1952=single|mitchell=single,source_precedence,fao1952,71000
-1951,MAR-1911-1958,564,Wine,tonnes,2,fao1952=102000|mitchell=101079,French Morocco | morocco,wine,fao1952=single|mitchell=single,source_precedence,fao1952,102000
-1949,MAR-1911-1958,976,Sheep,heads,2,fao1952=9149000|mitchell=10375000,French Morocco | morocco,sheep,fao1952=single|mitchell=single,source_precedence,fao1952,9149000
-1950,MAR-1911-1958,976,Sheep,heads,2,fao1952=10375000|mitchell=10960000,French Morocco | morocco,sheep,fao1952=single|mitchell=single,source_precedence,fao1952,10375000
-1951,MAR-1911-1958,976,Sheep,heads,2,fao1952=10960000|mitchell=13923000,French Morocco | morocco,sheep,fao1952=single|mitchell=single,source_precedence,fao1952,10960000
+1949,MAR-1911-1956,1016,Goats,heads,2,fao1952=6805000|mitchell=7350000,French Morocco | morocco,goats,fao1952=single|mitchell=single,source_precedence,fao1952,6805000
+1950,MAR-1911-1956,1016,Goats,heads,2,fao1952=7350000|mitchell=8002000,French Morocco | morocco,goats,fao1952=single|mitchell=single,source_precedence,fao1952,7350000
+1951,MAR-1911-1956,1016,Goats,heads,2,fao1952=8002000|mitchell=9975000,French Morocco | morocco,goats,fao1952=single|mitchell=single,source_precedence,fao1952,8002000
+1949,MAR-1911-1956,1126,Camels,heads,2,fao1952=183000|mitchell=194000,French Morocco | morocco,camels,fao1952=single|mitchell=single,source_precedence,fao1952,183000
+1950,MAR-1911-1956,1126,Camels,heads,2,fao1952=194000|mitchell=201000,French Morocco | morocco,camels,fao1952=single|mitchell=single,source_precedence,fao1952,194000
+1951,MAR-1911-1956,1126,Camels,heads,2,fao1952=201000|mitchell=207000,French Morocco | morocco,camels,fao1952=single|mitchell=single,source_precedence,fao1952,201000
+1949,MAR-1911-1956,261,Olive oil,tonnes,2,fao1952=112000|mitchell=12000,French Morocco | morocco,"oil, olive, virgin | olive oil",fao1952=single|mitchell=single,withheld_contradiction,,
+1950,MAR-1911-1956,261,Olive oil,tonnes,2,fao1952=110000|mitchell=10000,French Morocco | morocco,"oil, olive, virgin | olive oil",fao1952=single|mitchell=single,withheld_contradiction,,
+1951,MAR-1911-1956,261,Olive oil,tonnes,2,fao1952=27000|mitchell=22000,French Morocco | morocco,"oil, olive, virgin | olive oil",fao1952=single|mitchell=single,source_precedence,fao1952,27000
+1949,MAR-1911-1956,564,Wine,tonnes,2,fao1952=50000|mitchell=49401,French Morocco | morocco,wine,fao1952=single|mitchell=single,source_precedence,fao1952,50000
+1950,MAR-1911-1956,564,Wine,tonnes,2,fao1952=71000|mitchell=70389,French Morocco | morocco,wine,fao1952=single|mitchell=single,source_precedence,fao1952,71000
+1951,MAR-1911-1956,564,Wine,tonnes,2,fao1952=102000|mitchell=101079,French Morocco | morocco,wine,fao1952=single|mitchell=single,source_precedence,fao1952,102000
+1949,MAR-1911-1956,976,Sheep,heads,2,fao1952=9149000|mitchell=10375000,French Morocco | morocco,sheep,fao1952=single|mitchell=single,source_precedence,fao1952,9149000
+1950,MAR-1911-1956,976,Sheep,heads,2,fao1952=10375000|mitchell=10960000,French Morocco | morocco,sheep,fao1952=single|mitchell=single,source_precedence,fao1952,10375000
+1951,MAR-1911-1956,976,Sheep,heads,2,fao1952=10960000|mitchell=13923000,French Morocco | morocco,sheep,fao1952=single|mitchell=single,source_precedence,fao1952,10960000
 1949,MDG-1882-2025,1016,Goats,heads,2,fao1952=266000|mitchell=310000,madagascar | Madagascar,goats,fao1952=single|mitchell=single,source_precedence,fao1952,266000
 1950,MDG-1882-2025,1016,Goats,heads,2,fao1952=310000|mitchell=308000,madagascar | Madagascar,goats,fao1952=single|mitchell=single,source_precedence,fao1952,310000
 1951,MDG-1882-2025,1016,Goats,heads,2,fao1952=6308000|mitchell=388000,madagascar | Madagascar,goats,fao1952=single|mitchell=single,withheld_contradiction,,

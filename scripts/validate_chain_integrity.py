@@ -214,7 +214,11 @@ BASELINE_ASYMMETRY = {
     # are linked both ways as well.
     # LOWERED 162 -> 161 (issue 742): FSM and Palau are concurrent
     # TTPI components; explicit containment replaces chronology edges.
-    "successor_only": 161,
+    # LOWERED 161 -> 158 on 2026-12-13 (issue 654): WP-P2 border splits of MAR-1911-1958,
+    # NER-1922-1947, MRT-1920-1960, and MLI-1890-1960 added symmetric predecessor/successor edges
+    # across each split chain and its adjacent polities (e.g. MOR-1904-1911 <-> MAR-1911-1956,
+    # NER-1911-1922 <-> NER-1922-1932, NER-1932-1947 <-> NER-1947-1960).
+    "successor_only": 158,
     # RAISED 81 -> 83 on 2026-08-13 (issue 171). BFA-1919-1932 and BFA-1947-1960 each gained
     # `predecessor: AOF-1895-1960` and the federation names neither back, deliberately. Upper Volta
     # was carved OUT of French West Africa in 1919 and reconstituted inside it in 1947; AOF ran to

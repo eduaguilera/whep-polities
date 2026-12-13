@@ -419,16 +419,16 @@ def mutate_cross_family_overlap(root, gpd, make_valid, affinity):
         fields = rows[0].keys()
     hit = 0
     for r in rows:
-        if r["polity_code"] == "MAR-1911-1958":
+        if r["polity_code"] == "MAR-1911-1956":
             r["start_year"] = "1900"
             hit += 1
-    assert hit == 1, f"expected one MAR-1911-1958 row, found {hit}"
+    assert hit == 1, f"expected one MAR-1911-1956 row, found {hit}"
     with open(path, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(fields))
         w.writeheader()
         w.writerows(rows)
     return (
-        "backdated MAR-1911-1958 to 1900 so it claims Moroccan territory that "
+        "backdated MAR-1911-1956 to 1900 so it claims Moroccan territory that "
         "MOR-1800-1904, a different family, already claims"
     )
 
@@ -4282,7 +4282,7 @@ CASES = (
     (
         "validate_period_overlaps.py",
         mutate_cross_family_overlap,
-        "MAR-1911-1958",
+        "MAR-1911-1956",
         "two families the database says hold one territory both claiming the same "
         "years, which no same-prefix comparison can see",
     ),
