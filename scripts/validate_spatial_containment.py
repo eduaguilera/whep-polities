@@ -321,6 +321,31 @@ LEGITIMATE_CONTAINERS = frozenset({
     # Same pattern as IND-1937-1947 above; both periods already exclude Portuguese and French India.
     "IND-1800-1886",
     "IND-1886-1893",
+    # Added 2026-12-13 (whep-normalize batch 2, issue #706, WP-P2/WP-P3). Two classes:
+    # (1) Combined reporting unions defined as the exact union of their constituent polities:
+    #     ADCSOC-1886-1967 (Aden + Socotra), AEFXG-1919-1960 (Chad + Middle Congo + Ubangi-Shari),
+    #     CANUSA-1886-1949 (Canada + USA incl. states), CHNT-1947-1949 (ROC + Tibet),
+    #     EGYSYR-1925-1961 (Egypt + Syria/UAR), HIM4-1913-2025 (Bhutan + Tibet + Nepal + Sikkim),
+    #     INDPAK-1947-1949 / INDPAK-1949-1971 (India + Pakistan), JAMLCA / JAMTCA / JAMVCT (Jamaica
+    #     plus Caribbean dependencies; Jamaica alone is >94% of each pair), KEUG-1907-1924 /
+    #     KEUG-1924-1962 (Kenya + Uganda), LBY-CF-1943-1963 / LBY-CT-1934-1963 (Libyan provincial
+    #     combinations), MDGCOM-1886-1960 (Madagascar + Comoros), MSRKNA-1937-1960 (Montserrat +
+    #     St Kitts-Nevis + BVI), TCDCAF-1906-1912 (Chad + Ubangi-Shari + Wadai), UKCD-1800-2025
+    #     (Guernsey + Jersey + Isle of Man + CHI), WIF-1958-1962 (West Indies Federation, 10 units).
+    # (2) Existing national/colonial parents pushed to >=3 legitimate children by the new subnational
+    #     rows added in batch 2: CHN-1895-1913 / CHN-1913-1914 / CHN-1914-1921 (+ MAN-1907-1921),
+    #     F249-1918-1990 (+ ADCSOC/YEM-SOC), F78-1949-1990 / WZO-1938-1949 (+ DEU-BIZ/FRZ/SL),
+    #     GEI-1916-1976 (+ KIR-BAN/PHX), LBY-1951-2025 (+ CYR/FEZ/TRP 1951-1963), NZI-1926-1965
+    #     (+ COKTKL-1926-1965).
+    "ADCSOC-1886-1967", "AEFXG-1919-1960", "CANUSA-1886-1949",
+    "CHN-1895-1913", "CHN-1913-1914", "CHN-1914-1921", "CHNT-1947-1949",
+    "EGYSYR-1925-1961", "F249-1918-1990", "F78-1949-1990", "GEI-1916-1976",
+    "HIM4-1913-2025", "INDPAK-1947-1949", "INDPAK-1949-1971",
+    "JAMLCA-1937-1962", "JAMTCA-1873-1962", "JAMVCT-1937-1962",
+    "KEUG-1907-1924", "KEUG-1924-1962",
+    "LBY-1951-2025", "LBY-CF-1943-1963", "LBY-CT-1934-1963",
+    "MDGCOM-1886-1960", "MSRKNA-1937-1960", "NZI-1926-1965",
+    "TCDCAF-1906-1912", "UKCD-1800-2025", "WIF-1958-1962", "WZO-1938-1949",
 })
 
 ap = argparse.ArgumentParser()

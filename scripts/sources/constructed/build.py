@@ -3130,6 +3130,360 @@ def build_rpm_1934_1952() -> ogr.Geometry:
         _gadm_adm0("PLW"),
         _gadm_adm0("MNP"),
     )
+
+
+# ---------------------------------------------------------------------------
+# whep-normalize batch 2 (issue #706, 2026-12-13)
+# ---------------------------------------------------------------------------
+MAPSPAIN = REPO_ROOT / "data/geodata/mapspain-ign/provinces.gpkg"
+
+_DEU_FRZ_BW_GID2 = (
+    "DEU.1.2_1", "DEU.1.31_1", "DEU.1.28_1", "DEU.1.9_1", "DEU.1.12_1",
+    "DEU.1.7_1", "DEU.1.23_1", "DEU.1.44_1", "DEU.1.22_1", "DEU.1.38_1",
+    "DEU.1.13_1", "DEU.1.8_1", "DEU.1.36_1", "DEU.1.42_1", "DEU.1.45_1",
+    "DEU.1.41_1", "DEU.1.34_1", "DEU.1.39_1", "DEU.1.3_1", "DEU.1.32_1",
+    "DEU.1.6_1", "DEU.1.5_1",
+)
+
+_WIF_ADM0 = (
+    "ATG", "BRB", "DMA", "GRD", "JAM", "CYM", "TCA", "MSR",
+    "KNA", "AIA", "LCA", "VCT", "TTO",
+)
+
+
+def _mapspain_union(exclude_cpros: set[str]) -> ogr.Geometry:
+    if not MAPSPAIN.exists():
+        raise FileNotFoundError(
+            f"{MAPSPAIN} missing — run scripts/sources/mapspain-ign/fetch.sh first."
+        )
+    ds = ogr.Open(str(MAPSPAIN))
+    lyr = ds.GetLayer(0)
+    geoms = []
+    for f in lyr:
+        cpro = str(f.GetField("cpro"))
+        if cpro not in exclude_cpros:
+            geoms.append(_valid(f.GetGeometryRef().Clone(), f"mapspain {cpro}"))
+    return _union(*geoms)
+
+
+def build_aus_xvic_1901_2025() -> ogr.Geometry:
+    """Australia excluding Victoria: union of all GADM 4.1 AUS ADM1 units except AUS.10_1."""
+    ds = ogr.Open(str(GADM41_DIR / "gadm41_AUS.gpkg"))
+    geoms = [
+        f.GetGeometryRef().Clone()
+        for f in ds.GetLayerByName("ADM_ADM_1")
+        if f.GetField("GID_1") != "AUS.10_1"
+    ]
+    return _union(*geoms)
+
+
+def build_chnt_1947_1949() -> ogr.Geometry:
+    """Republic of China (1947-1949) plus Tibet: CShapes 710 (1947-1949) union 711 (1914-1950)."""
+    return _union(_cshapes2_step(710, 1947, 1949), _cshapes2_step(711, 1914, 1950))
+
+
+def build_keug_1907_1924() -> ogr.Geometry:
+    """British East Africa / Kenya and Uganda (1907-1924): CShapes 501 (1920-1924) union 500 (1914-1926)."""
+    return _union(_cshapes2_step(501, 1920, 1924), _cshapes2_step(500, 1914, 1926))
+
+
+def build_keug_1924_1962() -> ogr.Geometry:
+    """Kenya and Uganda (1924-1962, post-Jubaland cession): CShapes 501 (1926-1963) union 500 (1926-1962)."""
+    return _union(_cshapes2_step(501, 1926, 1963), _cshapes2_step(500, 1926, 1962))
+
+
+def build_egysyr_1925_1961() -> ogr.Geometry:
+    """Egypt and Syria combined reporting unit / UAR: CShapes 651 (1925-1967) union 652 (1946-1967)."""
+    return _union(_cshapes2_step(651, 1925, 1967), _cshapes2_step(652, 1946, 1967))
+
+
+def build_tcac_1921_1941() -> ogr.Geometry:
+    """Transcaucasia (Armenia + Georgia + Azerbaijan): union of CShapes 371, 372, 373 (1995)."""
+    return _union(
+        _cshapes2_feature(371, 1995),
+        _cshapes2_feature(372, 1995),
+        _cshapes2_feature(373, 1995),
+    )
+
+
+def build_krn_1945_1948() -> ogr.Geometry:
+    """Korea north of the 38th parallel (1910-1948): CShapes 730 (1930) clipped north of 38 N."""
+    return _union(_cshapes2_feature(730, 1930).Intersection(_box(123.0, 38.0, 133.0, 44.0)))
+
+
+def build_him4_1913_2025() -> ogr.Geometry:
+    """Bhutan, Tibet, Nepal, and Sikkim combined reporting unit."""
+    return _union(
+        _cshapes2_step(760, 1886, 1947),
+        _gadm_adm1("CHN.29_1"),
+        _valid(_cliopatria_feature("Nepal", 1929), "Cliopatria Nepal 1929"),
+        _gadm_adm1("IND.30_1"),
+    )
+
+
+def build_tcdcaf_1906_1912() -> ogr.Geometry:
+    """French Chad and Ubangi-Shari (1906-1912): CShapes 483 (1900-1912) union 482 (1906-1912)."""
+    return _union(_cshapes2_step(483, 1900, 1912), _cshapes2_step(482, 1906, 1912))
+
+
+def build_tcdcaf_1912_1919() -> ogr.Geometry:
+    """French Chad and Ubangi-Shari (1912-1919, post-Neukamerun): CShapes 483 union 482 (1912-1919)."""
+    return _union(_cshapes2_step(483, 1912, 1919), _cshapes2_step(482, 1912, 1919))
+
+
+def build_tcdcaf_1919_1960() -> ogr.Geometry:
+    """French Chad and Ubangi-Shari (1919-1960): CShapes 483 (1920-1960) union 482 (1919-1960)."""
+    return _union(_cshapes2_step(483, 1920, 1960), _cshapes2_step(482, 1919, 1960))
+
+
+def build_gabcog_1912_1919() -> ogr.Geometry:
+    """French Gabon and Middle Congo (1912-1919): CShapes 481 union 484 (1912-1919)."""
+    return _union(_cshapes2_step(481, 1912, 1919), _cshapes2_step(484, 1912, 1919))
+
+
+def build_gabcog_1919_1960() -> ogr.Geometry:
+    """French Gabon and Middle Congo (1919-1960): CShapes 481 union 484 (1919-1960)."""
+    return _union(_cshapes2_step(481, 1919, 1960), _cshapes2_step(484, 1919, 1960))
+
+
+def build_aefxg_1919_1960() -> ogr.Geometry:
+    """French Equatorial Africa excluding Gabon (Chad + Middle Congo + Ubangi-Shari, 1919-1960)."""
+    return _union(
+        _cshapes2_step(483, 1920, 1960),
+        _cshapes2_step(484, 1919, 1960),
+        _cshapes2_step(482, 1919, 1960),
+    )
+
+
+def build_indpak_1947_1949() -> ogr.Geometry:
+    """India and Pakistan (1947-1949, pre-Kashmir cease-fire): IND-1947-1949 union CShapes 770 (1947-1949)."""
+    return _union(build_ind_1947_1949(), _cshapes2_step(770, 1947, 1949))
+
+
+def build_indpak_1949_1971() -> ogr.Geometry:
+    """India and Pakistan (1949-1971): CShapes 750 (1949-2019) union 770 (1949-1959)."""
+    return _union(_cshapes2_step(750, 1949, 2019), _cshapes2_step(770, 1949, 1959))
+
+
+def build_ukcd_1800_2025() -> ogr.Geometry:
+    """British Crown Dependencies (Guernsey + Jersey + Isle of Man): union of GADM 4.1 ADM0."""
+    return _union(_gadm_adm0("GGY"), _gadm_adm0("JEY"), _gadm_adm0("IMN"))
+
+
+def build_canusa_1886_1949() -> ogr.Geometry:
+    """Canada and the United States (1886-1949, pre-Newfoundland): CShapes 20 (1886-1948) union 2 (1959)."""
+    return _union(_cshapes2_step(20, 1886, 1948), _cshapes2_step(2, 1959, 1959))
+
+
+def build_mdgcom_1886_1960() -> ogr.Geometry:
+    """French Madagascar and Comoros (1886-1960): CShapes 580 (1912-1946) union 581 (1946-1975)."""
+    return _union(_cshapes2_step(580, 1912, 1946), _cshapes2_step(581, 1946, 1975))
+
+
+def build_rhod_1911_1953() -> ogr.Geometry:
+    """Northern and Southern Rhodesia combined (1911-1953): CShapes 551 (1911-1953) union 552 (1900-1953)."""
+    return _union(_cshapes2_step(551, 1911, 1953), _cshapes2_step(552, 1900, 1953))
+
+
+def build_pyf_mak_1880_2025() -> ogr.Geometry:
+    """Makatea island (Tuamotu-Gambier, French Polynesia): GADM 4.1 PYF.5_1 parts in Makatea bbox."""
+    return _keep_parts_within(_gadm_country("PYF", 1, "PYF.5_1"), -148.5, -16.0, -148.0, -15.6)
+
+
+def build_kir_ban_1900_2025() -> ogr.Geometry:
+    """Banaba (Ocean Island): GADM 4.1 KIR ADM0 parts in Banaba bbox."""
+    return _keep_parts_within(_gadm_adm0("KIR"), 169.3, -1.1, 169.8, -0.6)
+
+
+def build_nruban_1900_1952() -> ogr.Geometry:
+    """Nauru and Ocean Island (Banaba) combined phosphate reporting unit."""
+    return _union(_gadm_adm0("NRU"), build_kir_ban_1900_2025())
+
+
+def build_kir_phx_1937_2025() -> ogr.Geometry:
+    """Phoenix Islands (Kiribati): GADM 4.1 KIR ADM0 parts in Phoenix Islands bbox."""
+    return _keep_parts_within(_gadm_adm0("KIR"), -175.0, -5.0, -170.0, -2.0)
+
+
+def build_yem_prm_1857_1967() -> ogr.Geometry:
+    """Perim Island (Mayyun): GADM 4.1 YEM.1.3_1 parts in Perim bbox."""
+    return _keep_parts_within(_gadm_country("YEM", 2, "YEM.1.3_1"), 43.35, 12.60, 43.48, 12.70)
+
+
+def build_yem_soc_1886_1967() -> ogr.Geometry:
+    """Socotra Archipelago: GADM 4.1 YEM ADM0 parts in Socotra bbox."""
+    return _keep_parts_within(_gadm_country("YEM", 0, "YEM"), 52.0, 12.0, 55.0, 13.0)
+
+
+def build_adcsoc_1886_1967() -> ogr.Geometry:
+    """British Aden and Socotra combined reporting unit: ADC-1937-1967 union Socotra."""
+    return _union(build_adc_1937_1967(), build_yem_soc_1886_1967())
+
+
+def build_omn_km_1854_1967() -> ogr.Geometry:
+    """Kuria Muria Islands (Al Halaniyat): GADM 4.1 OMN ADM2 KURIA_MURIA_GID2."""
+    return _union(_gadm_country("OMN", 2, KURIA_MURIA_GID2))
+
+
+def build_atf_aks_1893_2025() -> ogr.Geometry:
+    """Amsterdam, Kerguelen, and Saint-Paul islands: GADM 4.1 ATF.3_1 union ATF.4_1."""
+    return _union(_gadm_adm1("ATF.3_1"), _gadm_adm1("ATF.4_1"))
+
+
+def build_atf_ams_1892_2025() -> ogr.Geometry:
+    """Amsterdam Island: GADM 4.1 ATF.3_1 northern polygon."""
+    return _keep_parts_within(_gadm_adm1("ATF.3_1"), 77.0, -38.1, 78.0, -37.5)
+
+
+def build_atf_stp_1892_2025() -> ogr.Geometry:
+    """Saint-Paul Island: GADM 4.1 ATF.3_1 southern polygon."""
+    return _keep_parts_within(_gadm_adm1("ATF.3_1"), 77.0, -39.0, 78.0, -38.4)
+
+
+def build_atf_jdn_1897_2025() -> ogr.Geometry:
+    """Juan de Nova Island: GADM 4.1 ATF.2_1 parts in Juan de Nova bbox."""
+    return _keep_parts_within(_gadm_adm1("ATF.2_1"), 42.5, -17.3, 43.0, -16.8)
+
+
+def build_ant_smse_1816_2010() -> ogr.Geometry:
+    """Dutch Sint Maarten and Sint Eustatius: GADM 4.1 ADM0 SXM union ADM1 BES.3_1."""
+    return _union(_gadm_adm0("SXM"), _gadm_adm1("BES.3_1"))
+
+
+def build_wif_1958_1962() -> ogr.Geometry:
+    """West Indies Federation (1958-1962): union of GADM 4.1 ADM0 for all 10 member units (13 codes)."""
+    return _union(*(_gadm_adm0(cc) for cc in _WIF_ADM0))
+
+
+def build_jamtca_1873_1962() -> ogr.Geometry:
+    """Jamaica and Turks and Caicos Islands: CShapes 51 (1886-1962) union GADM 4.1 ADM0 TCA."""
+    return _union(_cshapes2_step(51, 1886, 1962), _gadm_adm0("TCA"))
+
+
+def build_jamcym_1863_1962() -> ogr.Geometry:
+    """Jamaica and Cayman Islands: CShapes 51 (1886-1962) union GADM 4.1 ADM0 CYM."""
+    return _union(_cshapes2_step(51, 1886, 1962), _gadm_adm0("CYM"))
+
+
+def build_fwi_1816_2025() -> ogr.Geometry:
+    """French Antilles (Guadeloupe and Martinique): CShapes 65 union 66 (1886-2019)."""
+    return _union(_cshapes2_step(65, 1886, 2019), _cshapes2_step(66, 1886, 2019))
+
+
+def build_coktkl_1926_1965() -> ogr.Geometry:
+    """Cook Islands and Tokelau: GADM 4.1 ADM0 COK union TKL."""
+    return _union(_gadm_adm0("COK"), _gadm_adm0("TKL"))
+
+
+def build_atgkna_1937_1960() -> ogr.Geometry:
+    """Antigua and Saint Kitts-Nevis-Anguilla combined reporting unit: GADM 4.1 ADM0 ATG union KNA."""
+    return _union(_gadm_adm0("ATG"), _gadm_adm0("KNA"))
+
+
+def build_jamvct_1937_1962() -> ogr.Geometry:
+    """Jamaica and Saint Vincent combined reporting unit: CShapes 51 union GADM 4.1 ADM0 VCT."""
+    return _union(_cshapes2_step(51, 1886, 1962), _gadm_adm0("VCT"))
+
+
+def build_jamlca_1937_1962() -> ogr.Geometry:
+    """Jamaica and Saint Lucia combined reporting unit: CShapes 51 union GADM 4.1 ADM0 LCA."""
+    return _union(_cshapes2_step(51, 1886, 1962), _gadm_adm0("LCA"))
+
+
+def build_msrkna_1937_1960() -> ogr.Geometry:
+    """Montserrat, Saint Kitts-Nevis, and British Virgin Islands: GADM 4.1 ADM0 MSR union KNA union VGB."""
+    return _union(_gadm_adm0("MSR"), _gadm_adm0("KNA"), _gadm_adm0("VGB"))
+
+
+def build_cckcxr_1888_1958() -> ogr.Geometry:
+    """Cocos (Keeling) Islands and Christmas Island combined reporting unit: GADM 4.1 ADM0 CCK union CXR."""
+    return _union(_gadm_adm0("CCK"), _gadm_adm0("CXR"))
+
+
+def build_nfl_lab_1907_1949() -> ogr.Geometry:
+    """Labrador (Newfoundland dependency): GADM 4.1 CAN ADM2 Division No. 10 and Division No. 11."""
+    return _union(
+        _gadm_country("CAN", 2, "CAN.5.1_1"),
+        _gadm_country("CAN", 2, "CAN.5.2_1"),
+    )
+
+
+def build_nzl_cmp_1840_2025() -> ogr.Geometry:
+    """Campbell Island (New Zealand Subantarctic): GADM 4.1 NZL.13_1 parts in Campbell bbox."""
+    return _keep_parts_within(_gadm_adm1("NZL.13_1"), 168.8, -52.8, 169.5, -52.3)
+
+
+def build_cyr_1912_1925() -> ogr.Geometry:
+    """Italian Cyrenaica (1912-1925, pre-Jaghbub/Kufra): CYR-1949-1951 intersected with CShapes 620 (1912-1919)."""
+    return _union(
+        _valid(build_cyr_1949_1951(), "CYR").Intersection(
+            _valid(_cshapes2_step(620, 1912, 1919), "LBY 1912")
+        )
+    )
+
+
+def build_cyr_1925_1934() -> ogr.Geometry:
+    """Italian Cyrenaica (1925-1934, pre-Sarra Triangle): CYR-1949-1951 intersected with CShapes 620 (1925-1934)."""
+    return _union(
+        _valid(build_cyr_1949_1951(), "CYR").Intersection(
+            _valid(_cshapes2_step(620, 1925, 1934), "LBY 1925")
+        )
+    )
+
+
+def build_lby_ct_1934_1963() -> ogr.Geometry:
+    """Cyrenaica and Tripolitania combined (1934-1963): CYR-1949-1951 union TRP-1943-1951."""
+    return _union(build_cyr_1949_1951(), build_trp_1943_1951())
+
+
+def build_lby_cf_1943_1963() -> ogr.Geometry:
+    """Cyrenaica and Fezzan combined (1943-1963): CYR-1949-1951 union FEZ-1943-1951."""
+    return _union(build_cyr_1949_1951(), build_fez_1943_1951())
+
+
+def build_esp_pen_1833_2025() -> ogr.Geometry:
+    """Peninsular Spain: MapSpain IGN provinces excluding Balearics (07), Canaries (35, 38), Ceuta (51), Melilla (52)."""
+    return _mapspain_union({"07", "35", "38", "51", "52"})
+
+
+def build_esp_penc_1833_2025() -> ogr.Geometry:
+    """Peninsular Spain and Canary Islands: MapSpain IGN provinces excluding Balearics (07), Ceuta (51), Melilla (52)."""
+    return _mapspain_union({"07", "51", "52"})
+
+
+def build_esp_xpl_1833_2025() -> ogr.Geometry:
+    """Spain excluding Ceuta and Melilla: MapSpain IGN provinces excluding 51 and 52."""
+    return _mapspain_union({"51", "52"})
+
+
+def build_deu_frz_1945_1950() -> ogr.Geometry:
+    """French Occupation Zone in Germany (excl. Saar): Rhineland-Palatinate + Lindau + South Baden + Wurttemberg-Hohenzollern."""
+    return _union(
+        _gadm_country("DEU", 1, "DEU.11_1"),
+        _gadm_country("DEU", 2, "DEU.2.53_1"),
+        *(_gadm_country("DEU", 2, g) for g in _DEU_FRZ_BW_GID2),
+    )
+
+
+def build_deu_biz_1945_1950() -> ogr.Geometry:
+    """Bizone (British and US Occupation Zones in Germany): CShapes 260 (1945-1949) minus French Zone and Saarland."""
+    fr_and_saar = _union(build_deu_frz_1945_1950(), _gadm_country("DEU", 1, "DEU.12_1"))
+    return _difference(_cshapes2_step(260, 1945, 1949), fr_and_saar)
+
+
+def build_fra_als_1871_1919() -> ogr.Geometry:
+    """Alsace (Bas-Rhin and Haut-Rhin): GADM 4.1 FRA ADM2 FRA.6.3_1 union FRA.6.4_1."""
+    return _union(_gadm_adm2("FRA.6.3_1"), _gadm_adm2("FRA.6.4_1"))
+
+
+def build_dza_tsd_1902_1957() -> ogr.Geometry:
+    """Southern Territories of Algeria (Territoires du Sud, 1902-1957): CShapes 615 (1902-1919) minus (1886-1901)."""
+    return _difference(
+        _valid(_cshapes2_step(615, 1902, 1919), "DZA 1902"),
+        _valid(_cshapes2_step(615, 1886, 1901), "DZA 1886"),
+    )
+
+
 BUILDERS = [
     (
         "CZN-1903-1979",
@@ -4241,6 +4595,343 @@ BUILDERS = [
         "Ryukyus, Palau, and Northern Mariana Islands (combined reporting unit)",
         build_rpm_1934_1952,
         "GADM 4.1 adm1 Okinawa Prefecture (JPN.32_1) unioned with adm0 Palau (PLW) and Northern Mariana Islands (MNP); excludes Guam. Issue 684.",
+    ),
+    # whep-normalize batch 2 (issue #706, 2026-12-13)
+    (
+        "AUS-XVIC-1901-2025",
+        "Australia (excluding Victoria)",
+        build_aus_xvic_1901_2025,
+        "GADM 4.1 AUS ADM1 excluding Victoria (AUS.10_1). whep-normalize 'australia (excl victoria)' (issue #706).",
+    ),
+    (
+        "CHNT-1947-1949",
+        "China (including Tibet, 1947-1949)",
+        build_chnt_1947_1949,
+        "CShapes 2.0 710 (1947-1949) union 711 (Tibet, 1914-1950). whep-normalize qualified China 1947 (issue #706).",
+    ),
+    (
+        "KEUG-1907-1924",
+        "Kenya and Uganda (1907-1924)",
+        build_keug_1907_1924,
+        "CShapes 2.0 501 (1920-1924) union 500 (1914-1926). whep-normalize 'british east africa; british uganda' and 'british kenya; british uganda' (issue #706).",
+    ),
+    (
+        "KEUG-1924-1962",
+        "Kenya and Uganda (1924-1962)",
+        build_keug_1924_1962,
+        "CShapes 2.0 501 (1926-1963) union 500 (1926-1962), post-Jubaland cession. whep-normalize 'british kenya; british uganda' (issue #706).",
+    ),
+    (
+        "EGYSYR-1925-1961",
+        "Egypt and Syria (combined reporting unit / UAR)",
+        build_egysyr_1925_1961,
+        "CShapes 2.0 651 (1925-1967) union 652 (1946-1967). whep-normalize 'egypt; syria' and 'egypt; french syria' (issue #706).",
+    ),
+    (
+        "TCAC-1921-1941",
+        "Transcaucasia (Transcaucasian SFSR / republics)",
+        build_tcac_1921_1941,
+        "CShapes 2.0 371 (Armenia), 372 (Georgia), 373 (Azerbaijan) union. whep-normalize 'ussr: transcaucasia' (issue #706).",
+    ),
+    (
+        "KRN-1945-1948",
+        "Korea North of 38th Parallel (Soviet Zone / Japanese North Korea)",
+        build_krn_1945_1948,
+        "CShapes 2.0 730 (1930) clipped north of 38 N. whep-normalize 'korea north' 1946-1947 and 'japanese korea: north' (issue #706).",
+    ),
+    (
+        "HIM4-1913-2025",
+        "Bhutan, Tibet, Nepal, and Sikkim (combined reporting unit)",
+        build_him4_1913_2025,
+        "CShapes 2.0 760 (Bhutan) union GADM CHN.29_1 (Tibet) union Cliopatria Nepal (1929) union GADM IND.30_1 (Sikkim). whep-normalize (issue #706).",
+    ),
+    (
+        "TCDCAF-1906-1912",
+        "French Chad and Ubangi-Shari (1906-1912)",
+        build_tcdcaf_1906_1912,
+        "CShapes 2.0 483 (1900-1912) union 482 (1906-1912). whep-normalize 'french chad; french ubangi shari' (issue #706).",
+    ),
+    (
+        "TCDCAF-1912-1919",
+        "French Chad and Ubangi-Shari (1912-1919)",
+        build_tcdcaf_1912_1919,
+        "CShapes 2.0 483 (1912-1919) union 482 (1912-1919), post-Neukamerun. whep-normalize 'french chad; french ubangi shari' (issue #706).",
+    ),
+    (
+        "TCDCAF-1919-1960",
+        "French Chad and Ubangi-Shari (1919-1960)",
+        build_tcdcaf_1919_1960,
+        "CShapes 2.0 483 (1920-1960) union 482 (1919-1960). whep-normalize 'french chad; french ubangi shari' (issue #706).",
+    ),
+    (
+        "GABCOG-1912-1919",
+        "French Gabon and Middle Congo (1912-1919)",
+        build_gabcog_1912_1919,
+        "CShapes 2.0 481 (1912-1919) union 484 (1912-1919). whep-normalize 'french gabon; french middle congo' (issue #706).",
+    ),
+    (
+        "GABCOG-1919-1960",
+        "French Gabon and Middle Congo (1919-1960)",
+        build_gabcog_1919_1960,
+        "CShapes 2.0 481 (1919-1960) union 484 (1919-1960). whep-normalize 'french gabon; french middle congo' (issue #706).",
+    ),
+    (
+        "AEFXG-1919-1960",
+        "French Equatorial Africa (excluding Gabon, 1919-1960)",
+        build_aefxg_1919_1960,
+        "CShapes 2.0 483 (1920-1960) union 484 (1919-1960) union 482 (1919-1960). whep-normalize 'french chad; french middle congo; french ubangi shari' (issue #706).",
+    ),
+    (
+        "INDPAK-1947-1949",
+        "India and Pakistan (combined reporting unit, 1947-1949)",
+        build_indpak_1947_1949,
+        "IND-1947-1949 union CShapes 2.0 770 (1947-1949). whep-normalize 'british india; british pakistan' 1947 and 'india; pakistan' 1948 (issue #706).",
+    ),
+    (
+        "INDPAK-1949-1971",
+        "India and Pakistan (combined reporting unit, 1949-1971)",
+        build_indpak_1949_1971,
+        "CShapes 2.0 750 (1949-2019) union 770 (1949-1959). whep-normalize 'india; pakistan' 1949-1950 (issue #706).",
+    ),
+    (
+        "UKCD-1800-2025",
+        "British Crown Dependencies (Guernsey, Jersey, Isle of Man)",
+        build_ukcd_1800_2025,
+        "GADM 4.1 ADM0 GGY union JEY union IMN. whep-normalize 'british guernsey; british isle of man; british jersey' (issue #706).",
+    ),
+    (
+        "CANUSA-1886-1949",
+        "Canada and the United States (1886-1949)",
+        build_canusa_1886_1949,
+        "CShapes 2.0 20 (1886-1948) union 2 (1959). whep-normalize 'canada; united states' 1909-1925 (issue #706).",
+    ),
+    (
+        "MDGCOM-1886-1960",
+        "French Madagascar and Comoros (1886-1960)",
+        build_mdgcom_1886_1960,
+        "CShapes 2.0 580 (1912-1946) union 581 (1946-1975). whep-normalize 'french comoros; french madagascar' (issue #706).",
+    ),
+    (
+        "RHOD-1911-1953",
+        "Northern and Southern Rhodesia (combined reporting unit, 1911-1953)",
+        build_rhod_1911_1953,
+        "CShapes 2.0 551 (1911-1953) union 552 (1900-1953). whep-normalize 'british north rhodesia; british south rhodesia' (issue #706).",
+    ),
+    (
+        "PYF-MAK-1880-2025",
+        "Makatea Island",
+        build_pyf_mak_1880_2025,
+        "GADM 4.1 PYF.5_1 parts in Makatea bbox (-148.5..-148.0, -16.0..-15.6). whep-normalize 'french oceania: makatea' (issue #706).",
+    ),
+    (
+        "KIR-BAN-1900-2025",
+        "Banaba (Ocean Island)",
+        build_kir_ban_1900_2025,
+        "GADM 4.1 ADM0 KIR parts in Banaba bbox (169.3..169.8, -1.1..-0.6). whep-normalize 'ocean island' (issue #706).",
+    ),
+    (
+        "NRUBAN-1900-1952",
+        "Nauru and Ocean Island (Banaba)",
+        build_nruban_1900_1952,
+        "GADM 4.1 ADM0 NRU union KIR-BAN-1900-2025. whep-normalize 'german nauru; ocean island' and 'british nauru; ocean island' (issue #706).",
+    ),
+    (
+        "KIR-PHX-1937-2025",
+        "Phoenix Islands",
+        build_kir_phx_1937_2025,
+        "GADM 4.1 ADM0 KIR parts in Phoenix Islands bbox (-175..-170, -5..-2). whep-normalize 'phoenix islands' (issue #706).",
+    ),
+    (
+        "YEM-PRM-1857-1967",
+        "Perim Island (Mayyun)",
+        build_yem_prm_1857_1967,
+        "GADM 4.1 YEM.1.3_1 parts in Perim bbox (43.35..43.48, 12.60..12.70). whep-normalize 'british perim' (issue #706).",
+    ),
+    (
+        "YEM-SOC-1886-1967",
+        "Socotra Archipelago",
+        build_yem_soc_1886_1967,
+        "GADM 4.1 ADM0 YEM parts in Socotra bbox (52..55, 12..13). whep-normalize 'british socotra' and 'british perim: socotra' (issue #706).",
+    ),
+    (
+        "ADCSOC-1886-1967",
+        "British Aden and Socotra (combined reporting unit)",
+        build_adcsoc_1886_1967,
+        "ADC-1937-1967 union YEM-SOC-1886-1967. whep-normalize 'british aden; british socotra' (issue #706).",
+    ),
+    (
+        "OMN-KM-1854-1967",
+        "Kuria Muria Islands (Al Halaniyat)",
+        build_omn_km_1854_1967,
+        "GADM 4.1 OMN ADM2 OMN.9.1_1 (Al Halaniyat). whep-normalize 'british perim: khuriya muriya' and 'british kuria' (issue #706).",
+    ),
+    (
+        "ATF-AKS-1893-2025",
+        "Amsterdam, Kerguelen, and Saint-Paul Islands",
+        build_atf_aks_1893_2025,
+        "GADM 4.1 ATF.3_1 union ATF.4_1. whep-normalize 'french reunion: amsterdam, kerguelen, saint paul' (issue #706).",
+    ),
+    (
+        "ATF-AMS-1892-2025",
+        "Amsterdam Island",
+        build_atf_ams_1892_2025,
+        "GADM 4.1 ATF.3_1 northern polygon (lat -38.1..-37.5). whep-normalize 'french amsterdam' (issue #706).",
+    ),
+    (
+        "ATF-STP-1892-2025",
+        "Saint-Paul Island",
+        build_atf_stp_1892_2025,
+        "GADM 4.1 ATF.3_1 southern polygon (lat -39.0..-38.4). whep-normalize 'french saint paul' (issue #706).",
+    ),
+    (
+        "ATF-JDN-1897-2025",
+        "Juan de Nova Island",
+        build_atf_jdn_1897_2025,
+        "GADM 4.1 ATF.2_1 polygon in Juan de Nova bbox (42.5..43.0, -17.3..-16.8). whep-normalize 'french juan de nova' (issue #706).",
+    ),
+    (
+        "ANT-SMSE-1816-2010",
+        "Dutch Sint Maarten and Sint Eustatius",
+        build_ant_smse_1816_2010,
+        "GADM 4.1 ADM0 SXM union ADM1 BES.3_1. whep-normalize 'dutch sint eustatius; dutch sint maarten' (issue #706).",
+    ),
+    (
+        "WIF-1958-1962",
+        "West Indies Federation",
+        build_wif_1958_1962,
+        "GADM 4.1 ADM0 union of all 10 member units (ATG, BRB, DMA, GRD, JAM, CYM, TCA, MSR, KNA, AIA, LCA, VCT, TTO). whep-normalize 'west indies federation' (issue #706).",
+    ),
+    (
+        "JAMTCA-1873-1962",
+        "Jamaica and Turks and Caicos Islands",
+        build_jamtca_1873_1962,
+        "CShapes 2.0 51 (1886-1962) union GADM 4.1 ADM0 TCA. whep-normalize Jamaica + Turks and Caicos (issue #706).",
+    ),
+    (
+        "JAMCYM-1863-1962",
+        "Jamaica and Cayman Islands",
+        build_jamcym_1863_1962,
+        "CShapes 2.0 51 (1886-1962) union GADM 4.1 ADM0 CYM. whep-normalize Jamaica + Cayman Islands (issue #706).",
+    ),
+    (
+        "FWI-1816-2025",
+        "French Antilles (Guadeloupe and Martinique)",
+        build_fwi_1816_2025,
+        "CShapes 2.0 65 (Guadeloupe) union 66 (Martinique). whep-normalize 'french antilles' (issue #706).",
+    ),
+    (
+        "COKTKL-1926-1965",
+        "Cook Islands and Tokelau",
+        build_coktkl_1926_1965,
+        "GADM 4.1 ADM0 COK union TKL. whep-normalize 'new zealand: cook islands, tokelau' (issue #706).",
+    ),
+    (
+        "ATGKNA-1937-1960",
+        "Antigua and Saint Kitts-Nevis-Anguilla",
+        build_atgkna_1937_1960,
+        "GADM 4.1 ADM0 ATG union KNA. whep-normalize 'british antigua; british saint kitts and nevis' (issue #706).",
+    ),
+    (
+        "JAMVCT-1937-1962",
+        "Jamaica and Saint Vincent",
+        build_jamvct_1937_1962,
+        "CShapes 2.0 51 (1886-1962) union GADM 4.1 ADM0 VCT. whep-normalize 'british jamaica; british saint vincent' (issue #706).",
+    ),
+    (
+        "JAMLCA-1937-1962",
+        "Jamaica and Saint Lucia",
+        build_jamlca_1937_1962,
+        "CShapes 2.0 51 (1886-1962) union GADM 4.1 ADM0 LCA. whep-normalize 'british jamaica; british saint lucia' (issue #706).",
+    ),
+    (
+        "MSRKNA-1937-1960",
+        "Montserrat, Saint Kitts-Nevis, and British Virgin Islands",
+        build_msrkna_1937_1960,
+        "GADM 4.1 ADM0 MSR union KNA union VGB. whep-normalize 'british montserrat; british saint kitts and nevis; british virgin islands' (issue #706).",
+    ),
+    (
+        "CCKCXR-1888-1958",
+        "Cocos (Keeling) Islands and Christmas Island",
+        build_cckcxr_1888_1958,
+        "GADM 4.1 ADM0 CCK union CXR. whep-normalize 'australian cocos islands; british christmas island' (issue #706).",
+    ),
+    (
+        "NFL-LAB-1907-1949",
+        "Labrador (Newfoundland Dependency)",
+        build_nfl_lab_1907_1949,
+        "GADM 4.1 CAN ADM2 Division No. 10 (CAN.5.1_1) union Division No. 11 (CAN.5.2_1). whep-normalize 'british newfoundland: labrador' (issue #706).",
+    ),
+    (
+        "NZL-CMP-1840-2025",
+        "Campbell Island (New Zealand)",
+        build_nzl_cmp_1840_2025,
+        "GADM 4.1 NZL.13_1 parts in Campbell Island bbox (168.8..169.5, -52.8..-52.3). whep-normalize 'new zealand: campbell islands' (issue #706).",
+    ),
+    (
+        "CYR-1912-1925",
+        "Italian Cyrenaica (1912-1925)",
+        build_cyr_1912_1925,
+        "CYR-1949-1951 intersected with CShapes 2.0 620 (1912-1919). whep-normalize Cyrenaica 1913-1924 (issue #706).",
+    ),
+    (
+        "CYR-1925-1934",
+        "Italian Cyrenaica (1925-1934)",
+        build_cyr_1925_1934,
+        "CYR-1949-1951 intersected with CShapes 2.0 620 (1925-1934). whep-normalize Cyrenaica 1925-1933 (issue #706).",
+    ),
+    (
+        "LBY-CT-1934-1963",
+        "Cyrenaica and Tripolitania (combined reporting unit)",
+        build_lby_ct_1934_1963,
+        "CYR-1949-1951 union TRP-1943-1951. whep-normalize 'libya: cyrenaica, tripolitania' (issue #706).",
+    ),
+    (
+        "LBY-CF-1943-1963",
+        "Cyrenaica and Fezzan (combined reporting unit)",
+        build_lby_cf_1943_1963,
+        "CYR-1949-1951 union FEZ-1943-1951. whep-normalize 'libya: cyrenaica, fezzan' (issue #706).",
+    ),
+    (
+        "ESP-PEN-1833-2025",
+        "Peninsular Spain",
+        build_esp_pen_1833_2025,
+        "MapSpain IGN provinces excluding 07, 35, 38, 51, 52. whep-normalize 'spain: mainland' (issue #706).",
+    ),
+    (
+        "ESP-PENC-1833-2025",
+        "Peninsular Spain and Canary Islands",
+        build_esp_penc_1833_2025,
+        "MapSpain IGN provinces excluding 07, 51, 52. whep-normalize 'spain: mainland, canary islands' (issue #706).",
+    ),
+    (
+        "ESP-XPL-1833-2025",
+        "Spain (excluding Ceuta and Melilla)",
+        build_esp_xpl_1833_2025,
+        "MapSpain IGN provinces excluding 51, 52. whep-normalize 'spain: mainland, balearic islands, canary islands' (issue #706).",
+    ),
+    (
+        "DEU-FRZ-1945-1950",
+        "French Occupation Zone in Germany (excluding Saar)",
+        build_deu_frz_1945_1950,
+        "GADM 4.1 DEU.11_1 union DEU.2.53_1 union South Baden and Wurttemberg-Hohenzollern ADM2s. whep-normalize 'germany: french' (issue #706).",
+    ),
+    (
+        "DEU-BIZ-1945-1950",
+        "Bizone (British and US Occupation Zones in Germany)",
+        build_deu_biz_1945_1950,
+        "CShapes 2.0 260 (1945-1949) minus DEU-FRZ-1945-1950 and Saarland (DEU.12_1). whep-normalize 'germany: bizone' (issue #706).",
+    ),
+    (
+        "FRA-ALS-1871-1919",
+        "Alsace (Bas-Rhin and Haut-Rhin)",
+        build_fra_als_1871_1919,
+        "GADM 4.1 FRA ADM2 Bas-Rhin (FRA.6.3_1) union Haut-Rhin (FRA.6.4_1). whep-normalize 'france: alsace' (issue #706).",
+    ),
+    (
+        "DZA-TSD-1902-1957",
+        "Southern Territories of Algeria (Territoires du Sud)",
+        build_dza_tsd_1902_1957,
+        "CShapes 2.0 615 (1902-1919) minus CShapes 615 (1886-1901). whep-normalize 'french sahara' (issue #706).",
     ),
 ]
 

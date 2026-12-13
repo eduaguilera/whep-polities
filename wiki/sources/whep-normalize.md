@@ -507,16 +507,43 @@ IDN-JVM-1800-1949, IDN-BA-1800-1949 and IDN-LOM-1800-1949 under IDN-BLB-1800-194
 Not created, and why:
 
 - **German Alsace-Lorraine (1871-1918)**: no row routes there; `france: alsace` is Alsace alone
-  (Bas-Rhin and Haut-Rhin), whose departement rows FRA-67/FRA-68 start in 1919 and would have to be
-  re-edged under a new Alsace row. Left unrouted.
+  (Bas-Rhin and Haut-Rhin), now resolved in Batch 2 below (`FRA-ALS-1871-1919` and
+  `FRA-ALS-1919-2025`, with `FRA-67-1919-2025` and `FRA-68-1919-2025` re-edged under
+  `FRA-ALS-1919-2025` per WP-P3).
 - **The Northern and Southern Cameroons apart, and the Eastern and Western Regions of Nigeria**: no
   fetched polygon draws the line between them (GADM NGA and CMR are not fetched); the harmonized
   dataset carries the Cameroons only together.
 - **Kenya with Uganda** (`british kenya; british uganda`, 1,362 rows) and the other compound labels
-  listed above: no row is the pair, and the audit's brief was to route or document them, not to build
-  new aggregates for each.
+  listed above: left out of the 2026-10-01 audit brief; resolved from exact local-geodata unions in
+  Batch 2 below (2026-12-13, #706).
 - **Somaliland under British military administration** and **the US Pacific Islands 1945-1947**:
   see the first step (no change of territory; back_cast respectively).
+
+### Batch 2: local-geodata polities and exact unions (2026-12-13, #706)
+
+Eighty new polities (56 new `constructed` union/difference/island recipes in
+`scripts/sources/constructed/build.py` plus 24 direct bindings to already-local GADM 4.1, CShapes
+2.0, and existing constructed geometries) and **96 `whep-normalize`-scoped aliases** (including 1
+alias on existing [SHN-RA-1938-2025](../polities/shn-ra-1938-2025.md)) resolve **82 previously
+unresolved labels / 550 `(year, label)` pairs** (and **2,352+ documented harmonized value rows**)
+across all three unresolved tables above, following standing policies WP-P2, WP-P3, WP-P5, and
+WP-P6b (facts verified in
+[wikipedia-whep-normalize-2026-12-13](wikipedia-whep-normalize-2026-12-13.md)):
+
+| table in this document | before (unresolved) | resolved in batch 2 | after (remaining) |
+|---|---:|---:|---:|
+| Unresolved territories (label list) | 132 labels, 1,031 pairs | **48 labels, 338 pairs** | 84 labels, 693 pairs |
+| Compound & other unresolved (harmonized) | 66 labels, 335 pairs (3,274 rows) | **32 labels, 210 pairs (2,333 rows)** | 34 labels, 125 pairs (941 rows) |
+| Qualified unrouted (WP-P5) | 5 labels, 10 pairs (194 rows) | **2 labels, 2 pairs (19 rows)** | 3 labels, 8 pairs (175 rows) |
+| **Total batch 2 reduction** | | **82 labels, 550 pairs (2,352+ rows)** | |
+
+Groups added (zero overlap with layer-B routing — every alias is scoped to `source = whep-normalize`):
+
+- **Qualified labels (WP-P5)**: [AUS-XVIC-1901-2025](../polities/aus-xvic-1901-2025.md) (`australia (excl victoria)`), [CHNT-1947-1949](../polities/chnt-1947-1949.md) (`china (incl jehol, manchuria, sikang, sinkiang, taiwan, tibet)`); pinned in `scripts/crosscheck_matchers.py` (`QUALIFIED_LABEL_YEARS`).
+- **Major compound unions & eras**: [KEUG-1907-1924](../polities/keug-1907-1924.md) and [KEUG-1924-1962](../polities/keug-1924-1962.md) (Kenya + Uganda, 1,367 rows), [EGYSYR-1925-1961](../polities/egysyr-1925-1961.md) (Egypt + Syria / UAR, 392 rows), [TCAC-1921-1941](../polities/tcac-1921-1941.md) (Transcaucasia), [KORP-1953-2025](../polities/korp-1953-2025.md) (Korean Peninsula post-armistice), [KRN-1910-1945](../polities/krn-1910-1945.md) and [KRN-1945-1948](../polities/krn-1945-1948.md) (Korea north of 38th parallel), [HIM4-1913-2025](../polities/him4-1913-2025.md) (Bhutan + Tibet + Nepal + Sikkim), [TCDCAF-1906-1912](../polities/tcdcaf-1906-1912.md)/[1912-1919](../polities/tcdcaf-1912-1919.md)/[1919-1960](../polities/tcdcaf-1919-1960.md), [GABCOG-1912-1919](../polities/gabcog-1912-1919.md)/[1919-1960](../polities/gabcog-1919-1960.md), [AEFXG-1919-1960](../polities/aefxg-1919-1960.md), [INDPAK-1947-1949](../polities/indpak-1947-1949.md)/[1949-1971](../polities/indpak-1949-1971.md), [UKCD-1800-2025](../polities/ukcd-1800-2025.md), [SOMBI-1908-1960](../polities/sombi-1908-1960.md), [CANUSA-1886-1949](../polities/canusa-1886-1949.md), [COM-1886-1946](../polities/com-1886-1946.md), [MDGCOM-1886-1960](../polities/mdgcom-1886-1960.md), [RHOD-1911-1953](../polities/rhod-1911-1953.md), [SYL-1953-1967](../polities/syl-1953-1967.md), plus [SHN-RA-1938-2025](../polities/shn-ra-1938-2025.md) alias.
+- **Exact local-GADM islands, dependencies & Caribbean/Oceania unions**: Makatea ([PYF-MAK-1880-2025](../polities/pyf-mak-1880-2025.md)), Banaba ([KIR-BAN-1900-2025](../polities/kir-ban-1900-2025.md)), Nauru + Banaba ([NRUBAN-1900-1952](../polities/nruban-1900-1952.md)), Phoenix Islands ([KIR-PHX-1937-2025](../polities/kir-phx-1937-2025.md)), Perim ([YEM-PRM-1857-1967](../polities/yem-prm-1857-1967.md)), Socotra ([YEM-SOC-1886-1967](../polities/yem-soc-1886-1967.md)), Aden + Socotra ([ADCSOC-1886-1967](../polities/adcsoc-1886-1967.md)), Kuria Muria ([OMN-KM-1854-1967](../polities/omn-km-1854-1967.md)), French sub-Antarctic WP-P3 tree ([ATF-AKS-1893-2025](../polities/atf-aks-1893-2025.md), [ATF-KER-1893-2025](../polities/atf-ker-1893-2025.md), [ATF-AMS-1892-2025](../polities/atf-ams-1892-2025.md), [ATF-STP-1892-2025](../polities/atf-stp-1892-2025.md), [ATF-JDN-1897-2025](../polities/atf-jdn-1897-2025.md)), Dutch Caribbean WP-P3 tree ([ANT-SMSE-1816-2010](../polities/ant-smse-1816-2010.md), [ANT-SXM-1816-2010](../polities/ant-sxm-1816-2010.md), [BES-SE-1816-2010](../polities/bes-se-1816-2010.md)), [WIF-1958-1962](../polities/wif-1958-1962.md), [JAMTCA-1873-1962](../polities/jamtca-1873-1962.md), [JAMCYM-1863-1962](../polities/jamcym-1863-1962.md), [FWI-1816-2025](../polities/fwi-1816-2025.md), [COKTKL-1926-1965](../polities/coktkl-1926-1965.md), [ATGKNA-1937-1960](../polities/atgkna-1937-1960.md), [JAMVCT-1937-1962](../polities/jamvct-1937-1962.md), [JAMLCA-1937-1962](../polities/jamlca-1937-1962.md), [MSRKNA-1937-1960](../polities/msrkna-1937-1960.md), [CCKCXR-1888-1958](../polities/cckcxr-1888-1958.md), Labrador ([NFL-LAB-1907-1949](../polities/nfl-lab-1907-1949.md)), Johnston/Midway/Wake ([JHN-1858-2025](../polities/jhn-1858-2025.md), [MDW-1867-2025](../polities/mdw-1867-2025.md), [WKI-1899-2025](../polities/wki-1899-2025.md)), Campbell Island ([NZL-CMP-1840-2025](../polities/nzl-cmp-1840-2025.md)), Gaza Strip ([PSE-GZ-1948-2025](../polities/pse-gz-1948-2025.md)).
+- **Libya WP-P3 tree**: [CYR-1912-1925](../polities/cyr-1912-1925.md), [CYR-1925-1934](../polities/cyr-1925-1934.md), [CYR-1934-1943](../polities/cyr-1934-1943.md), [CYR-1951-1963](../polities/cyr-1951-1963.md), [TRP-1912-1943](../polities/trp-1912-1943.md), [TRP-1951-1963](../polities/trp-1951-1963.md), [FEZ-1951-1963](../polities/fez-1951-1963.md), [LBY-CT-1934-1963](../polities/lby-ct-1934-1963.md), [LBY-CF-1943-1963](../polities/lby-cf-1943-1963.md).
+- **Europe, Africa & Asia eras and subunits**: Peninsular Spain aggregates ([ESP-PEN-1833-2025](../polities/esp-pen-1833-2025.md), [ESP-PENC-1833-2025](../polities/esp-penc-1833-2025.md), [ESP-XPL-1833-2025](../polities/esp-xpl-1833-2025.md)), Saarland post-1957 ([DEU-SL-1957-2025](../polities/deu-sl-1957-2025.md)), French Zone and Bizone ([DEU-FRZ-1945-1950](../polities/deu-frz-1945-1950.md), [DEU-BIZ-1945-1950](../polities/deu-biz-1945-1950.md), with WP-P5 `back_cast` pre-war columns), Greater Berlin 1920-1938 ([BRL-1920-1938](../polities/brl-1920-1938.md)), Greek Dodecanese ([GRC-DOD-1947-2025](../polities/grc-dod-1947-2025.md)), Alsace WP-P3 tree ([FRA-ALS-1871-1919](../polities/fra-als-1871-1919.md), [FRA-ALS-1919-2025](../polities/fra-als-1919-2025.md)), Cape Province 1910-1994 ([ZAF-CAP-1910-1994](../polities/zaf-cap-1910-1994.md)), Manchuria 1907-1921 ([MAN-1907-1921](../polities/man-1907-1921.md), with Kwantung re-edged under it for 1907-1921 per WP-P3), Southern Territories of Algeria ([DZA-TSD-1902-1957](../polities/dza-tsd-1902-1957.md)), and pre-treaty Spitsbergen ([SVB-1900-1925](../polities/svb-1900-1925.md)).
 
 ### Conventions the audit questioned, re-checked
 
@@ -566,10 +593,10 @@ labels whose qualifier names the same territory as a polity; what is left:
 | `italian somaliland (former)` 1946-1959 | 15 (365) | ITS-1908-1960 | ITS-1908-1960 |
 | `ussr (incl dagestan)` 1934, 1939 | 2 (2) | F228-1921-1940 | F228-1921-1940 (Dagestan is in the RSFSR) |
 | `china (incl manchuria); taiwan` 1953 | 1 (1) | CHT-1950-2025 | CHT-1950-2025 |
-| `australia (excl victoria)` 1934-1938 | 1 (1) | AUS-1901-2025 | unrouted: no polity is Australia without Victoria |
+| `australia (excl victoria)` 1934-1938 | 1 (1) | AUS-1901-2025 | AUS-XVIC-1901-2025 (added 2026-12-13, #706: GADM 4.1 Australia minus Victoria) |
 | `russia (excl far east, transcaucasia, turkestan)` 1909-1913 | 1 (22) | F228-1905-1914 | unrouted: no polity is that remainder |
 | `ussr (excl far east, transcaucasia, turkestan)` 1922-1925 | 4 (82) | F228-1921-1940 | unrouted: likewise |
-| `china (incl jehol, manchuria, sikang, sinkiang, taiwan, tibet)` 1947 | 1 (18) | CHN-1947-1949 | unrouted: CHN-1947-1949 excludes Tibet (TIB-1913-1950); no row is the union |
+| `china (incl jehol, manchuria, sikang, sinkiang, taiwan, tibet)` 1947 | 1 (18) | CHN-1947-1949 | CHNT-1947-1949 (added 2026-12-13, #706: CShapes 710 1947-1949 union Tibet 711) |
 | `french west africa (former)` 1960, `italian somaliland (former)` 1960, `spanish morocco (former)` 1956 | 3 (71) | the outgoing polity, via the bare label's end-year fallback | unrouted: the polity ends exclusively that year and no alias may claim it (`validate_alias_year_coverage.py`) |
 
 The unrouted ones need a polygon (a remainder or a union) and so a geodata change; they are left

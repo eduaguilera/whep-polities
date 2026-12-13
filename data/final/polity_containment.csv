@@ -4,6 +4,9 @@ ADS-1839-1937,IND-1886-1893,1886,1893,Aden was a dependency of the Bombay Presid
 ADS-1839-1937,IND-1893-1914,1893,1914,Aden was a dependency of the Bombay Presidency of British India.
 ADS-1839-1937,IND-1914-1937,1914,1937,Aden was governed as part of British India (a chief commissioner's province from 1932) until 1 April 1937.
 ALK-1867-1959,USA-1867-1959,1867,1959,"the Territory of Alaska inside the United States, from the 1867 purchase to statehood in 1959"
+ANT-SMSE-1816-2010,ANT-1816-1961,1816,1961,Both islands were part of the colonial Dutch Caribbean / Curacao and Dependencies (ANT-1816-1961).
+ANT-SMSE-1816-2010,ANT-1961-2010,1961,2010,Both islands were part of the Netherlands Antilles (ANT-1961-2010) until October 2010.
+ANT-SXM-1816-2010,ANT-SMSE-1816-2010,1816,2010,Constituent of the Sint Maarten + Sint Eustatius reporting union inside ANT (WP-P3).
 ARG-A-1853-2025,ARG-1800-1899,1853,1899,Salta was one of the historic provinces that ratified the 1853 Constitution and entered the Argentine Confederation/Republic; the national row ARG-1800-1899 is the containing sovereign polity for this era.
 ARG-A-1853-2025,ARG-1899-1902,1899,1902,Short national-era container row bridging the 1899 and 1902 national polity boundaries; Salta's provincial territory and status did not change across this transition.
 ARG-A-1853-2025,ARG-1902-2025,1902,2025,"Salta remains a province of the modern Argentine Republic, represented from 1902 onward by the national row ARG-1902-2025, through to the present day."
@@ -76,6 +79,13 @@ ARG-Y-1853-2025,ARG-1899-1902,1899,1902,short national-row era between the two a
 ARG-Y-1853-2025,ARG-1902-2025,1902,2025,"Jujuy as a province of the modern Argentine national territory, from 1902 to present"
 ARG-Z-1955-2025,ARG-1902-2025,1955,2025,Santa Cruz was one of the national territories held directly under the Argentine national government; it was granted full provincial status by Law 14.408 in 1955 and has remained a province of Argentina within this national territory chain through the present.
 ASC-1815-2025,SHN-RA-1938-2025,1938,2025,"Constituent territory of the composite Saint Helena, Ascension and Tristan da Cunha grouping."
+ATF-AKS-1893-2025,ATF-1800-2025,1893,2025,"Amsterdam, Saint-Paul, and Kerguelen are sub-Antarctic districts inside ATF-1800-2025."
+ATF-AMS-1892-2025,ATF-1800-2025,1892,1893,Inside ATF-1800-2025 prior to the 1893 annexation of Kerguelen.
+ATF-AMS-1892-2025,ATF-AKS-1893-2025,1893,2025,Amsterdam Island is a constituent of the Amsterdam-Kerguelen-Saint-Paul union (WP-P3).
+ATF-JDN-1897-2025,ATF-1800-2025,1897,2025,"Juan de Nova sits in the Scattered Islands district of ATF-1800-2025, disjoint from ATF-AKS."
+ATF-KER-1893-2025,ATF-AKS-1893-2025,1893,2025,Kerguelen is a constituent island group of the Amsterdam-Kerguelen-Saint-Paul union (WP-P3).
+ATF-STP-1892-2025,ATF-1800-2025,1892,1893,Inside ATF-1800-2025 prior to the 1893 annexation of Kerguelen.
+ATF-STP-1892-2025,ATF-AKS-1893-2025,1893,2025,Saint-Paul Island is a constituent of the Amsterdam-Kerguelen-Saint-Paul union (WP-P3).
 AUS-ACT-1911-2025,AUS-1901-2025,1911,2025,"The ACT has been a Commonwealth-administered territory inside Australia continuously since its excision from New South Wales in 1911; the containing national row AUS-1901-2025 spans the entire period, so one edge tiles the full 1911-2025 range."
 AUS-NSW-1901-2025,AUS-1901-2025,1901,2025,"NSW became a state of the Commonwealth of Australia at Federation on 1 January 1901 and has remained one continuously since; no departure rule applies to NSW (unlike NT or ACT), so the country convention's default start rule governs and the container edge is coextensive with the polity's own span."
 AUS-NT-1911-2025,AUS-1901-2025,1911,2025,"Northern Territory was excised from South Australia and placed under direct Commonwealth administration in 1911, and remains a Commonwealth territory within Australia to the present."
@@ -85,6 +95,7 @@ AUS-TAS-1901-2025,AUS-1901-2025,1901,2025,Tasmania became a state of the Commonw
 AUS-VIC-1901-2025,AUS-1901-2025,1901,2025,Victoria has been a state of the Commonwealth of Australia continuously since Federation on 1 January 1901; the container spans the whole life of this row with no gap.
 AUS-WA-1901-2025,AUS-1901-2025,1901,2025,"Western Australia became a state of the Commonwealth of Australia at Federation on 1 January 1901 and remains one, with no subsequent split or dissolution."
 BDI-1922-1962,RWB-1922-1962,1922,1962,Burundi as the southern half of the Ruanda-Urundi mandate/trust territory
+BES-SE-1816-2010,ANT-SMSE-1816-2010,1816,2010,Constituent of the Sint Maarten + Sint Eustatius reporting union inside ANT (WP-P3).
 BGD-1947-1971,PAK-1947-1949,1947,1949,"East Pakistan, the eastern wing of Pakistan, inside the PAK-1947-1949 polygon"
 BGD-1947-1971,PAK-1949-1971,1949,1971,"East Pakistan, the eastern wing of Pakistan, inside the PAK-1949-1971 polygon"
 BIH-1878-1918,AUH-1866-1908,1878,1908,Occupied and administered by Austria-Hungary from 1878 (Congress of Berlin).
@@ -288,11 +299,24 @@ COL-VAC-1910-2025,COL-1922-2025,1922,2025,The department continued as a first-or
 COL-VAU-1991-2025,COL-1922-2025,1991,2025,"Vaupés is a department of the Republic of Colombia for its entire span as a first-level administrative unit; the national row COL-1922-2025 already covers 1991-2025 with no gap, so a single container edge tiles the whole span."
 COL-VID-1991-2025,COL-1922-2025,1991,2025,"Vichada existed as a department inside the unitary Republic of Colombia from the 1991 Constitution onward, the same national era (COL-1922-2025) that has held since 1922; no national-level break occurs across this span."
 CYP-RA-1975-2025,CYP-1879-2025,1975,2025,"the part of Cyprus under the effective control of the Government of the Republic of Cyprus, the area its statistics cover from 1975"
+CYR-1912-1925,LBY-1912-1919,1912,1919,Italian Cyrenaica was the eastern colony inside Italian Libya (LBY-1912-1919).
+CYR-1912-1925,LBY-1919-1925,1919,1925,Italian Cyrenaica inside Italian Libya (LBY-1919-1925) prior to the 1925 eastern expansion.
+CYR-1925-1934,LBY-1925-1934,1925,1934,Italian Cyrenaica inside Italian Libya (LBY-1925-1934).
+CYR-1934-1943,LBY-CT-1934-1963,1934,1943,Cyrenaica sits inside the Cyrenaica-Tripolitania union node under LBY-1934-1943 (WP-P3).
+CYR-1951-1963,LBY-CT-1934-1963,1951,1963,Cyrenaica Province sits inside the Cyrenaica-Tripolitania union node under LBY-1951-2025 (WP-P3).
 CZE-CL-1918-1938,F51-1918-1938,1918,1938,"Bohemia, Moravia and Czech Silesia were the western part of interwar Czechoslovakia."
 CZE-CL-1938-1945,F51-1938-1945,1938,1945,"The Czech part of post-Munich Czecho-Slovakia, then the Protectorate; F51-1938-1945's CShapes outline holds it."
 CZE-CL-1945-1993,F51-1945-1947,1945,1947,The Czech lands returned to restored Czechoslovakia in 1945.
 CZE-CL-1945-1993,F51-1947-1993,1947,1993,The Czech lands (the Czech Socialist Republic from 1969) inside Czechoslovakia.
+DEU-BIZ-1945-1950,WZO-1938-1949,1945,1949,"The US-British Bizone inside the Western Occupation Zones (WZO-1938-1949), disjoint from DEU-FRZ-1945-1950."
+DEU-BIZ-1945-1950,F78-1949-1990,1949,1950,In 1949 the Bizone states formed the core of the Federal Republic of Germany (F78-1949-1990); disjoint from DEU-FRZ-1945-1950.
+DEU-FRZ-1945-1950,WZO-1938-1949,1945,1949,"The French occupation zone was one of the three Western Occupation Zones (WZO-1938-1949), disjoint from DEU-BIZ-1945-1950."
+DEU-FRZ-1945-1950,F78-1949-1990,1949,1950,In 1949 the French zone states joined the Federal Republic of Germany (F78-1949-1990); FAO still printed zone-level 1949 figures.
+DEU-SL-1957-2025,F78-1949-1990,1957,1990,Saarland acceded to the Federal Republic of Germany on 1 January 1957.
+DEU-SL-1957-2025,DEU-1990-2025,1990,2025,Saarland inside reunified Germany from 1990.
 DZA-CVD-1902-1919,DZA-1902-1919,1902,1919,the three civil departments inside Algeria as constituted after the 1902 Saharan annexation
+DZA-TSD-1902-1957,DZA-1902-1919,1902,1919,Territoires du Sud within French Algeria (DZA-1902-1919).
+DZA-TSD-1902-1957,DZA-1919-1962,1919,1957,Territoires du Sud within French Algeria (DZA-1919-1962) until the 1957 Saharan departments reorganization.
 ECU-W-1832-2025,ECU-1830-1942,1832,1942,The archipelago was annexed by Ecuador in 1832 and administered as part of it.
 ECU-W-1832-2025,ECU-1942-2025,1942,2025,Same archipelago inside Ecuador after the 1942 border settlement on the mainland.
 ESP-01-1833-2025,ESP-1800-2025,1833,2025,"Araba/Álava is a province of the Kingdom/Republic/State of Spain throughout its existence as an administrative unit; ESP-1800-2025 is the national row spanning the whole period, so one edge covers the full 1833-2025 span with no gap, matching the treatment already used for ESP-15-1833-2025 and ESP-28-1833-2025."
@@ -352,6 +376,7 @@ ESP-IBZ-1833-2025,ESP-07-1833-2025,1833,2025,"Re-edged to depth 2 on 2026-09-10.
 ESP-ML-1800-2025,CEM-1800-2025,1800,2025,Melilla is one of the two Spanish plazas de soberanía on the North African coast throughout the span.
 ESP-TFE-1833-2025,ESP-1800-2025,1833,1927,"Tenerife was part of the Spanish state throughout this span, as one island of the single Canary Islands province that existed until the 1927 split. That province is ICN-1800-2025, which is typed `national` and belongs to no edge, so the edge names Spain directly, as Gran Canaria's ESP-GC-1833-2025 does for the same years and for the same reason."
 ESP-TFE-1833-2025,ESP-38-1927-2025,1927,2025,"From the 1927 decree Tenerife is one of the four islands of the province of Santa Cruz de Tenerife (with La Palma, La Gomera and El Hierro). It is an island inside a province, so it is edged at depth 2 under the province, the same shape as ESP-GC-1833-2025 under Las Palmas and ESP-IBZ-1833-2025 under the Balearic province."
+FEZ-1951-1963,LBY-1951-2025,1951,1963,"Fezzan Province inside LBY-1951-2025, disjoint from LBY-CT-1934-1963."
 FMS-1909-1946,GBM-1895-1946,1909,1946,The Federated Malay States are one of the three units British Malaya is composed of.
 FRA-01-1800-2025,FRA-1800-1860,1800,1860,"Ain as a département of France including Alsace-Lorraine, before the 1871 cession to the German Empire (Ain itself was not ceded)."
 FRA-01-1800-2025,FRA-1860-1871,1860,1871,"Ain was French before and after the Treaty of Turin (24 March 1860); the annexation of Savoy and Nice enlarged France without touching it, so it sits in FRA-1860-1871, the national row from 1860 to the 1871 loss of Alsace-Lorraine."
@@ -612,8 +637,8 @@ FRA-66-1790-2025,FRA-1800-1860,1800,1860,"département existed within the France
 FRA-66-1790-2025,FRA-1860-1871,1860,1871,"Pyrénées-Orientales was French before and after the Treaty of Turin (24 March 1860); the annexation of Savoy and Nice enlarged France without touching it, so it sits in FRA-1860-1871, the national row from 1860 to the 1871 loss of Alsace-Lorraine."
 FRA-66-1790-2025,FRA-1871-1919,1871,1919,"département was unaffected by the 1871 Alsace-Lorraine cession, remaining inside metropolitan France without Alsace-Lorraine"
 FRA-66-1790-2025,FRA-1919-2025,1919,2025,reunified national France row from Versailles to the present
-FRA-67-1919-2025,FRA-1919-2025,1919,2025,Bas-Rhin was restored to France as a département under the Treaty of Versailles in 1919 and has remained French territory continuously since; this entry's full span sits inside the reunified France container.
-FRA-68-1919-2025,FRA-1919-2025,1919,2025,"Haut-Rhin returned to France under the Treaty of Versailles effective 1919 and has remained an ordinary metropolitan département inside this container row ever since, still current in 2025."
+FRA-67-1919-2025,FRA-ALS-1919-2025,1919,2025,Bas-Rhin was restored to France as a département under the Treaty of Versailles in 1919 and has remained French territory continuously since; this entry's full span sits inside the reunified France container.
+FRA-68-1919-2025,FRA-ALS-1919-2025,1919,2025,"Haut-Rhin returned to France under the Treaty of Versailles effective 1919 and has remained an ordinary metropolitan département inside this container row ever since, still current in 2025."
 FRA-69-1800-2025,FRA-1800-1860,1800,1860,"Split across the French national chain because the previous edge named FRA-1800-1919, which is SUPERSEDED -- a dead polity is never a resolution candidate, so the member never steps aside and resolve_polity_label() returns NA for France 1850-1918. FRA-1871-1919 is France without Alsace-Lorraine, which is correct for this département — it lies far from Alsace-Lorraine and never belonged to F248."
 FRA-69-1800-2025,FRA-1860-1871,1860,1871,"Rhône was French before and after the Treaty of Turin (24 March 1860); the annexation of Savoy and Nice enlarged France without touching it, so it sits in FRA-1860-1871, the national row from 1860 to the 1871 loss of Alsace-Lorraine."
 FRA-69-1800-2025,FRA-1871-1919,1871,1919,"Split across the French national chain because the previous edge named FRA-1800-1919, which is SUPERSEDED -- a dead polity is never a resolution candidate, so the member never steps aside and resolve_polity_label() returns NA for France 1850-1918. FRA-1871-1919 is France without Alsace-Lorraine, which is correct for this département — it lies far from Alsace-Lorraine and never belonged to F248."
@@ -690,6 +715,8 @@ FRA-89-1800-2025,FRA-1871-1919,1871,1919,"Yonne lies in Bourgogne, well southwes
 FRA-89-1800-2025,FRA-1919-2025,1919,2025,Alsace-Lorraine's 1919 return leaves Yonne's own boundary and administration unaffected; it continues inside the reunified national polygon through the present.
 FRA-90-1922-2025,FRA-1919-2025,1922,2025,Territoire de Belfort has been part of metropolitan France continuously since its creation in 1871 and its elevation to full departement status in 1922; the containing national row FRA-1919-2025 spans this entire period without a break.
 FRA-91-1968-2025,FRA-SSO-1860-2025,1968,2025,"Re-edged to depth 2 on 2026-09-24 (fix/aggregate-part-double-count). This unit had been declared directly under FRA-1919-2025 beside FRA-SSO-1860-2025, the reporting aggregate that contains it, so summing that container's members counted this ground twice for 1968-2025. Measured on the ESRI:54034 polygons 1,807 of this row's 1,819 km2 (99.35%) lie inside FRA-SSO-1860-2025 (Seine-et-Oise with suburban Seine, 6,019 km2); the 12 km2 outside is outline resolution between two sources, not territory, since Essonne was formed from southern Seine-et-Oise. Wholly inside the aggregate, so an edge rather than a polity_composition.csv entry. The departement sits inside France through that aggregate. Previously: Essonne was created in 1968 by the splitting of the former Seine-et-Oise département as part of the Paris-region reorganisation, and has been administered inside reunified metropolitan France (after Alsace-Lorraine's 1919 return) for its entire existence; the container edge starts at 1968 rather than the container row's own 1919 start because the département itself did not exist before 1968."
+FRA-ALS-1871-1919,DEU-1871-1919,1871,1919,Alsace was part of Reichsland Elsass-Lothringen within the German Empire (1871-1919).
+FRA-ALS-1919-2025,FRA-1919-2025,1919,2025,Alsace (Bas-Rhin and Haut-Rhin) sits inside France (FRA-1919-2025); FRA-67 and FRA-68 re-edged beneath this union (WP-P3).
 FRA-SSO-1860-2025,FRA-1860-1871,1860,1871,"Seine-et-Oise and the suburban arrondissements of Seine (Saint-Denis, Sceaux) were metropolitan French départements around Paris throughout; the edge starts in 1860 because this entry's extent assumes Paris at its post-1860 limits."
 FRA-SSO-1860-2025,FRA-1871-1919,1871,1919,The Paris region was untouched by the 1871 cession of Alsace-Lorraine and stayed inside France without the ceded provinces.
 FRA-SSO-1860-2025,FRA-1919-2025,1919,2025,"Inside reunified metropolitan France from 1919; the 1968 break-up of Seine and Seine-et-Oise into six départements happened inside this ground and did not move its outer limit against Seine-et-Marne, Oise, Eure, Eure-et-Loir or Loiret."
@@ -700,6 +727,7 @@ GBR-GB-1800-2025,GBR-1921-2025,1921,2025,Great Britain together with Northern Ir
 GBR-NIR-1921-2025,GBR-1921-2025,1921,2025,Northern Ireland is the part of the United Kingdom on the island of Ireland from the 1921 partition.
 GBR-SCT-1800-2025,GBR-GB-1800-2025,1800,2025,"Scotland is the northern part of Great Britain, inside it since the 1707 union and throughout the span."
 GGY-1800-2025,CHI-1800-2025,1800,2025,The Bailiwick of Guernsey is one of the two bailiwicks of the Channel Islands throughout the span.
+GRC-DOD-1947-2025,GRC-1947-2025,1947,2025,The Dodecanese were ceded to Greece by the 1947 Treaty of Paris and lie inside GRC-1947-2025.
 HAW-1959-2025,USA-1959-2025,1959,2025,Hawaii has been a U.S. state within this exact chain-row's span since admission on 1959-08-21; the container edge covers the full 1959-2025 span with no gap since the row itself starts at statehood.
 HKG-1898-2025,CHN-1950-2025,1997,2025,Hong Kong Special Administrative Region of the People's Republic of China from 1 July 1997
 HYD-1724-1948,IND-1800-1886,1800,1886,"Hyderabad State lay inside the territory British India administered, and this repository already treats it as a sub-unit of India — the row carries polity_type subnational and iso3_code IND. The edge says the same thing in the place a consumer can read it. It asserts CONTAINMENT for these years, not that Hyderabad was a province — it was a princely state under British paramountcy, retaining internal government, and the interval sits on the edge precisely so a period-specific container relation need not imply permanent sovereignty — the same design that puts Alsace-Lorraine inside Germany 1871-1918 and inside France otherwise."
@@ -992,12 +1020,23 @@ JPN-46-1871-2025,JPN-1895-1945,1895,1945,prefecture inside JPN-1895-1945 for tho
 JPN-46-1871-2025,JPN-1945-1952,1945,1952,prefecture inside JPN-1945-1952 for those years
 JPN-46-1871-2025,JPN-1952-2025,1952,2025,prefecture inside JPN-1952-2025 for those years
 KAR-1905-1945,JPN-1895-1945,1905,1945,Karafuto was part of the Empire of Japan from the 1905 Treaty of Portsmouth to the 1945 Soviet invasion.
-KWA-1905-1945,CHN-1895-1913,1905,1913,"Kwantung was leased Chinese territory; this edge records polygon nesting, not sovereignty."
-KWA-1905-1945,CHN-1913-1914,1913,1914,Kwantung was leased Chinese territory.
-KWA-1905-1945,CHN-1914-1921,1914,1921,Kwantung was leased Chinese territory.
+KIR-BAN-1900-2025,GEI-1892-1916,1900,1916,Ocean Island was annexed in 1900 and included in the Gilbert and Ellice Islands Protectorate.
+KIR-BAN-1900-2025,GEI-1916-1976,1916,1976,Ocean Island served as headquarters and component of the Gilbert and Ellice Islands Colony.
+KIR-BAN-1900-2025,KIR-1800-2025,1976,2025,Banaba remained part of the Gilbert Islands / Republic of Kiribati after the 1976 Ellice separation.
+KIR-PHX-1937-2025,GEI-1916-1976,1937,1976,Incorporated into the Gilbert and Ellice Islands Colony in March 1937.
+KIR-PHX-1937-2025,KIR-1800-2025,1976,2025,Part of the Gilbert Islands / Republic of Kiribati after the 1976 Ellice separation.
+KWA-1905-1945,CHN-1895-1913,1905,1907,Kwantung was leased Chinese territory prior to the 1907 provincial reorganization of Manchuria.
+KWA-1905-1945,MAN-1907-1921,1907,1921,"Kwantung lies at the tip of the Liaodong peninsula, inside the Three Eastern Provinces' outline (re-edged 2026-12-13 under WP-P3 when MAN-1907-1921 was added)."
 KWA-1905-1945,MAN-1921-1932,1921,1932,"Kwantung lies at the tip of the Liaodong peninsula, inside the Three Eastern Provinces' outline."
 KWA-1905-1945,MAN-1932-1945,1932,1945,"MAN-1932-1945's outline draws the Liaodong tip; Japan regarded the lease as transferred to Manchukuo in 1932, but Kwantung stayed under its own Japanese government, so this edge records polygon nesting, not administration."
+LBY-CT-1934-1963,LBY-1934-1943,1934,1943,Cyrenaica and Tripolitania inside Italian Libya (LBY-1934-1943).
+LBY-CT-1934-1963,LBY-1943-1949,1943,1949,Cyrenaica and Tripolitania inside occupied Libya (LBY-1943-1949).
+LBY-CT-1934-1963,LBY-1949-1951,1949,1951,Cyrenaica and Tripolitania inside UN-administered Libya (LBY-1949-1951).
+LBY-CT-1934-1963,LBY-1951-2025,1951,1963,Cyrenaica and Tripolitania inside the federal Kingdom of Libya (LBY-1951-2025).
 MAC-1800-2025,CHN-1950-2025,1999,2025,Macao Special Administrative Region of the People's Republic of China from 20 December 1999
+MAN-1907-1921,CHN-1895-1913,1907,1913,Three Eastern Provinces inside Qing/Republican China (CHN-1895-1913).
+MAN-1907-1921,CHN-1913-1914,1913,1914,Three Eastern Provinces inside Republican China (CHN-1913-1914).
+MAN-1907-1921,CHN-1914-1921,1914,1921,Three Eastern Provinces inside Republican China (CHN-1914-1921).
 MAN-1921-1932,CHN-1921-1932,1921,1932,"the Three Eastern Provinces (Fengtian/Liaoning, Jilin, Heilongjiang) inside the Republic of China, until the founding of Manchukuo on 1 March 1932"
 MAN-1945-1950,CHN-1945-1947,1945,1947,"the Manchuria region inside the Republic of China, post-surrender"
 MAN-1945-1950,CHN-1947-1949,1947,1949,"same territory, the ROC's 1947 constitutional period"
@@ -1068,11 +1107,15 @@ MYS-08-1909-1946,FMS-1909-1946,1909,1946,Perak was one of the Federated Malay St
 MYS-09-1909-1946,UMS-1909-1946,1909,1946,Perlis was one of the Unfederated Malay States.
 MYS-10-1909-1946,FMS-1909-1946,1909,1946,Selangor was one of the Federated Malay States.
 MYS-11-1909-1946,UMS-1909-1946,1909,1946,Terengganu was one of the Unfederated Malay States.
+NFL-LAB-1907-1949,NFL-1907-1949,1907,1949,Labrador was the mainland dependency of the Dominion of Newfoundland (1907-1949).
 NGA-N-1914-1961,NGA-1914-1960,1914,1960,The Northern Provinces (from 1951 the Northern Region) were one of the two halves of amalgamated Nigeria.
 NGA-N-1914-1961,NGA-1960-1961,1960,1961,"The Northern Region of independent Nigeria, before the Northern Cameroons joined it in June 1961."
 NGA-S-1914-1967,NGA-1914-1960,1914,1960,"The Southern Provinces (from 1939 the Eastern and Western Provinces, with Lagos) were the southern half of amalgamated Nigeria."
 NGA-S-1914-1967,NGA-1960-1961,1960,1961,The Eastern and Western Regions and Lagos in independent Nigeria.
 NGA-S-1914-1967,NGA-1961-2025,1961,1967,"The Eastern, Western and (from 1963) Mid-Western Regions and Lagos, until the 1967 states."
+NZL-CMP-1840-2025,NZL-1840-2025,1840,2025,Campbell Island is an outlying subantarctic island of New Zealand.
+OMN-KM-1854-1967,ADS-1839-1937,1854,1937,Kuria Muria Islands were administered with the Aden Settlement until 1937.
+OMN-KM-1854-1967,ADC-1937-1967,1937,1967,Kuria Muria Islands remained part of Aden Colony (later High Commissioner for Aden) until 1967.
 PAK-WP-1949-1971,PAK-1949-1971,1949,1971,"the western wing of Pakistan, the part of PAK-1949-1971 that is not East Pakistan"
 PLW-1953-2025,TTPI-1947-1994,1953,1994,Geographically inside the published four-component TTPI aggregate footprint; this is not a claim that trusteeship or US administration continued unchanged throughout the interval.
 PRT-01-1835-2025,PRT-1800-2025,1835,1986,"Portuguese district since the 1835 administrative reform. Portugal's NUTS II regions date from 1986, so before that year the district was a direct subunit of the Portuguese state."
@@ -1119,6 +1162,8 @@ PRT-PT15-1986-2025,PRT-1800-2025,1986,2025,"NUTS II region of Portugal, introduc
 PRT-PT16-1986-2025,PRT-1800-2025,1986,2025,"NUTS II region of Portugal, introduced with the 1986 accession to the European Communities and a direct subunit of the Portuguese state for its whole span. Geometry is the Eurostat GISCO NUTS 2021 level-2 feature PT16."
 PRT-PT17-1986-2025,PRT-1800-2025,1986,2025,"NUTS II region of Portugal, introduced with the 1986 accession to the European Communities and a direct subunit of the Portuguese state for its whole span. Geometry is the Eurostat GISCO NUTS 2021 level-2 feature PT17."
 PRT-PT18-1986-2025,PRT-1800-2025,1986,2025,"NUTS II region of Portugal, introduced with the 1986 accession to the European Communities and a direct subunit of the Portuguese state for its whole span. Geometry is the Eurostat GISCO NUTS 2021 level-2 feature PT18."
+PSE-GZ-1948-2025,PSE-1948-2025,1948,2025,Gaza Strip is one of the two territories comprising PSE-1948-2025.
+PYF-MAK-1880-2025,PYF-1800-2025,1880,2025,Makatea is part of the Tuamotu Archipelago within French Polynesia (PYF-1800-2025).
 RWA-1922-1962,RWB-1922-1962,1922,1962,Rwanda as the northern half of the Ruanda-Urundi mandate/trust territory
 RYU-1937-1945,JPN-1895-1945,1937,1945,"Okinawa Prefecture inside the Japanese Empire, for the years the Ryukyu series is reported separately"
 RYU-1937-1945,RPM-1934-1952,1937,1945,"Ryukyu Islands / Okinawa Prefecture member of the FAO 1952 Ryukyus-Palau-Marianas phosphate-rock reporting aggregate (WP-P3, issue 684)"
@@ -1136,9 +1181,16 @@ SGP-1963-1965,MYS-1963-1965,1963,1965,"the State of Singapore inside Malaysia, f
 SHN-1834-2025,SHN-RA-1938-2025,1938,2025,Saint Helena island is one constituent of the composite territory; excludes the other constituent islands.
 SRB-XK-2006-2008,SRB-2006-2008,2006,2008,"Serbia without Kosovo, the area Serbia's statistics cover in 2006-2008"
 STS-1826-1946,GBM-1895-1946,1895,1946,The Straits Settlements are one of the three units British Malaya is composed of (with the Federated and Unfederated Malay States).
+TCAC-1921-1941,F228-1921-1940,1921,1940,Transcaucasian SFSR / South Caucasus republics inside the USSR 1921-1940.
+TCAC-1921-1941,F228-1940-1945,1940,1941,South Caucasus republics inside the USSR in 1940.
 TDC-1816-2025,SHN-RA-1938-2025,1938,2025,"Constituent territory of the composite Saint Helena, Ascension and Tristan da Cunha grouping."
 TNGU-1949-1975,PNG-1949-1975,1949,1975,"the Trust Territory of New Guinea inside the Papua and New Guinea administrative union, from the Papua and New Guinea Act 1949 (in force 1 July 1949) until independence on 16 September 1975"
 TPAP-1949-1975,PNG-1949-1975,1949,1975,"the Territory of Papua inside the Papua and New Guinea administrative union, from the Papua and New Guinea Act 1949 (in force 1 July 1949) until independence on 16 September 1975"
+TRP-1912-1943,LBY-1912-1919,1912,1919,Italian Tripolitania inside LBY-1912-1919.
+TRP-1912-1943,LBY-1919-1925,1919,1925,Italian Tripolitania inside LBY-1919-1925.
+TRP-1912-1943,LBY-1925-1934,1925,1934,Italian Tripolitania inside LBY-1925-1934.
+TRP-1912-1943,LBY-CT-1934-1963,1934,1943,Tripolitania sits inside the Cyrenaica-Tripolitania union node under LBY-1934-1943 (WP-P3).
+TRP-1951-1963,LBY-CT-1934-1963,1951,1963,Tripolitania Province sits inside the Cyrenaica-Tripolitania union node under LBY-1951-2025 (WP-P3).
 TZA-1961-1964,F215-1961-1964,1961,1964,"Tanganyika is the mainland part of the combined Tanganyika and Zanzibar reporting unit (FAOSTAT area 215, 1961-1963)."
 UMS-1909-1946,GBM-1895-1946,1909,1946,The Unfederated Malay States are one of the three units British Malaya is composed of.
 USA-AK-1959-2025,USA-1959-2025,1959,2025,"Alaska has been one of the fifty United States since admission to the Union in 1959, continuously through the present."
@@ -1330,4 +1382,8 @@ USA-WY-1868-1890,USA-1867-1959,1868,1890,"Wyoming Territory inside the United St
 USA-WY-1890-2025,USA-1867-1959,1890,1959,"Wyoming was admitted to the Union on 1890-07-10 and remained a state of the United States through the 1867-1959 national era (the era ends at Alaska/Hawaii statehood, not at any change to Wyoming itself)."
 USA-WY-1890-2025,USA-1959-2025,1959,2025,"The national polity row splits at 1959 because Alaska and Hawaii joined the Union that year, changing the country's total territory; Wyoming's own boundary is unaffected and it continues as a constituent state under the post-1959 national row through the present."
 VNM-TON-1887-1945,VNM-1887-1954,1887,1945,"Tonkin (Bac Ky) was the northern of the three Vietnamese pays of French Indochina, beside Annam and Cochinchina; VNM-1887-1954 is their union."
+YEM-PRM-1857-1967,ADS-1839-1937,1857,1937,Perim was administered as part of the Aden Settlement within British India from 1857 to 1937.
+YEM-PRM-1857-1967,ADC-1937-1967,1937,1967,Perim became part of the Crown Colony of Aden on 1 April 1937 until 1967.
+YEM-SOC-1886-1967,ADE-1839-1967,1886,1967,Socotra was a British protectorate attached to the Aden Protectorate from 1886 to 1967.
+ZAF-CAP-1910-1994,ZAF-1910-2025,1910,1994,Cape Province was the largest founding province of the Union/Republic of South Africa (1910-1994).
 ZNZ-1890-1963,F215-1961-1964,1961,1963,"Zanzibar is the island part of the combined Tanganyika and Zanzibar reporting unit (FAOSTAT area 215, 1961-1963)."
