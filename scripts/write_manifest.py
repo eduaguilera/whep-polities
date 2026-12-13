@@ -442,7 +442,7 @@ if os.path.exists(RENAMES):
 # cannot move apart.
 with open(os.path.join(REPO, "data/final/polities_database.csv"), newline="", encoding="utf-8") as _fh:
     _csv_header = next(csv.reader(_fh))
-POLITIES_SCHEMA_VERSION = 2
+POLITIES_SCHEMA_VERSION = 3
 polities_schema = {
     "version": POLITIES_SCHEMA_VERSION,
     "csv_columns": _csv_header,
@@ -455,28 +455,34 @@ polities_schema = {
             "column was removed, renamed or reordered, and no existing value changed: a reader "
             "that selects columns by name is unaffected."
         ),
+        "3": (
+            "Deterministically computes polygon_area_km2 (and computed_polygon_area_km2) on the "
+            "WGS84 ellipsoid (pyproj.Geod(ellps='WGS84'), km2 rounded to 0.01) directly from the "
+            "shipped GeoPackage geometry for every polygonal row with polygon_area_source = "
+            "'geodesic_wgs84' (blank for geometry-less/unassigned rows), while keeping independent "
+            "published/stated areas strictly in stated_area_km2 (issue 600, WP-P6b). Same 20 CSV "
+            "columns and GeoPackage extra field; no column added, removed, or reordered."
+        ),
     },
     "area_fields": {
         "polygon_area_km2": (
-            "UNCHANGED and now documented as AMBIGUOUS: the declared area, which is either a "
-            "figure a source states or a figure read off the row's own polygon. Read "
-            "polygon_area_source to tell which. Kept byte-identical so existing readers keep "
-            "working; prefer stated_area_km2 or computed_polygon_area_km2."
+            "Deterministic WGS84 ellipsoidal geodesic area of the shipped GeoPackage geometry in "
+            "km2, rounded to 0.01; empty on rows without geometry (unassigned). Computed by "
+            "build_database.py via pyproj.Geod(ellps='WGS84'), never hand-written."
         ),
         "polygon_area_source": (
-            "Where polygon_area_km2 came from: measured-from-polygon, source-stated, "
-            "official-gazetteer, derived-arithmetic, or unrecorded (a legacy figure whose origin "
-            "the page does not say). Empty when polygon_area_km2 is empty."
+            "'geodesic_wgs84' on every row with polygonal geometry; empty when the row carries no "
+            "geometry."
         ),
         "stated_area_km2": (
-            "polygon_area_km2 where it is INDEPENDENT of the polygon (source-stated, "
-            "official-gazetteer, derived-arithmetic), else empty. The one column to use for "
-            "'what a source says this territory's area is'. Derived, never hand-written."
+            "Independent published/stated territory area (from wiki frontmatter stated_area_km2 "
+            "or legacy independent source-stated / official-gazetteer / derived-arithmetic "
+            "declarations), else empty. Kept strictly separate from polygon_area_km2."
         ),
         "computed_polygon_area_km2": (
-            "GeoPackage only. The planar area of the shipped geometry in ESRI:54034, km2, "
-            "rounded to 0.01; empty on rows without a geometry. Never hand-written: "
-            "build_database.py measures it, and validate_polygons.py check A8 re-measures it."
+            "GeoPackage only. Numeric (REAL) mirror of polygon_area_km2: WGS84 ellipsoidal "
+            "geodesic area of the shipped geometry in km2, rounded to 0.01; NULL when geometry "
+            "is absent. Checked by validate_polygons.py check A8."
         ),
     },
 }

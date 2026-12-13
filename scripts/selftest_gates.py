@@ -891,22 +891,13 @@ def mutate_declared_areas_switch_to_geodesic(root, gpd, make_valid, affinity):
 
 
 def mutate_subfloor_assigned_area_diverges(root, gpd, make_valid, affinity):
-    """Claim `assigned` on a tiny polygon whose own declared area contradicts it.
+    """Claim `assigned` on a tiny polygon whose own independent `stated_area_km2` contradicts it.
 
-    Below check A's 200 km2 floor nothing compares a declared area against its geometry. That floor
-    exists for projection noise, worth about half a percent -- issue 569 measured the two area
-    conventions at -0.43% to +0.60% -- while issue 570 measured the 100-1,000 km2 band running ~4%
-    large with 22 of 28 comparisons on one side, and every polity it named but one sits under the
-    floor. The check is blindest exactly where the bias is strongest.
-
+    Below check A's 200 km2 floor nothing compares a stated area against its geometry.
     Flips only the STATUS of a row that already diverges far past tolerance and honestly says so.
     `estimate` is the correct label for a polygon that is not exactly the territory; `assigned` claims
-    it IS. Nothing else moves: no area, no geometry, check A still skips the row for being too small,
-    and A2's self-referential arm still ignores it because the two figures are nowhere near each other.
-
-    Written against the GEOPACKAGE, not the CSV or the wiki page -- `have` takes both `claimed` and
-    `polygon_status` from the .gpkg attribute table, as the mutator below the docstring of
-    `mutate_area_read_off_its_own_polygon` records learning the hard way.
+    it IS. Written against the GEOPACKAGE, which is where validate_polygons reads both `stated_area_km2`
+    and `polygon_status`.
     """
     g = gpd.read_file(GPKG)
     live = g[g.geometry.notna() & ~g.geometry.is_empty].copy()
@@ -914,7 +905,7 @@ def mutate_subfloor_assigned_area_diverges(root, gpd, make_valid, affinity):
     hit = None
     for r in live.itertuples():
         try:
-            dec = float(r.polygon_area_km2)
+            dec = float(r.stated_area_km2)
         except (TypeError, ValueError):
             continue
         # both sides under the floor, so check A cannot see it; and far enough out that the
@@ -926,104 +917,106 @@ def mutate_subfloor_assigned_area_diverges(root, gpd, make_valid, affinity):
     assert hit, "no sub-floor row diverging >25% with a non-assigned status"
     g.loc[g.polity_code == hit, "polygon_status"] = "assigned"
     write_gpkg(g, root)
-    return (f"flipped {hit} to polygon_status=assigned while its declared area and its polygon "
+    return (f"flipped {hit} to polygon_status=assigned while its stated area and its polygon "
             f"disagree by {dev*100:.0f}%, in the size band where check A never compares them")
 
 
 def mutate_area_read_off_its_own_polygon(root, gpd, make_valid, affinity):
-    """Rewrite a declared area to exactly what its own polygon measures, which is the
-    tautology check A2 counts.
+    """Rewrite an independent `stated_area_km2` to exactly what its own polygon measures, which is
+    the tautology check A2c catches.
 
-    THIS MUTATION MAKES CHECK A PASS, and that is the point. The row it targets is
-    chosen for having a genuine divergence: overwriting the declared figure with the
-    measured one silences check A's disagreement and raises A2's count in the same
-    edit. A gate that only reported disagreements would score this as an improvement.
-
-    THE DECLARED AREA IS READ FROM THE GEOPACKAGE, not the CSV -- validate_polygons
-    takes `claimed` from `have`, which comes from the .gpkg attribute table. The first
-    version of this case rewrote the CSV and the gate did not notice, which is worth
-    knowing before writing another case against this gate.
+    THIS MUTATION MAKES CHECK A PASS, and that is the point. The row it targets is chosen for
+    having a genuine divergence: overwriting `stated_area_km2` with the polygon's geodesic area
+    silences check A's disagreement while triggering A2c.
     """
     g = gpd.read_file(GPKG)
     live = g[g.geometry.notna() & ~g.geometry.is_empty].copy()
-    live["km2"] = live.to_crs("ESRI:54034").geometry.area / 1e6
     hit = None
     for r in live.itertuples():
-        dec = r.polygon_area_km2
         try:
-            dec = float(dec)
+            dec = float(r.stated_area_km2)
+            poly_km2 = float(r.polygon_area_km2)
         except (TypeError, ValueError):
             continue
-        # km2 >= 1000 MATTERS. The rewrite rounds to a whole km2, and at small areas that
-        # rounding alone exceeds A2's 0.1% band -- AIA-1800-2025 at 79.9 km2 rounds to 80, a
-        # 0.125% gap, so the row never entered the band and this case silently PASSED when
-        # nine new small territories shifted which row it picked first. At >=1000 km2 the
-        # rounding error is at most 0.05%, half the band.
-        if dec > 0 and r.km2 >= 1000 and abs(r.km2 / dec - 1) > 0.05:
-            hit, newval = r.polity_code, round(r.km2)
+        if dec > 0 and poly_km2 >= 1000 and abs(poly_km2 / dec - 1) > 0.05:
+            hit, newval = r.polity_code, r.polygon_area_km2
             break
-    assert hit, "no row over 1000 km2 with a >5% divergence to overwrite"
-    # STRING, not int. The column's dtype is str, and newer pandas raises
-    # "Invalid value '795' for dtype 'str'" on an int assignment while older pandas
-    # silently accepts it -- so this passed locally and failed in CI.
-    g.loc[g.polity_code == hit, "polygon_area_km2"] = str(newval)
+    assert hit, "no row over 1000 km2 with a >5% stated-area divergence to overwrite"
+    g.loc[g.polity_code == hit, "stated_area_km2"] = str(newval)
     write_gpkg(g, root)
-    return f"rewrote {hit}'s declared area to {newval:,}, exactly what its polygon measures"
+    return f"rewrote {hit}'s stated_area_km2 to {newval}, exactly what its polygon measures"
 
 
 def mutate_declared_area_loses_its_provenance(root, gpd, make_valid, affinity):
-    """Blank `polygon_area_source` on a row that declares an area (issue 600).
+    """Blank `polygon_area_source` on a polygonal row carrying `polygon_area_km2` (issue 600).
 
-    Without the label nothing says whether the figure is a source's or the polygon's own
-    measurement, which is the ambiguity the field exists to remove: check A would compare the row
-    as if it were independent whichever it was. Written to the GeoPackage, which is where
-    validate_polygons reads it.
+    Every polygonal row must carry `polygon_area_source = 'geodesic_wgs84'`. Written to the
+    GeoPackage, which is where validate_polygons reads it.
     """
     g = gpd.read_file(GPKG)
-    hit = g.index[(g.polygon_area_source == "source-stated")
+    hit = g.index[(g.polygon_area_source == "geodesic_wgs84")
                   & g.geometry.notna() & ~g.geometry.is_empty][0]
     code = g.loc[hit, "polity_code"]
     g.loc[hit, "polygon_area_source"] = ""
     write_gpkg(g, root)
-    return f"blanked polygon_area_source on {code}, which still declares {g.loc[hit, 'polygon_area_km2']} km2"
+    return f"blanked polygon_area_source on {code}, which still carries {g.loc[hit, 'polygon_area_km2']} km2"
 
 
 def mutate_measured_area_goes_stale(root, gpd, make_valid, affinity):
-    """Move a `measured-from-polygon` figure 10% off its polygon (issue 600).
+    """Move a published geodesic `polygon_area_km2` 10% off its polygon (issue 600).
 
-    The label claims the figure IS the geometry's measurement. Check A skips such rows because they
-    cannot disagree, so only A6 can see that the geometry moved and the claim stopped being true.
+    `polygon_area_km2` must equal the shipped geometry's deterministic WGS84 geodesic area; check A6
+    catches any stale or hand-edited value.
     """
     g = gpd.read_file(GPKG)
-    live = g[g.geometry.notna() & ~g.geometry.is_empty & (g.polygon_area_source == "measured-from-polygon")]
+    live = g[g.geometry.notna() & ~g.geometry.is_empty & (g.polygon_area_source == "geodesic_wgs84")]
     hit = live.index[0]
     new = float(g.loc[hit, "polygon_area_km2"]) * 1.10
-    g.loc[hit, "polygon_area_km2"] = str(round(new, 1))
+    g.loc[hit, "polygon_area_km2"] = f"{new:.2f}"
     write_gpkg(g, root)
-    return f"made {g.loc[hit, 'polity_code']}'s measured-from-polygon figure 10% larger than its polygon"
+    return f"made {g.loc[hit, 'polity_code']}'s polygon_area_km2 10% larger than its polygon"
 
 
 def mutate_copied_area_relabelled_independent(root, gpd, make_valid, affinity):
-    """Relabel a polygon-copied figure `official-gazetteer` (issue 600).
+    """Copy a row's own polygon geodesic area into `stated_area_km2` (issue 600).
 
-    The cheapest way past the tautology count: leave the number, change the label. A2c catches a
-    figure within 0.1% of its own polygon that claims independence and has no corroborating source.
-    Picks a row with no entry in source_stated_area_basis.csv, so no corroboration can exist.
+    A2c catches any `stated_area_km2` within 0.1% of its own polygon that has no corroborating
+    source figure in source_stated_area_basis.csv.
     """
     import pandas as _pd
     basis = _pd.read_csv(os.path.join(os.path.dirname(GPKG), "source_stated_area_basis.csv"))
     covered = set(basis.polity_code)
     g = gpd.read_file(GPKG)
-    ok = g[g.geometry.notna() & ~g.geometry.is_empty & (g.polygon_area_source == "measured-from-polygon")
-           & ~g.polity_code.isin(covered) & ~g.wiki_status.isin(("retired", "superseded"))]
-    eq = ok.to_crs("ESRI:54034")
-    for i, r in eq.iterrows():
-        dec = float(g.loc[i, "polygon_area_km2"])
-        if abs(r.geometry.area / 1e6 / dec - 1) <= 0.0005:
-            g.loc[i, "polygon_area_source"] = "official-gazetteer"
-            write_gpkg(g, root)
-            return f"relabelled {g.loc[i, 'polity_code']}'s polygon-measured area as an official gazetteer figure"
-    raise AssertionError("no tight measured-from-polygon row without a basis figure")
+    ok = g[
+        g.geometry.notna() & ~g.geometry.is_empty
+        & (g.polygon_area_source == "geodesic_wgs84")
+        & g.stated_area_km2.isna()
+        & ~g.polity_code.isin(covered)
+        & ~g.wiki_status.isin(("retired", "superseded"))
+    ]
+    assert len(ok) > 0, "no polygonal row without stated_area_km2 or basis figure"
+    hit = ok.index[0]
+    code = g.loc[hit, "polity_code"]
+    g.loc[hit, "stated_area_km2"] = str(g.loc[hit, "polygon_area_km2"])
+    write_gpkg(g, root)
+    return f"copied {code}'s polygon_area_km2 into stated_area_km2 with no corroborating source"
+
+
+def mutate_unassigned_row_carries_polygon_area(root, gpd, make_valid, affinity):
+    """Put a non-blank `polygon_area_km2` on a geometry-less (`unassigned`) row (issue 600).
+
+    Only polygonal rows may carry `polygon_area_km2` and `polygon_area_source`; geometry-less rows
+    must remain blank so downstream consumers never mistake a missing geometry for a measured one.
+    """
+    g = gpd.read_file(GPKG)
+    empty = g[g.geometry.isna() | g.geometry.is_empty]
+    assert len(empty) > 0, "no geometry-less row to mutate"
+    hit = empty.index[0]
+    code = g.loc[hit, "polity_code"]
+    g.loc[hit, "polygon_area_km2"] = "12345.00"
+    g.loc[hit, "polygon_area_source"] = "geodesic_wgs84"
+    write_gpkg(g, root)
+    return f"populated polygon_area_km2 on geometry-less row {code}"
 
 
 def mutate_oversimplified_archipelago(root, gpd, make_valid, affinity):
@@ -2301,41 +2294,25 @@ def mutate_enclave_overlap_grown(root, gpd, make_valid, affinity):
 
 
 def mutate_avoidable_self_referential_area(root, gpd, make_valid, affinity):
-    """Give a row with a PUBLISHED stated figure its own polygon's area as polygon_area_km2.
+    """Give a row with a PUBLISHED stated figure its own polygon's area as `stated_area_km2`.
 
-    This is issue 195's tautology, injected: once a row declares what its own geometry
-    measures, check A compares the polygon against itself and cannot fail for it -- even
-    though source_stated_area_basis.csv already carries an independent figure for that
-    (polity, source) which the row could have been checked against instead.
-
-    AFG-1893-1919 is chosen because it HAS a stated figure and declares no area today, so the
-    mutation moves it from the honest state into the tautological one, which is the direction
-    a careless edit takes. The area is copied from the row's own geometry, so nothing else
-    notices: A's divergence is 0.0%, the polygon is unchanged, s2 and containment are untouched.
-
-    The mutation must go into the GEOPACKAGE, not the CSV: validate_polygons reads `claimed`
-    from the GeoPackage's attribute table (its line 88), so a CSV-only edit leaves the gate
-    measuring the old value and the case silently proves nothing. Verified by making exactly
-    that mistake first -- the count stayed at 28 and the gate passed.
+    This is issue 195's tautology injected into `stated_area_km2`: BEC-1885-1966 has blank
+    `stated_area_km2` and a published source_stated_area_basis.csv figure of 712,000 km2 (23%
+    above its 578,417 km2 polygon). Copying its polygon's area into `stated_area_km2` makes check A
+    compare the polygon with itself; check A2c catches it because no source corroborates that value.
     """
     g = gpd.read_file(GPKG)
-    eq = g.to_crs("ESRI:54034")
-    areas = {r.polity_code: r.geometry.area / 1e6
-             for r in eq.itertuples() if r.geometry is not None}
-    i = g.index[g.polity_code == "AFG-1893-1919"]
-    assert len(i) == 1, f"expected one AFG-1893-1919 row, found {len(i)}"
+    i = g.index[g.polity_code == "BEC-1885-1966"]
+    assert len(i) == 1, f"expected one BEC-1885-1966 row, found {len(i)}"
     i = i[0]
-    cur = g.loc[i, "polygon_area_km2"]
+    cur = g.loc[i, "stated_area_km2"]
     assert cur is None or str(cur).strip() in ("", "nan", "None"), (
-        f"AFG-1893-1919 now declares {cur!r}; pick another row that has a stated figure and "
-        f"declares no area"
+        f"BEC-1885-1966 now declares stated_area_km2={cur!r}; pick another row"
     )
-    # str(), not int: CI's pandas raises "Invalid value for dtype 'str'" on an int
-    # assignment into a string column while the local version accepts it silently.
-    g.loc[i, "polygon_area_km2"] = str(round(areas["AFG-1893-1919"]))
+    g.loc[i, "stated_area_km2"] = str(g.loc[i, "polygon_area_km2"])
     write_gpkg(g, root)
-    return ("gave AFG-1893-1919 its own polygon's area as polygon_area_km2, so check A can only "
-            "compare it against itself while a stated figure for it is already published")
+    return ("gave BEC-1885-1966 its own polygon's area as stated_area_km2, so check A can only "
+            "compare it against itself while an independent stated figure is already published")
 
 
 def mutate_duplicate_candidate_area_drift(root, gpd, make_valid, affinity):
@@ -3961,22 +3938,22 @@ CASES = (
     (
         "validate_area_convention.py",
         mutate_declared_areas_switch_to_geodesic,
-        "no longer track the projected convention",
-        "every declared area recomputed on the other area convention — each figure stays plausible "
-        "and no tolerance anywhere is exceeded, while hundreds of published values change meaning",
+        "no longer track the WGS84 geodesic convention",
+        "published polygon_area_km2 recomputed on spherical s2 instead of WGS84 geodesic — each "
+        "figure stays plausible while every published value silently shifts onto the sphere",
     ),
     (
         "validate_polygons.py",
         mutate_subfloor_assigned_area_diverges,
         "the claim is untested rather than true",
-        "an `assigned` claim on a polygon under check A's size floor that the row's own declared "
+        "an `assigned` claim on a polygon under check A's size floor that the row's own stated "
         "area contradicts — the band issue 570 measured the bias in, where nothing compares them",
     ),
     (
         "validate_polygons.py",
         mutate_avoidable_self_referential_area,
-        "AFG-1893-1919",
-        "a declared area copied from the row's own geometry where a source figure was "
+        "BEC-1885-1966",
+        "a stated area copied from the row's own geometry where an independent source figure was "
         "available, so check A is reduced to comparing the polygon with itself",
     ),
     (
@@ -4175,28 +4152,31 @@ CASES = (
         "validate_polygons.py",
         mutate_area_read_off_its_own_polygon,
         'is above the pinned ceiling of',
-        "a declared area overwritten with its own polygon's measurement, which silences check A",
+        "an independent stated_area_km2 overwritten with its own polygon's measurement, which silences check A",
     ),
     (
         "validate_polygons.py",
         mutate_declared_area_loses_its_provenance,
-        "(allowed: derived-arithmetic",
-        "a declared area whose provenance label is blank, so nobody can tell a source's figure "
-        "from the polygon's own measurement",
+        "(expected 'geodesic_wgs84')",
+        "a polygonal row whose polygon_area_source is blank instead of 'geodesic_wgs84'",
     ),
     (
         "validate_polygons.py",
         mutate_measured_area_goes_stale,
-        "-- re-measure it or source a figure",
-        "a figure labelled as measured off the polygon that the polygon no longer matches, which "
-        "check A skips by construction",
+        "-- run scripts/build_database.py --sync-attributes",
+        "a published geodesic polygon_area_km2 that no longer matches its geometry",
     ),
     (
         "validate_polygons.py",
         mutate_copied_area_relabelled_independent,
         "A figure within 0.1% of its own polygon is not evidence",
-        "a polygon-copied area relabelled as an official figure, the cheapest way past the "
-        "self-referential count",
+        "a polygon-copied area written into stated_area_km2 with no corroborating source",
+    ),
+    (
+        "validate_polygons.py",
+        mutate_unassigned_row_carries_polygon_area,
+        "(expected blank)",
+        "a geometry-less (unassigned) row carrying a non-blank polygon_area_km2",
     ),
     (
         "validate_simplification_loss.py",
@@ -4821,7 +4801,10 @@ WRITABLE = {
         "polities_database.gpkg",
         "scripts/repair_s2_polygons.py",
     ),
-    "validate_polygons.py": ("polities_database.gpkg",),
+    "validate_polygons.py": (
+        "polities_database.gpkg",
+        "source_stated_area_basis.csv",
+    ),
     # The GeoPackage is mutated, so it must be a real copy, and write_gpkg() must be used to
     # replace it -- see that helper: `to_file` over an existing .gpkg APPENDS a layer and the
     # gate reads the unmutated first one. The feature index is the gate's REFERENCE and is
@@ -4891,7 +4874,11 @@ WRITABLE = {
         "polities_database.csv",
         "pipelines/polity-autoimprove/state/applied_aliases.csv",
     ),
-    "build_database.py": ("polities_database.csv", "wiki/polities"),
+    "build_database.py": (
+        "polities_database.csv",
+        "polities_database.gpkg",
+        "wiki/polities",
+    ),
     # The case rewrites the STATE file, so that must be a real copy or the mutation writes
     # through stage()'s symlink into the committed conventions registry. The published flags
     # are listed because they are what the check compares against: absent, the check reports

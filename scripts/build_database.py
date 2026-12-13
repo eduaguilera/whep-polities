@@ -266,39 +266,39 @@ CSV_COLUMN_TO_FM_KEY = {
     # 100). A published binding whose deciding input is unpublished cannot be
     # reproduced from data/final/ at all. Empty on every row that does not need it.
     "polygon_feature_date": "polygon_feature_date",
-    # APPENDED for the same reason, by issue 600 (schema contract version 2). `polygon_area_km2`
-    # had two meanings -- a figure read off the row's own polygon, and a figure a source or a
-    # gazetteer STATES -- and nothing said which, so a comparison of the field against the
-    # polygon was a no-op for half the rows and a real test for the rest. `polygon_area_source`
-    # records the origin of the declared figure (written by hand on the page);
-    # `stated_area_km2` is the half of the declared figures that is INDEPENDENT of the polygon,
-    # DERIVED here and never hand-written, so a reader who wants "what a source says the area
-    # is" has one unambiguous column. `polygon_area_km2` itself is unchanged, so every
-    # existing reader of it still gets exactly what it got.
+    # APPENDED for the same reason, by issue 600 (schema contract version 2, updated in version 3).
+    # `polygon_area_km2` is now deterministically computed from the shipped GeoPackage geometry as
+    # WGS84 ellipsoidal geodesic area (km2, rounded to 0.01), with `polygon_area_source` set to
+    # `geodesic_wgs84` (and both blank for rows without geometry). Independent published/stated
+    # areas declared in wiki frontmatter (`source-stated`, `official-gazetteer`,
+    # `derived-arithmetic`) or explicit frontmatter `stated_area_km2` are carried strictly in
+    # `stated_area_km2`.
     "polygon_area_source":  "polygon_area_source",
     "stated_area_km2":      "stated_area_km2",
 }
 CSV_COLUMNS = list(CSV_COLUMN_TO_FM_KEY.keys())
 
-# Where a declared `polygon_area_km2` came from (issue 600). Required whenever the figure is set,
-# empty whenever it is not.
+# Published provenance token written for every row whose `polygon_area_km2` was computed
+# deterministically from its shipped GeoPackage geometry on the WGS84 ellipsoid (issue 600, WP-P6b).
+PUBLISHED_POLYGON_AREA_SOURCE = "geodesic_wgs84"
+
+# Where a wiki-frontmatter declared `polygon_area_km2` came from (issue 600). Required on wiki pages
+# whenever a legacy frontmatter `polygon_area_km2` is set, empty whenever it is not.
 #
-#   measured-from-polygon  read off the row's own geometry. Honest bookkeeping, but NOT evidence:
-#                          a polygon cannot disagree with a number copied from it, so
-#                          validate_polygons check A skips these rows and counts them.
+#   measured-from-polygon  read off the row's own geometry (legacy; superseded on publish by
+#                          deterministic `geodesic_wgs84`).
 #   source-stated          a yearbook / dataset figure (FAO, IIA, the CShapes `area` attribute).
-#                          Must be corroborated by data/final/source_stated_area_basis.csv or
-#                          a `stated_area_km2` row there; validate_polygons checks that.
 #   official-gazetteer     an official land area (national statistics office, CIA Factbook, ...).
 #   derived-arithmetic     a sum/difference of published figures (island areas added up).
 #   unrecorded             a legacy figure whose origin the page does not say. A CEILING, not a
-#                          category to grow: new pages must pick one of the four above.
+#                          category to grow: new pages must pick one of the independent sources or
+#                          write `stated_area_km2` directly.
 POLYGON_AREA_SOURCE_VOCABULARY = (
     "measured-from-polygon", "source-stated", "official-gazetteer",
     "derived-arithmetic", "unrecorded",
 )
-# The figures that are independent of the row's own polygon, and so are published as
-# `stated_area_km2`. `unrecorded` is excluded: nothing shows it is independent.
+# The wiki-frontmatter declared figures that are independent of the row's own polygon, and so are
+# published as `stated_area_km2`. `unrecorded` is excluded: nothing shows it is independent.
 POLYGON_AREA_INDEPENDENT = frozenset(
     {"source-stated", "official-gazetteer", "derived-arithmetic"}
 )
@@ -334,8 +334,14 @@ def flatten_row(fm: dict[str, Any]) -> dict[str, Any]:
         if isinstance(v, str) and v.strip() == "NA":
             v = ""
         row[col] = v
-    # DERIVED, never read from the page: the independent half of the declared areas.
-    if str(row.get("polygon_area_source", "")).strip() in POLYGON_AREA_INDEPENDENT:
+    # Preserve independent published/stated areas strictly in `stated_area_km2`: either an explicit
+    # frontmatter `stated_area_km2`, or a legacy frontmatter `polygon_area_km2` tagged with an
+    # independent `polygon_area_source`. `polygon_area_km2` itself is overwritten deterministically
+    # from the shipped GeoPackage geometry by `apply_geodesic_polygon_areas()`.
+    explicit_stated = str(row.get("stated_area_km2", "")).strip()
+    if explicit_stated:
+        row["stated_area_km2"] = explicit_stated
+    elif str(row.get("polygon_area_source", "")).strip() in POLYGON_AREA_INDEPENDENT:
         row["stated_area_km2"] = row.get("polygon_area_km2", "")
     else:
         row["stated_area_km2"] = ""
@@ -364,38 +370,114 @@ def existing_geometry_count(path: Path) -> int | None:
 
 
 
-# The MEASURED area of the shipped geometry, published beside the declared figures so the two
-# meanings of `polygon_area_km2` are never confused (issue 600). It lives in the GeoPackage only:
-# measuring needs the geometry, which `--check` does not have in CI, so it cannot be a column of
-# the wiki-derived CSV. Planar `.area` in ESRI:54034, the convention validate_area_convention.py
-# pins as the one every published figure follows.
+# The MEASURED WGS84 ellipsoidal geodesic area of the shipped geometry (issue 600, WP-P6b).
+# Computed identically for both `polygon_area_km2` (CSV + GeoPackage, formatted to 0.01 km2) and
+# `computed_polygon_area_km2` (GeoPackage numeric mirror, rounded to 0.01 km2) using
+# `pyproj.Geod(ellps="WGS84")` per-ring orientation-invariant geodesic area so clockwise vs
+# counter-clockwise polygon parts never cancel each other out.
 COMPUTED_AREA_FIELD = "computed_polygon_area_km2"
-_AREA_CT: list = []
+_WGS84_GEOD: list = []
+
+
+def _get_wgs84_geod():
+    if not _WGS84_GEOD:
+        import pyproj
+        _WGS84_GEOD.append(pyproj.Geod(ellps="WGS84"))
+    return _WGS84_GEOD[0]
+
+
+def _ring_geodesic_area_m2(ring: ogr.Geometry, geod) -> float:
+    pts = ring.GetPoints()
+    if not pts or len(pts) < 3:
+        return 0.0
+    lons, lats = zip(*((p[0], p[1]) for p in pts))
+    area, _ = geod.polygon_area_perimeter(lons, lats)
+    return abs(area)
+
+
+def _geom_geodesic_area_m2(geom: ogr.Geometry, geod) -> float:
+    flat = ogr.GT_Flatten(geom.GetGeometryType())
+    if flat == ogr.wkbPolygon:
+        if geom.GetGeometryCount() == 0:
+            return 0.0
+        ext = _ring_geodesic_area_m2(geom.GetGeometryRef(0), geod)
+        holes = sum(
+            _ring_geodesic_area_m2(geom.GetGeometryRef(i), geod)
+            for i in range(1, geom.GetGeometryCount())
+        )
+        return max(ext - holes, 0.0)
+    if flat in (ogr.wkbMultiPolygon, ogr.wkbGeometryCollection):
+        return sum(
+            _geom_geodesic_area_m2(geom.GetGeometryRef(i), geod)
+            for i in range(geom.GetGeometryCount())
+        )
+    return 0.0
+
+
+def geodesic_area_km2(geom: ogr.Geometry | None) -> float | None:
+    """Ellipsoidal geodesic area of `geom` on WGS84, km2, rounded to 0.01. None when absent."""
+    if geom is None or geom.IsEmpty():
+        return None
+    geod = _get_wgs84_geod()
+    return round(_geom_geodesic_area_m2(geom, geod) / 1e6, 2)
 
 
 def computed_area_km2(geom: ogr.Geometry | None) -> float | None:
-    """Planar area of `geom` in ESRI:54034, km2, rounded to 0.01. None when there is no geometry."""
-    if geom is None or geom.IsEmpty():
-        return None
-    if not _AREA_CT:
-        src = osr.SpatialReference()
-        src.ImportFromEPSG(4326)
-        src.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
-        dst = osr.SpatialReference()
-        dst.SetFromUserInput("ESRI:54034")
-        dst.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
-        _AREA_CT.append(osr.CoordinateTransformation(src, dst))
-    g = geom.Clone()
-    if g.Transform(_AREA_CT[0]) != 0:
-        return None
-    return round(g.GetArea() / 1e6, 2)
+    """Canonical published polygon area in km2 (WGS84 ellipsoidal geodesic, rounded to 0.01)."""
+    return geodesic_area_km2(geom)
 
+
+def format_geodesic_area(area_km2: float | None) -> str:
+    """Format a geodesic km2 area cleanly to 2 decimal places, or empty string when absent."""
+    return "" if area_km2 is None else f"{area_km2:.2f}"
+
+
+def gpkg_geodesic_areas(gpkg_path: Path) -> dict[str, float]:
+    """Compute `{polity_code: geodesic_area_km2}` for every polygonal feature in `gpkg_path`."""
+    if not gpkg_path.exists():
+        return {}
+    ds = ogr.Open(str(gpkg_path))
+    if ds is None:
+        return {}
+    lyr = ds.GetLayer(0)
+    out: dict[str, float] = {}
+    lyr.ResetReading()
+    for feat in lyr:
+        code = feat.GetField("polity_code")
+        geom = feat.GetGeometryRef()
+        area = geodesic_area_km2(geom)
+        if code and area is not None:
+            out[code] = area
+    lyr = None
+    ds = None
+    return out
+
+
+def apply_geodesic_polygon_areas(
+    rows: list[dict[str, Any]], areas: dict[str, float]
+) -> None:
+    """Populate `polygon_area_km2` and `polygon_area_source` deterministically from `areas`.
+
+    Rows with a polygonal geometry receive their WGS84 geodesic km2 area and
+    `polygon_area_source = "geodesic_wgs84"`. Geometry-less (`unassigned`) rows stay blank.
+    `stated_area_km2` is left untouched.
+    """
+    for row in rows:
+        area = areas.get(row["polity_code"])
+        if area is not None:
+            row["polygon_area_km2"] = format_geodesic_area(area)
+            row["polygon_area_source"] = PUBLISHED_POLYGON_AREA_SOURCE
+        else:
+            row["polygon_area_km2"] = ""
+            row["polygon_area_source"] = ""
 
 
 def gpkg_attribute_mismatches(
-    rows: list[dict[str, Any]], gpkg_path: Path
+    rows: list[dict[str, Any]],
+    gpkg_path: Path,
+    geom_areas: dict[str, float] | None = None,
 ) -> list[tuple[str, str, Any, Any]]:
-    """Non-geometry fields where the GeoPackage disagrees with the wiki rows.
+    """Non-geometry fields where the GeoPackage disagrees with the wiki/computed rows.
 
     Returns (polity_code, field, in_gpkg, expected). Empty when the file is
     absent or unreadable — a missing GeoPackage is a different problem, and
@@ -418,6 +500,13 @@ def gpkg_attribute_mismatches(
         if row is None:
             out.append((code, "<row>", "present in gpkg", "absent from the wiki"))
             continue
+        if geom_areas is not None and COMPUTED_AREA_FIELD in fields:
+            want_a = geom_areas.get(code)
+            have_a = feat.GetField(COMPUTED_AREA_FIELD)
+            if want_a != have_a and not (
+                want_a is not None and have_a is not None and abs(want_a - have_a) < 0.005
+            ):
+                out.append((code, COMPUTED_AREA_FIELD, have_a, want_a))
         for f in fields:
             if f not in row:
                 continue
@@ -434,7 +523,11 @@ def gpkg_attribute_mismatches(
     return out
 
 
-def sync_gpkg_attributes(rows: list[dict[str, Any]], out_path: Path) -> str:
+def sync_gpkg_attributes(
+    rows: list[dict[str, Any]],
+    out_path: Path,
+    geom_areas: dict[str, float] | None = None,
+) -> str:
     """Update the GeoPackage's non-geometry fields from `rows`, in place.
 
     Only safe when both sides describe the same set of polities: if the row set
@@ -445,6 +538,9 @@ def sync_gpkg_attributes(rows: list[dict[str, Any]], out_path: Path) -> str:
     """
     if not out_path.exists():
         return "  (no GeoPackage to sync)"
+    from osgeo import gdal
+    gdal.SetConfigOption("OGR_CURRENT_DATE", GPKG_FIXED_TIMESTAMP)
+
     # Schema first, on a handle that has read nothing: adding columns to a layer that has already
     # been iterated aborts GDAL when the dataset closes (issue 600).
     ds = ogr.Open(str(out_path), update=1)
@@ -453,15 +549,21 @@ def sync_gpkg_attributes(rows: list[dict[str, Any]], out_path: Path) -> str:
     lyr = ds.GetLayer(0)
     have_fields = [lyr.GetLayerDefn().GetFieldDefn(i).GetName()
                    for i in range(lyr.GetLayerDefn().GetFieldCount())]
+    added_field = False
     for col in CSV_COLUMNS:
         if col not in have_fields:
-            lyr.CreateField(ogr.FieldDefn(col, ogr.OFTString))
+            ftype = ogr.OFTInteger if col in ("start_year", "end_year") else ogr.OFTString
+            lyr.CreateField(ogr.FieldDefn(col, ftype))
+            added_field = True
     if COMPUTED_AREA_FIELD not in have_fields:
         lyr.CreateField(ogr.FieldDefn(COMPUTED_AREA_FIELD, ogr.OFTReal))
-    lyr = None
-    ds = None
-    ds = ogr.Open(str(out_path), update=1)
-    lyr = ds.GetLayer(0)
+        added_field = True
+    if added_field:
+        lyr = None
+        ds = None
+        ds = ogr.Open(str(out_path), update=1)
+        lyr = ds.GetLayer(0)
+
     by_code = {r["polity_code"]: r for r in rows}
 
     codes_in_file = set()
@@ -480,9 +582,13 @@ def sync_gpkg_attributes(rows: list[dict[str, Any]], out_path: Path) -> str:
     pending: list = []
     lyr.ResetReading()
     for feat in lyr:
-        row = by_code[feat.GetField("polity_code")]
+        code = feat.GetField("polity_code")
+        row = by_code[code]
         dirty = False
-        want_area = computed_area_km2(feat.GetGeometryRef())
+        want_area = (
+            geom_areas.get(code) if geom_areas is not None
+            else computed_area_km2(feat.GetGeometryRef())
+        )
         have_area = feat.GetField(COMPUTED_AREA_FIELD)
         if want_area != have_area and not (
             want_area is not None and have_area is not None and abs(want_area - have_area) < 0.005
@@ -505,18 +611,9 @@ def sync_gpkg_attributes(rows: list[dict[str, Any]], out_path: Path) -> str:
                 continue
             want_s = "" if want is None else str(want)
             have_s = "" if have is None else str(have)
-            # An empty value stored as an empty STRING is not the same as NULL, and
-            # collapsing both to "" here hid that: the sync reported "already
-            # matched" while 79 rows held "" where they should hold NULL.
+            # Store empty values as NULL, never empty STRING, matching OGR writes.
             needs_null = want_s == "" and have is not None
             if have_s != want_s or needs_null:
-                # An empty value must become NULL, not an empty STRING. The
-                # GeoPackage writer skips empty fields, which leaves them NULL, so
-                # writing "" here would make synced rows differ from written ones —
-                # and an empty string reads back as present. Normalising "NA" to
-                # empty upstream then syncing it as "" moved the problem rather than
-                # fixing it: sf saw 79 empty strings instead of 79 NAs, and
-                # `is.na(iso3_code)` still found only 3 of 82 missing codes.
                 if want_s == "":
                     feat.SetFieldNull(f)
                 else:
@@ -527,14 +624,13 @@ def sync_gpkg_attributes(rows: list[dict[str, Any]], out_path: Path) -> str:
             # table in which most rows change aborts GDAL (free(): invalid pointer).
             pending.append(feat.Clone())
             changed += 1
-            changed_codes.append(row["polity_code"])
+            changed_codes.append(code)
     for feat in pending:
         lyr.SetFeature(feat)
     pending = feat = lyr = None
     ds = None
     if changed:
-        # An in-place rewrite of most rows leaves the old pages on the freelist (+30% on the
-        # first sync after a column was added); reclaim them so the file does not grow.
+        # An in-place rewrite of most rows leaves the old pages on the freelist; reclaim them.
         import sqlite3
         with sqlite3.connect(str(out_path)) as con:
             con.isolation_level = None
@@ -657,35 +753,32 @@ def write_gpkg(
     simplify_tolerance: float,
     densify_tolerance: float = spherical_edges.DEFAULT_TOLERANCE_DEG,
     allow_fewer: bool = False,
-) -> None:
+    csv_path: Path | None = None,
+) -> dict[str, float]:
     # GUARD: the raw polygon sources under data/geodata are gitignored, so a
     # rebuild in a fresh checkout or a git worktree attaches almost nothing and
     # would overwrite the committed GeoPackage with a near-empty one — observed
-    # shrinking it from 12.6 MB to 208 KB. `--check` only compares the CSV, so
-    # CI would not catch it either. Refuse rather than silently destroy; a
+    # shrinking it from 12.6 MB to 208 KB. Refuse rather than silently destroy; a
     # legitimate reduction (rows superseded) is rare and can pass --allow-fewer.
     before = existing_geometry_count(out_path)
     after = len(geometries)
     if before is not None and after < before and not allow_fewer:
         # Refusing to rewrite geometries must NOT leave the two published
-        # artifacts disagreeing. They are read by different consumers — the
-        # manifest is built from the CSV, while the WHEP R package reads the
-        # GeoPackage — so an attribute that changed in the wiki but only reached
-        # the CSV makes them contradict each other. That happened: retiring
-        # GCO-1884-2025 updated the CSV, the guard (correctly) declined the
-        # GeoPackage, and the file consumers actually read still said `draft`
-        # while the manifest said the row was dead.
-        #
-        # So sync the non-geometry fields in place first. Geometries are never
-        # touched, which is the whole point of the guard.
-        synced = sync_gpkg_attributes(rows, out_path)
+        # artifacts disagreeing. Compute deterministic geodesic polygon areas from
+        # the committed GeoPackage geometries, update the CSV (if given), and sync
+        # non-geometry attributes in place without touching a single geometry byte.
+        existing_areas = gpkg_geodesic_areas(out_path)
+        apply_geodesic_polygon_areas(rows, existing_areas)
+        if csv_path is not None:
+            write_csv(rows, csv_path)
+        synced = sync_gpkg_attributes(rows, out_path, geom_areas=existing_areas)
         raise SystemExit(
             f"\nREFUSING to write {out_path.name}: it currently holds {before} "
             f"geometries and this run attached only {after}.\n"
             f"  Almost certainly the raw polygon sources are missing — they are "
             f"gitignored and fetched per source:\n"
             f"    bash scripts/sources/<slug>/fetch.sh   (see README 'Rebuilding from scratch')\n"
-            f"  The CSV was written; only the GeoPackage is untouched, so the "
+            f"  The CSV was written; only the GeoPackage geometries are untouched, so the "
             f"committed geometries are safe.\n"
             f"  If the reduction is intended (rows superseded), re-run with "
             f"--allow-fewer-geometries.\n"
@@ -723,21 +816,11 @@ def write_gpkg(
     repairs = {"repaired": [], "skipped": [], "failed": []}
     simplifies = {"done": 0, "kept": [], "reduced": [], "s2_refined": [],
                   "s2_unresolved": [], "s2_unsimplified": []}
+    final_areas: dict[str, float] = {}
     for row in rows:
-        f = ogr.Feature(defn)
-        for col in CSV_COLUMNS:
-            val = row[col]
-            if val == "" or val is None:
-                continue
-            if col in ("start_year", "end_year"):
-                try:
-                    f.SetField(col, int(val))
-                except (ValueError, TypeError):
-                    pass
-            else:
-                f.SetField(col, str(val))
-
         geom = geometries.get(row["polity_code"])
+        area: float | None = None
+        g: ogr.Geometry | None = None
         if geom is not None:
             g = geom.Clone()
             if simplify_tolerance > 0:
@@ -768,8 +851,32 @@ def write_gpkg(
                 g = ogr.CreateGeometryFromWkb(fixed)
                 s2_repaired.append(row["polity_code"])
             g = _repair_if_free(g, row["polity_code"], repairs)
-            f.SetGeometry(g)
             area = computed_area_km2(g)
+            if area is not None:
+                final_areas[row["polity_code"]] = area
+
+        # Populate polygon_area_km2 and polygon_area_source deterministically from final geometry.
+        if area is not None:
+            row["polygon_area_km2"] = format_geodesic_area(area)
+            row["polygon_area_source"] = PUBLISHED_POLYGON_AREA_SOURCE
+        else:
+            row["polygon_area_km2"] = ""
+            row["polygon_area_source"] = ""
+
+        f = ogr.Feature(defn)
+        for col in CSV_COLUMNS:
+            val = row[col]
+            if val == "" or val is None:
+                continue
+            if col in ("start_year", "end_year"):
+                try:
+                    f.SetField(col, int(val))
+                except (ValueError, TypeError):
+                    pass
+            else:
+                f.SetField(col, str(val))
+        if g is not None:
+            f.SetGeometry(g)
             if area is not None:
                 f.SetField(COMPUTED_AREA_FIELD, area)
         lyr.CreateFeature(f)
@@ -809,6 +916,7 @@ def write_gpkg(
     for code, factor in simplifies.get("s2_unsimplified", []):
         print(f"  PUBLISHED UNSIMPLIFIED {code}: no tolerance from x{factor:g} down produced a "
               f"geometry s2 can load, and the source itself is loadable")
+    return final_areas
 
 
 
@@ -1165,11 +1273,19 @@ def main() -> int:
     ap.add_argument(
         "--check",
         action="store_true",
-        help="do not write anything: rebuild the CSV in memory from the wiki and "
-             "compare it against the committed data/final/polities_database.csv, "
-             "exiting non-zero on any difference. Catches a wiki edit that was "
-             "never propagated to the database. Needs no polygon sources, so it "
-             "runs in CI where data/geodata is absent.",
+        help="do not write anything: rebuild the CSV in memory from the wiki plus "
+             "deterministic WGS84 geodesic areas from data/final/polities_database.gpkg "
+             "and compare against the committed CSV and GeoPackage attributes, "
+             "exiting non-zero on any difference. Needs no raw polygon sources under "
+             "data/geodata, so it runs in CI.",
+    )
+    ap.add_argument(
+        "--sync-attributes",
+        action="store_true",
+        help="rebuild data/final/polities_database.csv and sync non-geometry attributes "
+             "in data/final/polities_database.gpkg in place (including deterministic WGS84 "
+             "geodesic polygon_area_km2 from existing GeoPackage geometries) without touching "
+             "any geometry bytes. Needs no raw polygon sources under data/geodata.",
     )
     args = ap.parse_args()
 
@@ -1341,6 +1457,13 @@ def main() -> int:
                 print(f"  {code}.{col}")
             return 1
 
+        if not gpkg_path.exists():
+            print(f"--check: FAIL — {gpkg_path.relative_to(REPO_ROOT)} is missing; "
+                  "cannot compute deterministic geodesic polygon_area_km2")
+            return 1
+        geom_areas = gpkg_geodesic_areas(gpkg_path)
+        apply_geodesic_polygon_areas(rows, geom_areas)
+
         import csv, io
         buf = io.StringIO()
         w = csv.DictWriter(buf, fieldnames=CSV_COLUMNS, lineterminator="\n")
@@ -1353,26 +1476,22 @@ def main() -> int:
             # The CSV matching is not sufficient. The two published artifacts are
             # read by DIFFERENT consumers — the manifest is derived from the CSV,
             # while the WHEP R package reads the GeoPackage — so they must agree
-            # on attributes or they contradict each other downstream. Geometry
-            # cannot be verified here (the polygon sources are gitignored), but
-            # attributes can, and attribute drift is what actually bit: retiring
-            # GCO-1884-2025 reached the CSV while the GeoPackage kept saying
-            # `draft`, so the manifest called the row dead and the file consumers
-            # read called it live.
-            mismatches = gpkg_attribute_mismatches(rows, gpkg_path)
+            # on attributes or they contradict each other downstream.
+            mismatches = gpkg_attribute_mismatches(rows, gpkg_path, geom_areas=geom_areas)
             if mismatches:
                 print("--check: FAIL — the GeoPackage's attributes disagree with "
-                      "the wiki-derived rows")
+                      "the wiki/computed rows")
                 for code, field, have, want in mismatches[:10]:
                     print(f"  {code}.{field}: gpkg={have!r} expected={want!r}")
                 if len(mismatches) > 10:
                     print(f"  ... and {len(mismatches) - 10} more")
-                print("\n  Fix: re-run scripts/build_database.py (it syncs "
-                      "attributes in place without touching geometries).")
+                print("\n  Fix: re-run scripts/build_database.py --sync-attributes "
+                      "(it syncs attributes in place without touching geometries).")
                 return 1
             print(f"--check: PASS — the committed CSV and the GeoPackage's "
-                  f"attributes match the wiki "
-                  f"({len(rows)} rows from {len(pages)} pages)")
+                  f"attributes match the wiki and geodesic geometry areas "
+                  f"({len(rows)} rows from {len(pages)} pages, "
+                  f"{len(geom_areas)} geodesic areas)")
             return 0
         exp_lines, act_lines = expected.splitlines(), actual.splitlines()
         print(f"--check: FAIL — the committed CSV does NOT match the wiki")
@@ -1391,16 +1510,32 @@ def main() -> int:
             print("  same rows, differing content:")
             for line in diff[2:14]:
                 print(f"    {line}")
-        print("\n  Fix: run scripts/build_database.py and commit data/final/.")
+        print("\n  Fix: run scripts/build_database.py --sync-attributes and commit data/final/.")
         return 1
 
-    print(f"Writing CSV ({len(rows)} rows)...")
-    write_csv(rows, csv_path)
+    if args.sync_attributes:
+        if not gpkg_path.exists():
+            print(f"FAIL: {gpkg_path.relative_to(REPO_ROOT)} is missing; "
+                  "cannot sync attributes without existing geometries.")
+            return 1
+        geom_areas = gpkg_geodesic_areas(gpkg_path)
+        apply_geodesic_polygon_areas(rows, geom_areas)
+        print(f"Writing CSV ({len(rows)} rows, {len(geom_areas)} geodesic areas)...")
+        write_csv(rows, csv_path)
+        summary = sync_gpkg_attributes(rows, gpkg_path, geom_areas=geom_areas)
+        print(summary)
+        print("Done syncing attributes (geometries untouched).")
+        return 0
+
     print(f"Writing GeoPackage ({len(geometries)} geometries, "
           f"simplify={args.simplify_tolerance}, densify={args.densify_tolerance})...")
-    write_gpkg(rows, geometries, gpkg_path, args.simplify_tolerance,
-               densify_tolerance=args.densify_tolerance,
-               allow_fewer=args.allow_fewer_geometries)
+    final_areas = write_gpkg(rows, geometries, gpkg_path, args.simplify_tolerance,
+                             densify_tolerance=args.densify_tolerance,
+                             allow_fewer=args.allow_fewer_geometries,
+                             csv_path=csv_path)
+    apply_geodesic_polygon_areas(rows, final_areas)
+    print(f"Writing CSV ({len(rows)} rows, {len(final_areas)} geodesic areas)...")
+    write_csv(rows, csv_path)
     print("Done writing outputs.")
 
     print()

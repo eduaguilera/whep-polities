@@ -10,9 +10,9 @@ errors sat in the database silently. This script is that check.
 
 Three independent tests:
 
-  A. AREA AGREEMENT — measure the attached geometry in an equal-area projection
-     and compare against the page's own polygon_area_km2. A large divergence
-     means one of them is wrong.
+  A. AREA AGREEMENT — measure the attached geometry on the WGS84 ellipsoid
+     (geodesic km2) and compare against the row's independent `stated_area_km2`.
+     A large divergence means one of them is wrong.
 
      WHICH GEOMETRY THIS IS, since issue 71 found that the answer mattered. It is
      the SHIPPED geometry, after build_database.py's simplify/densify/repair
@@ -20,16 +20,16 @@ Three independent tests:
      things: simplification at 0.01 degrees deleted 42% of MDV-1800-2025's 791
      atolls, so the Maldives could declare 299.68 and fail this check on a
      CORRECT polygon, or declare 172.62 and understate the country by 42%.
-     `polygon_area_km2` means the territory's area (wiki/README.md), so the
-     second reading was never available and the check was measuring the wrong
-     object.
+     `stated_area_km2` means the independent territory area (wiki/README.md),
+     while `polygon_area_km2` is deterministically computed by build_database.py
+     as the shipped geometry's WGS84 geodesic area (issue 600, WP-P6b).
 
      It is now safe, and the safety is asserted rather than assumed:
      build_database.py's simplification carries an area budget and
      validate_simplification_loss.py fails if any shipped polygon moves more
      than 5% from the source area recorded in polygon_feature_index.csv. The
      largest movement across all 735 is 2.1% (2026-08-13), well inside this
-     check's 25%, so a divergence here is the declared figure or the binding --
+     check's 25%, so a divergence here is the stated figure or the binding --
      never the rendering.
 
   C. CLAIMED BUT ABSENT — a polygon_status of assigned/proxy/estimate asserts a
@@ -53,14 +53,37 @@ Exit code 1 if any test-A failure exceeds the tolerance, so it can gate CI.
 Usage:
   python3 scripts/validate_polygons.py [--tolerance 0.25] [--strict]
 """
-import geopandas as gpd, pandas as pd, argparse, os, sys, re, warnings
+import geopandas as gpd, pandas as pd, pyproj, argparse, os, sys, re, warnings
 warnings.filterwarnings("ignore")
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
 CSV = os.path.join(REPO, "data/final/polities_database.csv")
 CSHAPES = os.path.join(REPO, "data/geodata/cshapes-2.0/CShapes-2.0.shp")
-EQUAL_AREA = "ESRI:54034"
+_WGS84_GEOD = pyproj.Geod(ellps="WGS84")
+PUBLISHED_AREA_SOURCE = "geodesic_wgs84"
+
+
+def _ring_geodesic_area_m2(ring) -> float:
+    lons, lats = ring.xy
+    if len(lons) < 3:
+        return 0.0
+    area, _ = _WGS84_GEOD.polygon_area_perimeter(lons, lats)
+    return abs(area)
+
+
+def geodesic_wgs84_km2(geom) -> float:
+    """Orientation-invariant WGS84 ellipsoidal geodesic area in km2."""
+    if geom is None or geom.is_empty:
+        return 0.0
+    gtype = geom.geom_type
+    if gtype == "Polygon":
+        ext = _ring_geodesic_area_m2(geom.exterior)
+        holes = sum(_ring_geodesic_area_m2(r) for r in geom.interiors)
+        return max(ext - holes, 0.0) / 1e6
+    if gtype in ("MultiPolygon", "GeometryCollection"):
+        return sum(geodesic_wgs84_km2(part) for part in geom.geoms)
+    return 0.0
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--tolerance", type=float, default=0.25,
@@ -87,7 +110,7 @@ VOCABULARY = frozenset({"assigned", "proxy", "estimate", "polygon_vintage_drift"
 
 g = gpd.read_file(GPKG)
 have = g[g.geometry.notna() & ~g.geometry.is_empty].copy()
-have["measured_km2"] = have.to_crs(EQUAL_AREA).geometry.area / 1e6
+have["measured_km2"] = [geodesic_wgs84_km2(geom) for geom in have.geometry]
 print(f"{len(have)} polities with geometry (of {len(g)} rows)")
 
 # ---------- V: polygon_status must be a documented value ----------
@@ -140,13 +163,11 @@ for r in declared_none.itertuples():
 BASELINE_SUBFLOOR_ASSIGNED = 0
 
 # ---------- A: area agreement ----------
-have["claimed"] = pd.to_numeric(have.get("polygon_area_km2"), errors="coerce")
-# A figure labelled measured-from-polygon IS the geometry's own measurement, so comparing it with
-# that geometry cannot fail. Check A skips those rows -- A2 counts them and A6 tests the one thing
-# that can be false about them (that they are still the measurement).
-have["asrc"] = have.get("polygon_area_source", pd.Series("", index=have.index)).fillna("").astype(str).str.strip()
+# Independent published/stated territory areas live strictly in `stated_area_km2` (issue 600,
+# WP-P6b), while `polygon_area_km2` is deterministically computed from the shipped geometry.
+have["claimed"] = pd.to_numeric(have.get("stated_area_km2"), errors="coerce")
 # Skip only when BOTH the claimed and the measured area are small — a genuine
-# microstate, where projection noise dominates. Filtering on the CLAIMED value
+# microstate, where coastline/boundary granularity dominates. Filtering on the CLAIMED value
 # alone made the check exempt exactly the errors it should catch loudest: a claim
 # that is wrong by being far TOO SMALL falls below the threshold and is never
 # compared. FRA-1871-1919 claimed 62.43 km2 against a geometry measuring 532,305
@@ -154,7 +175,7 @@ have["asrc"] = have.get("polygon_area_source", pd.Series("", index=have.index)).
 # certainly a square-degrees value written into a km2 field — and this check
 # reported zero disagreements for as long as the filter used `claimed`.
 chk = have[
-    have.claimed.notna() & (have.asrc != "measured-from-polygon")
+    have.claimed.notna()
     & ((have.claimed >= A.min_km2) | (have.measured_km2 >= A.min_km2))
 ].copy()
 chk["divergence"] = (chk.measured_km2 - chk.claimed).abs() / chk.claimed
@@ -168,17 +189,13 @@ st = diverging.get("polygon_status").astype(str)
 bad_area = diverging[st.isin(EXACT_CLAIM)]
 documented = diverging[~st.isin(EXACT_CLAIM)]
 
-# A3. THE POPULATION CHECK A SKIPS. The 200 km2 floor above exists for projection noise, which is
-# worth about half a percent (see issue 569's measurement of the two area conventions: -0.43% to
-# +0.60%). It is currently excluding errors two orders of magnitude larger than that. Issue 570
-# measured the 100-1,000 km2 band running ~4% large with 22 of 28 comparisons on the same side, and
-# every polity it named except one sits under this floor -- so the check is blindest exactly where
-# the bias is strongest.
+# A3. THE POPULATION CHECK A SKIPS. The 200 km2 floor above exists for coastline/projection noise,
+# while issue 570 measured the 100-1,000 km2 band running ~4% large with 22 of 28 comparisons on
+# the same side, and every polity it named except one sits under this floor -- so the check is
+# blindest exactly where the bias is strongest.
 #
-# This does not lower the floor, which would be a policy change: a small polygon really is noisier,
-# and `estimate`/`proxy` rows are documenting their own inexactness honestly. It applies check A's
-# OWN rule -- an `assigned` row claims the polygon IS the territory, so a divergence there is a
-# contradiction -- to the rows the floor exempts, and pins the count.
+# This applies check A's OWN rule -- an `assigned` row claims the polygon IS the territory, so a
+# divergence there is a contradiction -- to the rows the floor exempts, and pins the count.
 _sub = have[
     have.claimed.notna() & (have.claimed > 0) & have.measured_km2.notna()
     & (have.claimed < A.min_km2) & (have.measured_km2 < A.min_km2)
@@ -187,67 +204,31 @@ _sub = have[
 _sub["dev"] = (_sub.measured_km2 - _sub.claimed).abs() / _sub.claimed
 _sub_bad = _sub[(_sub.dev > A.tolerance) & _sub.get("polygon_status").astype(str).isin(EXACT_CLAIM)]
 _sub_soft = _sub[_sub.dev > 0.10]
-print(f"\nA3. BELOW CHECK A'S {A.min_km2:.0f} km2 FLOOR — {len(_sub)} live row(s) declare an area that "
+print(f"\nA3. BELOW CHECK A'S {A.min_km2:.0f} km2 FLOOR — {len(_sub)} live row(s) state an area that "
       f"check A never compares; {len(_sub_soft)} diverge >10%, {len(_sub_bad)} of those claim "
       f"polygon_status=assigned (ceiling {BASELINE_SUBFLOOR_ASSIGNED})")
 for r in _sub_soft.sort_values("dev", ascending=False).itertuples():
-    print(f"   {r.dev*100:6.1f}%  {r.polity_code:18s} declared {r.claimed:>8,.1f} km2  "
+    print(f"   {r.dev*100:6.1f}%  {r.polity_code:18s} stated   {r.claimed:>8,.1f} km2  "
           f"polygon {r.measured_km2:>8,.1f}  status={r.polygon_status}")
-print(f"\nA. AREA AGREEMENT — {len(chk)} polities state an area independent of their polygon; {len(diverging)} diverge "
+print(f"\nA. AREA AGREEMENT — {len(chk)} polities state an independent area; {len(diverging)} diverge "
       f"from their geometry by >{A.tolerance:.0%} ({len(bad_area)} claim polygon_status=assigned)")
 for r in bad_area.itertuples():
-    print(f"   FAIL {r.divergence*100:6.0f}%  {r.polity_code:18s} claims {r.claimed:>12,.0f} km2, "
+    print(f"   FAIL {r.divergence*100:6.0f}%  {r.polity_code:18s} states {r.claimed:>12,.0f} km2, "
           f"geometry measures {r.measured_km2:>12,.0f} km2   ({r.polygon_source}/{r.polygon_feature_id})")
 for r in documented.itertuples():
-    print(f"   ok   {r.divergence*100:6.0f}%  {r.polity_code:18s} claims {r.claimed:>12,.0f} km2 vs "
+    print(f"   ok   {r.divergence*100:6.0f}%  {r.polity_code:18s} states {r.claimed:>12,.0f} km2 vs "
           f"{r.measured_km2:>12,.0f} km2 — declared '{r.polygon_status}', divergence documented")
 
-# ---------- A2: provenance of the declared area (issue 600; was issue 195's tautology count) ----------
+# ---------- A2 / A6 / A8: deterministic geodesic polygon_area_km2 & non-tautological stated_area_km2 ----------
 #
-# CHECK A COMPARES A DECLARED AREA AGAINST THE GEOMETRY IT WAS OFTEN COPIED FROM, and until issue
-# 600 nothing recorded which rows those were: `polygon_area_km2` meant "what a source states" on
-# some pages and "what our polygon measures" on others. The tautology hid three real errors, each
-# of which agreed with its polygon to under 1% while both were wrong the same way
-# (IDN-OTH-1949-1951 and IND-1800-1886 both included territory they should not -- West Papua,
-# Ceylon -- and CAN-1800-1866 was the recipe minus Quebec).
-#
-# Every declared area now carries `polygon_area_source` (wiki/README.md), and this block makes the
-# comparison NON-TAUTOLOGICAL by testing what each kind of figure can actually be tested against:
-#
-#   measured-from-polygon   cannot be compared with the polygon -- it IS the polygon -- so check A
-#                           skips it (counted below). What CAN fail is the claim: the figure must
-#                           still equal what the shipped geometry measures. If it does not, the
-#                           geometry moved and the "measurement" is stale (A6).
-#   source-stated           must be corroborated by a figure in source_stated_area_basis.csv for
-#                           that polity (A7). Uncorroborated ones are pinned, not forbidden: some are
-#                           dataset attributes (CShapes `area`) that no yearbook table carries.
-#   official-gazetteer / derived-arithmetic / unrecorded
-#                           compared against the geometry by check A like any independent figure.
-#
-# And the loophole this closes: a figure copied from the polygon but filed under an independent
-# label. Any row NOT labelled measured-from-polygon whose figure sits within 0.1% of its own
-# polygon, with no basis-table corroboration, is exactly that (A2c).
-AREA_SOURCES = frozenset({
-    "measured-from-polygon", "source-stated", "official-gazetteer",
-    "derived-arithmetic", "unrecorded",
-})
-# `unrecorded` is a legacy bucket (figures whose origin the page does not state). A CEILING that may
-# only fall: new pages name one of the other four. 49 live rows on 2026-10-07, the migration of
-# issue 600 (51 pages in all; two are superseded rows).
-BASELINE_UNRECORDED_AREA_SOURCE = 49
-# source-stated figures no row of source_stated_area_basis.csv corroborates within 2%. 14 on 2026-10-07.
-BASELINE_SOURCE_STATED_UNCORROBORATED = 14
-# Rows labelled independent whose figure sits within 0.1% of their own polygon with no corroboration,
-# i.e. indistinguishable from a copy. 0 on 2026-10-07: the migration of issue 600 labelled every such
-# row measured-from-polygon, including CShapes `area` attributes, which describe the very feature
-# the row ships and so are not independent of it.
+# Schema version 3 (issue 600, WP-P6b) eliminates the ambiguity between polygon area and stated
+# area at the source:
+#   - `polygon_area_km2` is ALWAYS the shipped geometry's deterministic WGS84 geodesic km2, with
+#     `polygon_area_source = "geodesic_wgs84"`, on every row carrying geometry (blank otherwise).
+#   - `stated_area_km2` carries ONLY independent published/stated areas and must never silently
+#     receive a figure copied off the row's own polygon (A2c).
 BASELINE_INDEPENDENT_IN_BAND = 0
-# measured-from-polygon rows for which a yearbook figure is already published: option B of issue 195,
-# declaring the source's number, is available for them. Pinned so the set cannot grow while it is decided.
-BASELINE_AVOIDABLE_SELF_REF = 33  # 43 by the old 0.1%-band heuristic (issue 195); 33 by label, 2026-10-07
-SELF_REF_TOLERANCE = 0.001          # 0.1%: closer than any independent source would land
-STALE_MEASUREMENT_TOLERANCE = 0.02  # a measured-from-polygon figure may drift this far (rebuilds,
-                                    # the two area conventions' 0.8%) before it is called stale
+SELF_REF_TOLERANCE = 0.001  # 0.1%: closer than any independent source would land
 
 _basis_path = os.path.join(REPO, "data/final/source_stated_area_basis.csv")
 _basis = pd.DataFrame(columns=["polity_code", "stated_area_km2"])
@@ -255,114 +236,83 @@ if os.path.exists(_basis_path):
     _basis = pd.read_csv(_basis_path)
     _basis = _basis[pd.to_numeric(_basis.stated_area_km2, errors="coerce").notna()]
 
-live_decl = have[
+# A2a. Completeness & provenance of `polygon_area_km2` / `polygon_area_source`.
+have_poly_area = pd.to_numeric(have.get("polygon_area_km2"), errors="coerce")
+have_asrc = have.get("polygon_area_source", pd.Series("", index=have.index)).fillna("").astype(str).str.strip()
+bad_poly_prov = have[have_poly_area.isna() | (have_poly_area <= 0) | (have_asrc != PUBLISHED_AREA_SOURCE)].copy()
+bad_poly_prov["asrc"] = have_asrc.loc[bad_poly_prov.index]
+
+no_geom = g[g.geometry.isna() | g.geometry.is_empty].copy()
+ng_area = no_geom.get("polygon_area_km2", pd.Series("", index=no_geom.index)).fillna("").astype(str).str.strip()
+ng_asrc = no_geom.get("polygon_area_source", pd.Series("", index=no_geom.index)).fillna("").astype(str).str.strip()
+bad_nogeom_area = no_geom[(ng_area != "") | (ng_asrc != "")].copy()
+bad_nogeom_area["pa"] = ng_area.loc[bad_nogeom_area.index]
+bad_nogeom_area["asrc"] = ng_asrc.loc[bad_nogeom_area.index]
+
+print(f"\nA2a. GEODESIC POLYGON AREA PROVENANCE — {len(have)} polygonal rows "
+      f"({len(bad_poly_prov)} missing/invalid polygon_area_km2 or polygon_area_source!={PUBLISHED_AREA_SOURCE!r}); "
+      f"{len(no_geom)} non-polygonal rows ({len(bad_nogeom_area)} unexpectedly carry polygon_area_km2/source)")
+for r in bad_poly_prov.head(10).itertuples():
+    print(f"   FAIL {r.polity_code:18s} has geometry but polygon_area_km2={getattr(r, 'polygon_area_km2', None)!r} "
+          f"polygon_area_source={r.asrc!r} (expected {PUBLISHED_AREA_SOURCE!r})")
+for r in bad_nogeom_area.head(10).itertuples():
+    print(f"   FAIL {r.polity_code:18s} has no geometry but carries polygon_area_km2={r.pa!r} "
+          f"polygon_area_source={r.asrc!r} (expected blank)")
+
+# A2c. Independent `stated_area_km2` must not be a copy of its own polygon.
+live_stated = have[
     have.claimed.notna() & (have.claimed > 0) & have.measured_km2.notna()
     & ~have.get("wiki_status").isin(DEAD_STATUS)
 ].copy()
-live_decl["dev"] = (live_decl.measured_km2 / live_decl.claimed - 1).abs()
-live_decl["asrc"] = live_decl.get("polygon_area_source").fillna("").astype(str).str.strip()
+live_stated["dev"] = (live_stated.measured_km2 / live_stated.claimed - 1).abs()
 
-# A2a. Provenance present and in vocabulary. Read from the GeoPackage like `claimed` is.
-_any_decl = g[
-    pd.to_numeric(g.get("polygon_area_km2"), errors="coerce").notna()
-    & ~g.get("wiki_status").isin(DEAD_STATUS)
-].copy()
-_any_decl["asrc"] = _any_decl.get("polygon_area_source").fillna("").astype(str).str.strip()
-no_src = _any_decl[~_any_decl.asrc.isin(AREA_SOURCES)]
-print(f"\nA2a. PROVENANCE — {len(_any_decl)} live rows declare an area; {len(no_src)} name no "
-      f"valid polygon_area_source")
-for r in no_src.itertuples():
-    print(f"   FAIL {r.polity_code:18s} declares {r.polygon_area_km2} km2 with "
-          f"polygon_area_source={r.asrc!r} (allowed: {', '.join(sorted(AREA_SOURCES))})")
-n_unrec = int((_any_decl.asrc == "unrecorded").sum())
-print(f"   {n_unrec} are `unrecorded` legacy figures (ceiling {BASELINE_UNRECORDED_AREA_SOURCE})")
-if n_unrec > BASELINE_UNRECORDED_AREA_SOURCE:
-    print(f"   FAIL: {n_unrec} is above the pinned ceiling of {BASELINE_UNRECORDED_AREA_SOURCE}. "
-          f"Name where the figure came from -- source-stated, official-gazetteer, "
-          f"derived-arithmetic or measured-from-polygon -- instead of `unrecorded`.")
-elif n_unrec < BASELINE_UNRECORDED_AREA_SOURCE:
-    print(f"   note: {n_unrec} is BELOW the pinned {BASELINE_UNRECORDED_AREA_SOURCE}. Lower the "
-          f"pin; provenance improved.")
-
-# A2b. What cannot fail, now counted EXACTLY from the label rather than guessed from a 0.1% band.
-selfref = live_decl[live_decl.asrc == "measured-from-polygon"]
-print(f"\nA2. SELF-REFERENTIAL AREAS — {len(selfref)} of {len(live_decl)} declared areas are labelled "
-      f"measured-from-polygon, so check A skips them (a polygon cannot disagree with a number "
-      f"read off it)")
-_have_stated = set(_basis.polity_code)
-avoidable = sorted(selfref[selfref.polity_code.isin(_have_stated)].polity_code)
-print(f"   of which AVOIDABLE — an independent stated figure exists for them: {len(avoidable)} "
-      f"(ceiling {BASELINE_AVOIDABLE_SELF_REF})")
-if len(avoidable) > BASELINE_AVOIDABLE_SELF_REF:
-    print(f"   FAIL: {len(avoidable)} is above the pinned ceiling of {BASELINE_AVOIDABLE_SELF_REF}. "
-          f"These rows declare their own polygon's area while a yearbook figure for them is "
-          f"already published in source_stated_area_basis.csv; declare that figure instead, as "
-          f"source-stated (issue 195 option B)")
-    for _c in avoidable:
-        print(f"     {_c}")
-
-# A6. The claim a self-measured figure makes is that it still IS the polygon's measurement.
-stale = selfref[selfref.dev > STALE_MEASUREMENT_TOLERANCE]
-print(f"\nA6. STALE MEASUREMENT — {len(stale)} measured-from-polygon figure(s) no longer match their "
-      f"geometry within {STALE_MEASUREMENT_TOLERANCE:.0%}")
-for r in stale.sort_values("dev", ascending=False).itertuples():
-    print(f"   FAIL {r.dev*100:6.1f}%  {r.polity_code:18s} declares {r.claimed:>12,.1f} km2, "
-          f"geometry now measures {r.measured_km2:>12,.1f} -- re-measure it or source a figure")
-
-# A7. A `source-stated` figure should be one a source states.
-ss = live_decl[live_decl.asrc == "source-stated"]
 def _corroborated(r):
     b = _basis[_basis.polity_code == r.polity_code]
     return bool(((b.stated_area_km2.astype(float) / r.claimed - 1).abs() <= 0.02).any())
-unc = sorted(r.polity_code for r in ss.itertuples() if not _corroborated(r))
-print(f"\nA7. SOURCE-STATED CORROBORATION — {len(ss) - len(unc)} of {len(ss)} source-stated figures "
-      f"match a row of source_stated_area_basis.csv within 2%; {len(unc)} do not "
-      f"(ceiling {BASELINE_SOURCE_STATED_UNCORROBORATED})")
-if len(unc) > BASELINE_SOURCE_STATED_UNCORROBORATED:
-    print(f"   FAIL: {len(unc)} is above the pinned ceiling of {BASELINE_SOURCE_STATED_UNCORROBORATED}. "
-          f"Either the figure is not a source's (label it measured-from-polygon, "
-          f"official-gazetteer or derived-arithmetic) or the source's label is not yet routed to "
-          f"this polity in source_label_lexicon.csv.")
-    for _c in unc:
-        print(f"     {_c}")
 
-# A2c. Independent label, polygon-sized figure, no corroboration: indistinguishable from a copy.
-_ind = live_decl[live_decl.asrc.isin(AREA_SOURCES - {"measured-from-polygon", "source-stated"})
-                 | live_decl.polity_code.isin(unc)]
-in_band = sorted(r.polity_code for r in _ind.itertuples() if r.dev <= SELF_REF_TOLERANCE)
-print(f"\nA2c. INDEPENDENT LABEL, POLYGON-SIZED FIGURE — {len(in_band)} row(s) not labelled "
-      f"measured-from-polygon sit within {SELF_REF_TOLERANCE:.1%} of their own geometry with no "
-      f"corroborating source figure (ceiling {BASELINE_INDEPENDENT_IN_BAND})")
+in_band = sorted(
+    r.polity_code for r in live_stated.itertuples()
+    if r.dev <= SELF_REF_TOLERANCE and not _corroborated(r)
+)
+print(f"\nA2c. INDEPENDENT STATED AREA, POLYGON-SIZED FIGURE — {len(in_band)} of {len(live_stated)} "
+      f"live rows with stated_area_km2 sit within {SELF_REF_TOLERANCE:.1%} of their own geometry "
+      f"with no corroborating source figure (ceiling {BASELINE_INDEPENDENT_IN_BAND})")
 for _c in in_band:
     print(f"     {_c}")
 if len(in_band) > BASELINE_INDEPENDENT_IN_BAND:
     print(f"   FAIL: {len(in_band)} is above the pinned ceiling of {BASELINE_INDEPENDENT_IN_BAND}. "
           f"A figure within {SELF_REF_TOLERANCE:.1%} of its own polygon is not evidence about the "
-          f"territory. If it was read off the geometry, label it measured-from-polygon; if a source "
-          f"states it, show that source in source_stated_area_basis.csv.")
-elif len(in_band) < BASELINE_INDEPENDENT_IN_BAND:
-    print(f"   note: {len(in_band)} is BELOW the pinned {BASELINE_INDEPENDENT_IN_BAND}. Lower the pin.")
+          f"territory. Keep measured polygon areas strictly in polygon_area_km2, not stated_area_km2.")
 
-# A8. The published MEASURED area (GeoPackage field written by build_database.py) must be what the
-# geometry measures, so a consumer reading the two fields side by side compares real things.
+# A6. Published `polygon_area_km2` must match the shipped geometry's WGS84 geodesic area.
+_pub_pa = have.assign(pub=have_poly_area)
+stale_poly = _pub_pa[
+    _pub_pa.pub.isna() | ((_pub_pa.pub - _pub_pa.measured_km2).abs() > 0.02 + 1e-5 * _pub_pa.measured_km2)
+]
+print(f"\nA6. PUBLISHED GEODESIC POLYGON AREA — {len(stale_poly)} of {len(have)} geometries have "
+      f"polygon_area_km2 missing or disagreeing with WGS84 geodesic geometry")
+for r in stale_poly.head(10).itertuples():
+    print(f"   FAIL {r.polity_code:18s} measured {r.measured_km2:>12,.2f} km2, polygon_area_km2 says "
+          f"{getattr(r, 'polygon_area_km2', None)!r} -- run scripts/build_database.py --sync-attributes")
+
+# A8. GeoPackage `computed_polygon_area_km2` mirror must also match the geometry.
 if "computed_polygon_area_km2" in g.columns:
     _pub = have.assign(pub=pd.to_numeric(have["computed_polygon_area_km2"], errors="coerce"))
     _bad = _pub[
-        _pub.pub.isna() | ((_pub.pub - _pub.measured_km2).abs() > 0.02 + 0.001 * _pub.measured_km2)
+        _pub.pub.isna() | ((_pub.pub - _pub.measured_km2).abs() > 0.02 + 1e-5 * _pub.measured_km2)
     ]
 else:
     _bad = have
-print(f"\nA8. PUBLISHED MEASURED AREA — {len(_bad)} of {len(have)} geometries carry a "
+print(f"\nA8. PUBLISHED COMPUTED AREA MIRROR — {len(_bad)} of {len(have)} geometries carry a "
       f"computed_polygon_area_km2 that is missing or disagrees with the geometry")
 for r in _bad.head(10).itertuples():
     print(f"   FAIL {r.polity_code:18s} measured {r.measured_km2:>12,.2f} km2, field says "
-          f"{getattr(r, 'computed_polygon_area_km2', None)!r} -- run scripts/build_database.py")
+          f"{getattr(r, 'computed_polygon_area_km2', None)!r} -- run scripts/build_database.py --sync-attributes")
 
 a2_fail = (
-    len(no_src) > 0 or n_unrec > BASELINE_UNRECORDED_AREA_SOURCE
-    or len(avoidable) > BASELINE_AVOIDABLE_SELF_REF or len(stale) > 0
-    or len(unc) > BASELINE_SOURCE_STATED_UNCORROBORATED
-    or len(in_band) > BASELINE_INDEPENDENT_IN_BAND or len(_bad) > 0
+    len(bad_poly_prov) > 0 or len(bad_nogeom_area) > 0
+    or len(in_band) > BASELINE_INDEPENDENT_IN_BAND
+    or len(stale_poly) > 0 or len(_bad) > 0
 )
 
 # ---------- C: status claims a polygon that was never attached ----------

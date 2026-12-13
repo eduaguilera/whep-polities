@@ -78,10 +78,10 @@ CSV_CONTRACT = {
         # narrows a source's candidate steps by DAY, which is the only way to pin a
         # binding whose year is shared by three or more steps.
         "polygon_feature_date",
-        # Appended by issue 600 (schema version 2): where the declared `polygon_area_km2` came
-        # from, and the independent half of it. `polygon_area_km2` is unchanged and ambiguous;
-        # these two say which of its two meanings a row has. Appended so no position-reading
-        # consumer shifts.
+        # Appended by issue 600 (schema version 2) and clarified in schema version 3 (WP-P6b):
+        # `polygon_area_km2` is deterministically computed from the GeoPackage geometry on WGS84
+        # with `polygon_area_source = "geodesic_wgs84"`, and independent stated areas live
+        # strictly in `stated_area_km2`. Appended so no position-reading consumer shifts.
         "polygon_area_source", "stated_area_km2",
     ],
     "data/final/label_alias_map.csv": [
@@ -258,8 +258,8 @@ MANIFEST_KEYS = [
 # The schema version the manifest must declare, and the GeoPackage fields beyond the CSV columns.
 # Changing CSV_CONTRACT["data/final/polities_database.csv"] without bumping this fails the gate below,
 # and so does bumping it without changing the columns (issue 600).
-POLITIES_SCHEMA_VERSION = 2
-POLITIES_CSV_COLUMNS_AT_VERSION = {1: 18, 2: 20}
+POLITIES_SCHEMA_VERSION = 3
+POLITIES_CSV_COLUMNS_AT_VERSION = {1: 18, 2: 20, 3: 20}
 GPKG_EXTRA_FIELDS = ["computed_polygon_area_km2"]
 
 # Not gated -- outside the repo, so CI cannot read it. Documented because its
