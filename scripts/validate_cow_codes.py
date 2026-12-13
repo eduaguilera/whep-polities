@@ -119,7 +119,7 @@ ISO3_BASELINE = frozenset({
     ("FRIN-1816-1954", "220"), ("ITAEG-1912-1947", "325"),
     # Northern Nigeria: a protectorate with no COW code of its own; carries the successor state's
     # 475 like NGA-1914-1960, while its own iso3 is NNI (issue 653).
-    ("NNI-1899-1904", "475"), ("NNI-1904-1913", "475"),
+    ("NNI-1899-1904", "475"), ("NNI-1904-1914", "475"),
     # Kosovo: the same country, COW files it under the user-assigned XKX and the row uses KOS.
     ("KOS-2008-2025", "347"),
     # German colonies in Oceania: a retired aggregate carrying its metropole's code.

@@ -997,7 +997,7 @@ NLD-1800-1830,1800,1830,,national,cliopatria,71105,no_reference,0,,0,,,,,,
 NLD-1830-2025,1830,2025,,national,cliopatria,38295,no_reference,0,,0,,,,,,
 NNG-1949-1963,1949,1963,,colonial,cshapes-2.0,410399,no_reference,0,,0,,,,,,
 NNI-1899-1904,1899,1904,475,national,cshapes-2.0,727178,no_reference,0,,0,,,,,,
-NNI-1904-1913,1904,1913,475,national,cshapes-2.0,660437,no_reference,0,,0,,,,,,
+NNI-1904-1914,1904,1914,475,national,cshapes-2.0,660437,no_reference,0,,0,,,,,,
 NOR-1800-2025,1800,2025,385,national,cshapes-2.0,320132,stable_where_covered,1,1905-2019,0,320644,320644,,,0.992,-0.16
 NPL-1800-1816,1800,1816,,national,cliopatria,179823,no_reference,0,,0,,,,,,
 NPL-1816-2025,1816,2025,,national,cliopatria,148391,no_reference,0,,0,,,,,,
@@ -1159,7 +1159,7 @@ SMO-1912-1956,1912,1956,,national,constructed,52634,no_reference,0,,0,,,,,,
 SMR-1800-2025,1800,2025,,national,gadm-4.1-adm0,61,no_reference,0,,0,,,,,,
 SNE-1800-1887,1800,1887,,national,paine-2024,17418,no_reference,0,,0,,,,,,
 SNI-1899-1906,1899,1906,,national,cshapes-2.0,130457,no_reference,0,,0,,,,,,
-SNI-1906-1913,1906,1913,,national,cshapes-2.0,202245,no_reference,0,,0,,,,,,
+SNI-1906-1914,1906,1914,,national,cshapes-2.0,202245,no_reference,0,,0,,,,,,
 SNW-1814-1905,1814,1905,380,national,cshapes-europe,765831,stable_where_covered,1,1886-1904,0,766623,766623,,,0.99,-0.1
 SOK-1804-1903,1804,1903,,national,paine-2024,644061,no_reference,0,,0,,,,,,
 SOM-1960-2025,1960,2025,520,national,cshapes-2.0,635882,stable_where_covered,1,1960-2019,0,636242,636242,,,0.998,-0.06

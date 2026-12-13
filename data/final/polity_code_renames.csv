@@ -306,3 +306,5 @@ USA-WYT-1868-1890,USA-WY-1868-1890,2026-10-02,refactor/standardise-subunit-codes
 FSM-1991-2025,FSM-1978-2025,2026-11-03,issue742,territorial-period-correction,,Same island footprint; remove unsupported statehood/constitutional date boundary.
 PLW-1991-2025,PLW-1953-2025,2026-11-03,issue742,territorial-period-correction,,Same island footprint; remove unsupported statehood/constitutional date boundary.
 SHN-1834-1967,SHN-1834-2025,2026-11-03,issue742,territorial-period-correction,,Same island footprint; remove unsupported statehood/constitutional date boundary.
+NNI-1904-1913,NNI-1904-1914,2026-12-13,issue706,territorial-period-correction,,Exclusive end_year corrected 1913 to 1914 to cover 1913 through amalgamation on 1914-01-01.
+SNI-1906-1913,SNI-1906-1914,2026-12-13,issue706,territorial-period-correction,,Exclusive end_year corrected 1913 to 1914 to cover 1913 through amalgamation on 1914-01-01.

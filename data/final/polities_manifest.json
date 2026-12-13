@@ -49,7 +49,7 @@
   "cow_code",
   "wiki_status"
  ],
- "identity_sha256": "3947fca0f27213f33f1eabf48ae7d52b8da045d8863676f68b003707ac886d7f",
+ "identity_sha256": "27a8a917575c577d2c01340b0b87a149293b0726898bae8fce15ff5085950b19",
  "counts": {
   "total": 1347,
   "live": 1301,
@@ -212,7 +212,7 @@
  },
  "label_alias_map": {
   "path": "data/final/label_alias_map.csv",
-  "sha256": "6c3e05d30778001e664ed0e361fce97a66b37a38f6886412b087400425522d5c",
+  "sha256": "ad7cf60ed51fddb5c5e2a665729157c74e371b7d0a501363854fb73c15ab4a42",
   "aliases": 3290,
   "labels": 1800,
   "sources": [
@@ -287,8 +287,8 @@
  },
  "polity_code_renames": {
   "path": "data/final/polity_code_renames.csv",
-  "sha256": "540bc509213549e451e82da5a56ab08edf9625da8a637986b4f0c95774d24e78",
-  "renames": 307,
+  "sha256": "7a2104ccb484064b4191daf9e8ba73b87694efb8e3e242383b569b1e1f4ef957",
+  "renames": 309,
   "why": "Codes that were renamed without any change of territory, years or data. Map `old_code` to `new_code` in any data keyed on polity codes from before `renamed_on`. The mapping is one-to-one, does not chain, and no `old_code` is ever reused for a different polity. Data keyed on source labels needs nothing: label_alias_map already resolves to the new codes."
  },
  "value_precision": {
@@ -1844,7 +1844,7 @@
   "NLD-1830-2025",
   "NNG-1949-1963",
   "NNI-1899-1904",
-  "NNI-1904-1913",
+  "NNI-1904-1914",
   "NOR-1800-2025",
   "NPL-1800-1816",
   "NPL-1816-2025",
@@ -1992,7 +1992,7 @@
   "SMR-1800-2025",
   "SNE-1800-1887",
   "SNI-1899-1906",
-  "SNI-1906-1913",
+  "SNI-1906-1914",
   "SNW-1814-1905",
   "SOK-1804-1903",
   "SOM-1960-2025",

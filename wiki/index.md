@@ -351,8 +351,8 @@ are a **curated selection**, not a complete listing.
 - [Morocco (1958-1975)](polities/mar-1958-1975.md) — `MAR-1958-1975`, draft.
 - [Morocco (1975-1979)](polities/mar-1975-1979.md) — `MAR-1975-1979`, reviewed.
 - [Morocco](polities/mar-1979-2025.md) — `MAR-1979-2025`, draft.
-- [Northern Nigeria (1904-1913)](polities/nni-1904-1913.md) — `NNI-1904-1913`, draft. British Protectorate of Northern Nigeria; amalgamated 1914.
-- [Southern Nigeria (1906-1913)](polities/sni-1906-1913.md) — `SNI-1906-1913`, draft. Colony and Protectorate of Southern Nigeria; amalgamated 1914.
+- [Northern Nigeria (1904-1914)](polities/nni-1904-1914.md) — `NNI-1904-1914`, draft. British Protectorate of Northern Nigeria; amalgamated 1914.
+- [Southern Nigeria (1906-1914)](polities/sni-1906-1914.md) — `SNI-1906-1914`, draft. Colony and Protectorate of Southern Nigeria; amalgamated 1914.
 - [Nigeria (1914-1960)](polities/nga-1914-1960.md) — `NGA-1914-1960`, reviewed.
 - [Nigeria](polities/nga-1961-2025.md) — `NGA-1961-2025`, reviewed.
 - [Democratic Republic of the Congo](polities/cod-1960-2025.md) — `COD-1960-2025`, reviewed.
