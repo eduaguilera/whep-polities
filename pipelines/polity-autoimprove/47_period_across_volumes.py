@@ -39,9 +39,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "state")
 OUT = os.path.join(STATE, "period_across_volumes.csv")
-DEFAULT_PANEL = os.path.expanduser(
-    os.environ.get("WHEP_LAYER_B") or os.environ.get("WHEP_LAYERB")
-    or "~/Nextcloud/whep/layer_b/consolidated_layer_b.parquet")
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extdata
+
+DEFAULT_PANEL = extdata.LAYER_B
 
 EARLY, LATE = "1928-1932", "1934-1938"
 LATE_SPAN = (1934, 1938)

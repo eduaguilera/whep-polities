@@ -5,7 +5,7 @@ export const meta = {
 }
 // args delivered as a JSON STRING by the runtime — parse it.
 const A = (typeof args === 'string') ? JSON.parse(args) : (args || {})
-const repo         = A.repo || '/home/usuario/whep-polities'
+const repo         = A.repo || (typeof process !== 'undefined' && process.env && process.env.WHEP_POLITIES_REPO) || (typeof __dirname !== 'undefined' ? `${__dirname}/../..` : '.')
 const review_csv   = A.review_csv || `${repo}/pipelines/polity-autoimprove/state/audit_sample.csv`
 const polities_csv = A.polities_csv || `${repo}/data/final/polities_database.csv`
 const n            = Number(A.n) || 80

@@ -94,7 +94,9 @@ Usage:
   python3 scripts/selftest_gates.py --case 2   # one case, by number
 """
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import csv
+import importlib.util
 import json
 import math
 import glob
@@ -140,6 +142,9 @@ def stage(gate: str, extra: tuple = (), writable: tuple = ()) -> str:
     root = tempfile.mkdtemp(prefix="selftest-gates-")
     os.makedirs(os.path.join(root, "scripts"))
     os.makedirs(os.path.join(root, "data/final"))
+    common_src = os.path.join(REPO, "scripts", "_common.py")
+    if os.path.exists(common_src):
+        shutil.copy(common_src, os.path.join(root, "scripts", "_common.py"))
     for name in (gate, *extra):
         # A name with a slash is a repo-relative tool outside scripts/ -- a pipelines/ tool's
         # --check mode -- staged at the same relative path so its own HERE/REPO resolve inside
@@ -181,6 +186,18 @@ def stage(gate: str, extra: tuple = (), writable: tuple = ()) -> str:
             shutil.copytree(src, dest, dirs_exist_ok=True)
         elif os.path.exists(src):
             shutil.copy(src, dest)
+    # Any staged pipelines/polity-autoimprove/*.py tool may import extdata.py for
+    # canonical LAYER_B / COMMON_NAMES paths; stage it automatically unless already present.
+    staged_names = (gate, *extra, *writable)
+    if any(
+        n.startswith("pipelines/polity-autoimprove/") and n.endswith(".py")
+        for n in staged_names
+    ):
+        ext_dest = os.path.join(root, "pipelines/polity-autoimprove/extdata.py")
+        ext_src = os.path.join(REPO, "pipelines/polity-autoimprove/extdata.py")
+        if not os.path.exists(ext_dest) and os.path.exists(ext_src):
+            os.makedirs(os.path.dirname(ext_dest), exist_ok=True)
+            shutil.copy(ext_src, ext_dest)
     return root
 
 
@@ -9137,19 +9154,93 @@ def _assert_no_duplicate_registry_keys() -> None:
                 raise SystemExit(f"CASES entries are not all 4-tuples: {bad}")
 
 
-def main() -> int:
-    _assert_no_duplicate_registry_keys()
-    _assert_imported_generators_are_staged()
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--case", type=int, help="run one case by 1-based number")
-    args = ap.parse_args()
+_WORKER_GEO = None
 
-    try:
+
+def _worker_geo():
+    """Lazily import geopandas/shapely once per worker process (after fork/spawn)."""
+    global _WORKER_GEO
+    if _WORKER_GEO is None:
         import geopandas as gpd
         from shapely import affinity
         from shapely.validation import make_valid
-    except ImportError as exc:
-        print(f"FAIL: geopandas/shapely unavailable ({exc})")
+
+        _WORKER_GEO = (gpd, make_valid, affinity)
+    return _WORKER_GEO
+
+
+def _exec_mutated_case(case_idx: int) -> tuple[int, str, int, str]:
+    """Run one mutated case in an isolated tempdir inside a worker process."""
+    gate, mutate, _expect, _why = CASES[case_idx]
+    gpd, make_valid, affinity = _worker_geo()
+    root = stage(
+        gate,
+        extra=EXTRA_SCRIPTS.get(gate, ()),
+        writable=WRITABLE.get(gate, ()),
+    )
+    try:
+        did = mutate(root, gpd, make_valid, affinity)
+        code, out = run(root, gate)
+        return case_idx, did, code, out
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def _exec_unmutated_gate(gate: str) -> tuple[str, int, str]:
+    """Run one gate unmutated against the real repo inside a worker process."""
+    code, out = run_unmutated(gate)
+    return gate, code, out
+
+
+def _evaluate_case(n, gate, expect, why, did, code, out, base_code, base_out, problems) -> None:
+    fired = code != 0
+    names = expect in out
+    in_passing = expect in base_out
+    print(f"case {n}: {gate}")
+    print(f"   mutation: {did}")
+    print(f"   detects:  {why}")
+    print(f"   result:   exit={code} names {expect}: {names}; "
+          f"unmutated exit={base_code} names it: {in_passing}")
+    if in_passing:
+        problems.append(
+            f"case {n} ({gate}): {expect!r} also appears in the gate's output on the "
+            f"UNMUTATED repository, so naming it proves nothing about the injected defect "
+            f"-- pin a string only the failure message prints"
+        )
+    if not fired:
+        problems.append(
+            f"{gate} PASSED a mutation it claims to catch ({did}) — the gate "
+            f"cannot fail, so its green verdict on real data means nothing"
+        )
+    elif not names:
+        problems.append(
+            f"{gate} failed as required but its output does not name {expect}, "
+            f"so a real failure would not tell a maintainer where to look"
+        )
+
+
+def main() -> int:
+    _assert_no_duplicate_registry_keys()
+    _assert_imported_generators_are_staged()
+    default_workers = min(os.cpu_count() or 1, 4)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--case", type=int, help="run one case by 1-based number")
+    ap.add_argument(
+        "--workers",
+        type=int,
+        default=default_workers,
+        help=f"worker processes for parallel execution (default: {default_workers}; 1 = sequential)",
+    )
+    args = ap.parse_args()
+    if args.workers < 1:
+        print(f"FAIL: --workers must be >= 1 (got {args.workers})")
+        return 2
+
+    if (
+        importlib.util.find_spec("geopandas") is None
+        or importlib.util.find_spec("shapely") is None
+    ):
+        print("FAIL: geopandas/shapely unavailable")
         return 2
     if not os.path.exists(GPKG):
         print(f"FAIL: {GPKG} missing; run scripts/build_database.py first")
@@ -9164,58 +9255,84 @@ def main() -> int:
 
     problems = []
     # A leaking mutation is worse than a missed defect: it edits the committed database
-    # while reporting success. Fingerprinted per case so the culprit is named.
+    # while reporting success.
     before_all = fingerprint_real_data()
-    for n, (gate, mutate, expect, why) in cases:
-        root = stage(
-            gate,
-            extra=EXTRA_SCRIPTS.get(gate, ()),
-            writable=WRITABLE.get(gate, ()),
-        )
+    effective_workers = min(args.workers, len(cases))
+
+    if effective_workers == 1:
         try:
-            did = mutate(root, gpd, make_valid, affinity)
-            code, out = run(root, gate)
-            fired = code != 0
-            names = expect in out
-            base_code, base_out = run_unmutated(gate)
-            in_passing = expect in base_out
-            print(f"case {n}: {gate}")
-            print(f"   mutation: {did}")
-            print(f"   detects:  {why}")
-            print(f"   result:   exit={code} names {expect}: {names}; "
-                  f"unmutated exit={base_code} names it: {in_passing}")
-            if in_passing:
-                problems.append(
-                    f"case {n} ({gate}): {expect!r} also appears in the gate's output on the "
-                    f"UNMUTATED repository, so naming it proves nothing about the injected defect "
-                    f"-- pin a string only the failure message prints"
-                )
-            if not fired:
-                problems.append(
-                    f"{gate} PASSED a mutation it claims to catch ({did}) — the gate "
-                    f"cannot fail, so its green verdict on real data means nothing"
-                )
-            elif not names:
-                problems.append(
-                    f"{gate} failed as required but its output does not name {expect}, "
-                    f"so a real failure would not tell a maintainer where to look"
-                )
-            after_all = fingerprint_real_data()
-            leaked = sorted(
-                set(after_all.splitlines()) - set(before_all.splitlines())
+            gpd, make_valid, affinity = _worker_geo()
+        except ImportError as exc:
+            print(f"FAIL: geopandas/shapely unavailable ({exc})")
+            return 2
+        for n, (gate, mutate, expect, why) in cases:
+            root = stage(
+                gate,
+                extra=EXTRA_SCRIPTS.get(gate, ()),
+                writable=WRITABLE.get(gate, ()),
             )
-            if leaked:
-                problems.append(
-                    f"{gate} MUTATED THE REAL REPOSITORY: "
-                    f"{', '.join(x.strip() for x in leaked)}. The case "
-                    f"writes a file it did not declare in WRITABLE, so stage()'s symlink "
-                    f"stood and the mutation went through it. Restore with git checkout "
-                    f"and add the file to WRITABLE for this gate."
+            try:
+                did = mutate(root, gpd, make_valid, affinity)
+                code, out = run(root, gate)
+                base_code, base_out = run_unmutated(gate)
+                _evaluate_case(
+                    n, gate, expect, why, did, code, out, base_code, base_out, problems
                 )
-                # Re-fingerprint so one leak is not re-reported for every later case.
-                before_all = fingerprint_real_data()
-        finally:
-            shutil.rmtree(root, ignore_errors=True)
+                after_all = fingerprint_real_data()
+                leaked = sorted(
+                    set(after_all.splitlines()) - set(before_all.splitlines())
+                )
+                if leaked:
+                    problems.append(
+                        f"{gate} MUTATED THE REAL REPOSITORY: "
+                        f"{', '.join(x.strip() for x in leaked)}. The case "
+                        f"writes a file it did not declare in WRITABLE, so stage()'s symlink "
+                        f"stood and the mutation went through it. Restore with git checkout "
+                        f"and add the file to WRITABLE for this gate."
+                    )
+                    # Re-fingerprint so one leak is not re-reported for every later case.
+                    before_all = fingerprint_real_data()
+            finally:
+                shutil.rmtree(root, ignore_errors=True)
+    else:
+        unique_gates = sorted({c[1][0] for c in cases})
+        unmutated_results: dict[str, tuple[int, str]] = {}
+        case_results: dict[int, tuple[str, int, str]] = {}
+        with ProcessPoolExecutor(max_workers=effective_workers) as pool:
+            unmutated_futs = {
+                gate: pool.submit(_exec_unmutated_gate, gate)
+                for gate in unique_gates
+            }
+            case_futs = {
+                n: pool.submit(_exec_mutated_case, n - 1)
+                for n, _ in cases
+            }
+            for gate, fut in unmutated_futs.items():
+                _g, base_code, base_out = fut.result()
+                unmutated_results[gate] = (base_code, base_out)
+            for n, fut in case_futs.items():
+                _idx, did, code, out = fut.result()
+                case_results[n] = (did, code, out)
+
+        for n, (gate, _mutate, expect, why) in cases:
+            did, code, out = case_results[n]
+            base_code, base_out = unmutated_results[gate]
+            _evaluate_case(
+                n, gate, expect, why, did, code, out, base_code, base_out, problems
+            )
+
+        after_all = fingerprint_real_data()
+        leaked = sorted(
+            set(after_all.splitlines()) - set(before_all.splitlines())
+        )
+        if leaked:
+            problems.append(
+                f"MUTATED THE REAL REPOSITORY during parallel run: "
+                f"{', '.join(x.strip() for x in leaked)}. A case writes a file it "
+                f"did not declare in WRITABLE, so stage()'s symlink stood and the "
+                f"mutation went through it. Re-run with --workers 1 to attribute the "
+                f"exact culprit, restore with git checkout, and add the file to WRITABLE."
+            )
 
     # Mutation proves a gate CAN fail; this proves it ever gets the chance.
     problems.extend(check_every_gate_runs_in_ci())

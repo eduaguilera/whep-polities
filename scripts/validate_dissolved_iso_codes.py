@@ -46,7 +46,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLITIES = os.path.join(REPO, "data/final/polities_database.csv")
 
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 # The year at which a row is still current. RUS-2014-2025 is live and `end_year` is
 # EXCLUSIVE here, so a live row ends at or after this.

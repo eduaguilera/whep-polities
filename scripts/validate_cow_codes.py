@@ -46,7 +46,7 @@ from collections import defaultdict
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLITIES = os.path.join(REPO, "data/final/polities_database.csv")
 
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 # (cow_code, earlier polity, later polity) for every pair already sharing a code over overlapping
 # years. Generated from the database, not hand-listed.

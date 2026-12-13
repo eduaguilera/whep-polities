@@ -9,7 +9,7 @@ export const meta = {
 }
 // args arrives as a JSON STRING — parse it.
 const A = (typeof args === 'string') ? JSON.parse(args) : (args || {})
-const repo = A.repo || '/home/usuario/whep-polities'
+const repo = A.repo || (typeof process !== 'undefined' && process.env && process.env.WHEP_POLITIES_REPO) || (typeof __dirname !== 'undefined' ? `${__dirname}/../..` : '.')
 const polities = A.polities || []
 const M = { model: 'sonnet', effort: 'medium' }
 const POLDB = `${repo}/data/final/polities_database.csv`

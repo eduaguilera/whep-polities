@@ -54,7 +54,7 @@ POLITIES = os.path.join(REPO, "wiki/polities")
 BASELINE = os.path.join(REPO, "scripts/validate_polygon_status_prose_baseline.txt")
 
 BOUND = frozenset({"assigned", "proxy", "estimate", "polygon_vintage_drift"})
-DEAD = frozenset({"retired", "superseded"})
+from _common import DEAD_STATUS as DEAD
 
 SECTION = re.compile(r"territor|polygon", re.I)
 LABEL = re.compile(

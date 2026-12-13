@@ -67,14 +67,11 @@ DEFAULT_PROV = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "state/iia_label_provenance.csv")
 DEFAULT_ASSERT = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "state/iia_assertion_provenance.csv")
-DEFAULT_PANEL = os.path.expanduser(
-    os.environ.get("WHEP_LAYER_B") or os.environ.get("WHEP_LAYERB")
-    # ONE PANEL, EITHER SPELLING (issue 629). Two names were in use -- WHEP_LAYERB in
-    # 01_match_and_findings.py and extdata.py, WHEP_LAYER_B in the other 17 tools -- so
-    # neither redirected the whole pipeline and setting one left stage 01 matching against
-    # a different panel than the analysis stages measured.
-    or "~/Nextcloud/whep/layer_b/consolidated_layer_b.parquet"
-)
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extdata
+
+DEFAULT_PANEL = extdata.LAYER_B
 
 # Raw `variable` values that are production-side rather than trade. Trade rows outnumber these
 # ~3:1 and matching against them produces false positives.

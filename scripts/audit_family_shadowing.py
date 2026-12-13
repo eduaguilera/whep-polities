@@ -62,7 +62,7 @@ warnings.filterwarnings("ignore")
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
-DEAD = ("retired", "superseded")
+from _common import DEAD_STATUS as DEAD
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--ratio", type=float, default=3.0,

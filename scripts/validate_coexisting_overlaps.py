@@ -99,7 +99,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV = os.path.join(REPO, "data/final/polities_database.csv")
 GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
 EQUAL_AREA = "ESRI:54034"
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 MIN_OVERLAP_KM2 = 1.0
 
 # ENCLAVE PAIRS THAT COEXIST BEFORE 1990 (issue 197). The YEARS grid below starts at 1990

@@ -171,7 +171,7 @@ CODE_RE = re.compile(r"(?<![A-Z0-9-])[A-Z][A-Z0-9]{1,9}(?:-[A-Z0-9]{1,12})?-\d{4
 # a link to another polity page, e.g. [CAN-1886-1948](can-1886-1948.md)
 PAGE_LINK_RE = re.compile(r"\]\((?!\.\.|https?:)([a-z0-9][a-z0-9_-]*\.md)(?:#[^)]*)?\)")
 CHAIN_LINE_RE = re.compile(r"^\s*[-*>]?\s*\**\s*(?:Predecessor|Successor)s?\b", re.I)
-DEAD_STATUSES = ("retired", "superseded")
+from _common import DEAD_STATUS as DEAD_STATUSES
 
 # check 5: a period claimed inside a parenthesis, e.g. "Gambia (to 1889)"
 PAREN_RE = re.compile(r"\(([^()]*)\)")

@@ -66,7 +66,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(REPO, "data/final/faostat_area_polity_map.csv")
 DB = os.path.join(REPO, "data/final/polities_database.csv")
 EDGES = os.path.join(REPO, "data/final/polity_containment.csv")
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 # (area_code, year) pairs known to have two live answers. See the module docstring.
 #

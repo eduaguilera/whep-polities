@@ -40,10 +40,21 @@ import os
 # ONE PANEL, EITHER SPELLING (issue 629). The comment above used to say this matched
 # 01_match_and_findings.py -- it did, and both differed from the 17 tools reading
 # WHEP_LAYER_B, so neither name redirected the whole pipeline.
+NEXTCLOUD_DIR = os.path.expanduser(
+    os.environ.get("WHEP_NEXTCLOUD_DIR", "~/Nextcloud")
+)
 LAYER_B = (
     os.environ.get("WHEP_LAYER_B")
     or os.environ.get("WHEP_LAYERB")
-    or os.path.expanduser("~/Nextcloud/whep/layer_b/consolidated_layer_b.parquet")
+    or os.path.join(NEXTCLOUD_DIR, "whep/layer_b/consolidated_layer_b.parquet")
+)
+COMMON_NAMES = os.environ.get(
+    "WHEP_COMMON_NAMES",
+    os.path.join(
+        NEXTCLOUD_DIR,
+        "WHEP_ERC 2025/Sources/datasets/unclassified_datasets/"
+        "Other polities/data/whep-source/common_names.csv",
+    ),
 )
 
 # The reconciled crop panel (whep_crops v1.0, from Juan). Lives under a gitignored path inside

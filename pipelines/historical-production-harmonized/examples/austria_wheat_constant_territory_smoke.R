@@ -20,17 +20,39 @@
 # - total cropland weighting from the prepared WHEP/LPJmL inputs
 # - wheat-specific weighting from LUH2 c3ann cropland times WHEP crop patterns
 
+whep_repo <- path.expand(Sys.getenv("WHEP_REPO", unset = "~/WHEP"))
+nextcloud_dir <- path.expand(Sys.getenv("WHEP_NEXTCLOUD_DIR", unset = "~/Nextcloud"))
+
 if (!requireNamespace("whep", quietly = TRUE)) {
   if (requireNamespace("pkgload", quietly = TRUE)) {
-    pkgload::load_all("/home/usuario/WHEP-polities-reconcile", quiet = TRUE)
+    pkgload::load_all(whep_repo, quiet = TRUE)
   } else {
     stop("Package `whep` is not available and `pkgload` is not installed.")
   }
 }
 
-harmonized_path <- "/home/usuario/Nextcloud/whep/historical_production_harmonized/historical_production_harmonized.parquet"
-lpjml_input_dir <- "/home/usuario/WHEP/LPJmL_inputs/whep/inputs"
-out_dir <- "/home/usuario/Nextcloud/whep/historical_production_harmonized/smoke_runs"
+harmonized_path <- path.expand(Sys.getenv(
+  "WHEP_HARMONIZED_PATH",
+  unset = file.path(
+    nextcloud_dir,
+    "whep",
+    "historical_production_harmonized",
+    "historical_production_harmonized.parquet"
+  )
+))
+lpjml_input_dir <- path.expand(Sys.getenv(
+  "WHEP_LPJML_INPUT_DIR",
+  unset = file.path(whep_repo, "LPJmL_inputs", "whep", "inputs")
+))
+out_dir <- path.expand(Sys.getenv(
+  "WHEP_SMOKE_OUT_DIR",
+  unset = file.path(
+    nextcloud_dir,
+    "whep",
+    "historical_production_harmonized",
+    "smoke_runs"
+  )
+))
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
 out_csv <- file.path(out_dir, "austria_wheat_constant_territory_smoke.csv")

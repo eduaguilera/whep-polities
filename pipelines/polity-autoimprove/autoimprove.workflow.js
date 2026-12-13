@@ -33,7 +33,7 @@ export const meta = {
 //     to confirm FAOSTAT fixes; without pins those fixes stay open for the next run.
 // NOTE: the Workflow runtime delivers `args` as a JSON STRING, not an object — parse it.
 const A = (typeof args === 'string') ? JSON.parse(args) : (args || {})
-const repo          = A.repo || '/home/usuario/whep-polities'
+const repo          = A.repo || (typeof process !== 'undefined' && process.env && process.env.WHEP_POLITIES_REPO) || (typeof __dirname !== 'undefined' ? `${__dirname}/../..` : '.')
 const findings_path = A.findings_path || `${repo}/pipelines/polity-autoimprove/state/findings.json`
 const flagged_path  = A.flagged_path  || `${repo}/pipelines/polity-autoimprove/state/territorial_flagged.json`
 const polities_csv  = A.polities_csv  || `${repo}/data/final/polities_database.csv`

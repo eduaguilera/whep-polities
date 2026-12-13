@@ -274,7 +274,12 @@ concurrency:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    # Pinned to ubuntu-24.04 because apt `python3-gdal` builds C extensions
+    # (`osgeo._gdal`) against Ubuntu's system Python ABI: Ubuntu 24.04 ships
+    # Python 3.12, matching `setup-python` below. `ubuntu-latest` rolling to
+    # Ubuntu 26.04 (system Python 3.14) breaks the symlinked `osgeo._gdal`
+    # import with ModuleNotFoundError.
+    runs-on: ubuntu-24.04
     env:
       # Every `--check` tool that SKIPS here (its input is gitignored or outside the repo) prints
       # `SKIP-IN-CI:` and appends its name to this file; the LAST step, validate_ci_skips.py,
