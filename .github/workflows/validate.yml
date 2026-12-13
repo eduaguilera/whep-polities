@@ -36,8 +36,6 @@ concurrency:
 jobs:
   selftest:
     runs-on: ubuntu-24.04
-    env:
-      WHEP_CI_SKIP_LOG: ${{ runner.temp }}/whep-ci-skips.log
     outputs:
       skips: ${{ steps.export-skips.outputs.skips }}
     steps:
@@ -52,6 +50,7 @@ jobs:
       - name: Install GDAL and Python dependencies
         id: setup
         run: |
+          echo "WHEP_CI_SKIP_LOG=$RUNNER_TEMP/whep-ci-skips.log" >> "$GITHUB_ENV"
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends gdal-bin python3-gdal
           python -m pip install --upgrade pip
@@ -66,7 +65,7 @@ jobs:
         id: export-skips
         if: '!cancelled()'
         run: |
-          if [ -s "$WHEP_CI_SKIP_LOG" ]; then
+          if [ -n "${WHEP_CI_SKIP_LOG:-}" ] && [ -s "$WHEP_CI_SKIP_LOG" ]; then
             skips=$(awk 'NF' "$WHEP_CI_SKIP_LOG" | paste -sd ',' -)
           else
             skips=""
@@ -75,8 +74,6 @@ jobs:
 
   geometry-validators:
     runs-on: ubuntu-24.04
-    env:
-      WHEP_CI_SKIP_LOG: ${{ runner.temp }}/whep-ci-skips.log
     outputs:
       skips: ${{ steps.export-skips.outputs.skips }}
     steps:
@@ -91,6 +88,7 @@ jobs:
       - name: Install GDAL and Python dependencies
         id: setup
         run: |
+          echo "WHEP_CI_SKIP_LOG=$RUNNER_TEMP/whep-ci-skips.log" >> "$GITHUB_ENV"
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends gdal-bin python3-gdal
           python -m pip install --upgrade pip
@@ -189,7 +187,7 @@ jobs:
         id: export-skips
         if: '!cancelled()'
         run: |
-          if [ -s "$WHEP_CI_SKIP_LOG" ]; then
+          if [ -n "${WHEP_CI_SKIP_LOG:-}" ] && [ -s "$WHEP_CI_SKIP_LOG" ]; then
             skips=$(awk 'NF' "$WHEP_CI_SKIP_LOG" | paste -sd ',' -)
           else
             skips=""
@@ -198,8 +196,6 @@ jobs:
 
   registry-and-wiki-validators:
     runs-on: ubuntu-24.04
-    env:
-      WHEP_CI_SKIP_LOG: ${{ runner.temp }}/whep-ci-skips.log
     outputs:
       skips: ${{ steps.export-skips.outputs.skips }}
     steps:
@@ -214,6 +210,7 @@ jobs:
       - name: Install GDAL and Python dependencies
         id: setup
         run: |
+          echo "WHEP_CI_SKIP_LOG=$RUNNER_TEMP/whep-ci-skips.log" >> "$GITHUB_ENV"
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends gdal-bin python3-gdal
           python -m pip install --upgrade pip
@@ -448,7 +445,7 @@ jobs:
         id: export-skips
         if: '!cancelled()'
         run: |
-          if [ -s "$WHEP_CI_SKIP_LOG" ]; then
+          if [ -n "${WHEP_CI_SKIP_LOG:-}" ] && [ -s "$WHEP_CI_SKIP_LOG" ]; then
             skips=$(awk 'NF' "$WHEP_CI_SKIP_LOG" | paste -sd ',' -)
           else
             skips=""
@@ -457,8 +454,6 @@ jobs:
 
   autoimprove-validators:
     runs-on: ubuntu-24.04
-    env:
-      WHEP_CI_SKIP_LOG: ${{ runner.temp }}/whep-ci-skips.log
     outputs:
       skips: ${{ steps.export-skips.outputs.skips }}
     steps:
@@ -473,6 +468,7 @@ jobs:
       - name: Install Python dependencies
         id: setup
         run: |
+          echo "WHEP_CI_SKIP_LOG=$RUNNER_TEMP/whep-ci-skips.log" >> "$GITHUB_ENV"
           python -m pip install --upgrade pip
           python -m pip install -r requirements-ci.txt
 
@@ -716,7 +712,7 @@ jobs:
         id: export-skips
         if: '!cancelled()'
         run: |
-          if [ -s "$WHEP_CI_SKIP_LOG" ]; then
+          if [ -n "${WHEP_CI_SKIP_LOG:-}" ] && [ -s "$WHEP_CI_SKIP_LOG" ]; then
             skips=$(awk 'NF' "$WHEP_CI_SKIP_LOG" | paste -sd ',' -)
           else
             skips=""
@@ -731,8 +727,6 @@ jobs:
       - registry-and-wiki-validators
       - autoimprove-validators
     if: ${{ always() && !cancelled() }}
-    env:
-      WHEP_CI_SKIP_LOG: ${{ runner.temp }}/whep-ci-skips.log
     steps:
       - uses: actions/checkout@v4
 
@@ -743,10 +737,12 @@ jobs:
           SKIPS_REGISTRY: ${{ needs.registry-and-wiki-validators.outputs.skips }}
           SKIPS_AUTOIMPROVE: ${{ needs.autoimprove-validators.outputs.skips }}
         run: |
-          : > "$WHEP_CI_SKIP_LOG"
+          log="$RUNNER_TEMP/whep-ci-skips.log"
+          echo "WHEP_CI_SKIP_LOG=$log" >> "$GITHUB_ENV"
+          : > "$log"
           for raw in "$SKIPS_SELFTEST" "$SKIPS_GEOMETRY" "$SKIPS_REGISTRY" "$SKIPS_AUTOIMPROVE"; do
             if [ -n "$raw" ]; then
-              printf '%s\n' "$raw" | tr ',' '\n' >> "$WHEP_CI_SKIP_LOG"
+              printf '%s\n' "$raw" | tr ',' '\n' >> "$log"
             fi
           done
 
