@@ -170,7 +170,7 @@ source files on disk.
 
   | value | means | validator behaviour |
   |---|---|---|
-  | `assigned` | the polygon **is** this polity's territory for the period | check A **fails** if the geometry's measured area diverges >25% from `polygon_area_km2` (rows labelled `measured-from-polygon` are skipped; see `polygon_area_source`) |
+  | `assigned` | the polygon **is** this polity's territory for the period | check A **fails** if the geometry's WGS84 geodesic area diverges >25% from `stated_area_km2` |
   | `proxy` | a stand-in from another period or entity, knowingly inexact | divergence reported, not failed — but the page must document direction and magnitude |
   | `estimate` | approximate, no exact feature exists | same as `proxy` |
   | `polygon_vintage_drift` | the polygon's vintage is unrepresentative of much of the row's span — typically a single snapshot back-projected across a long period. The vintage is usually INSIDE the span, not outside it: every row carrying this value today has a vintage within its own dates (`BRA-1800-1903` uses an 1890 polygon, `IND-1800-1886` an 1880 one). An earlier wording said "sits outside the row's span", which is not how the value is used and led to two rows being mislabelled `proxy`. | same as `proxy` |
@@ -187,57 +187,34 @@ source files on disk.
   paragraph said they were "still present in the database" until the migration
   landed without it being updated, which is why validate_constants.py now checks
   this table against the enforced set.
-- `polygon_area_km2` — optional sanity-check, and it means **the area of the territory this
-  polygon represents**, not the area of the geometry this repository happens to ship.
+- `polygon_area_km2` — in the **published** CSV and GeoPackage (schema version 3, issue 600 /
+  WP-P6b), `build_database.py` computes this column deterministically as the shipped geometry's
+  **WGS84 ellipsoidal geodesic area in km²** (`pyproj.Geod(ellps="WGS84")`, rounded to 0.01) for
+  every row carrying a geometry, leaving geometry-less (`unassigned`) rows blank.
 
-  **Which measurement, when the geometry is measured at all: the PROJECTED one** — planar `.area`
-  in `ESRI:54034`. That is what ~20 scripts use, including `validate_stated_areas.py` and the
-  published `ratio_polygon_over_stated`. The s2/geodesic measurement in `repair_s2_polygons.py` is a
-  different number: both are spherical, but `.area` joins vertices with straight lines in the plane
-  while s2 joins them with great circles, so the two disagree monotonically with latitude — −0.43%
-  at the equator to +0.60% above 60° (issue 569). `validate_area_convention.py` holds the choice,
-  because switching would move ~500 published figures by up to 0.8%.
-  Issue 71 asked which, because the two had come apart: `build_database.py` simplifies,
-  densifies and repairs before writing, and simplification alone once deleted 42% of the
-  Maldives (299.68 km² at source, 172.62 shipped, 791 atolls almost all smaller than the
-  0.01° tolerance). An archipelago could then state the truth and fail check A on a correct
-  polygon, or state the rendering and understate the country by 42%.
+  **Canonical measurement: WGS84 ellipsoidal geodesic** (`pyproj.Geod(ellps="WGS84")`). It agrees
+  with WGS84 equal-area projection `ESRI:54034` to ~0.001% median without planar straight-line
+  distortion, while spherical s2 (`repair_s2_polygons.py`, sphere R=6,371,010 m) differs
+  monotonically with latitude (−0.43% at the equator to +0.60% above 60°; issue 569).
+  `validate_area_convention.py` holds the choice.
 
-  The two now coincide by construction, not by luck: the build's simplification carries an
-  area budget (`SIMPLIFY_MAX_AREA_CHANGE`) and `validate_simplification_loss.py` asserts
-  that every shipped polygon stays within 5% of the source it was cut from — measured
-  2026-08-13, the largest movement across all 735 is 2.1%. So check A's 25% tolerance tests
-  the territory, and a divergence means the declared figure or the binding is wrong, never
-  the rendering. Declare the official or source-stated area; do **not** re-measure it off
-  the shipped polygon unless you label it `measured-from-polygon` (below).
-
-  **Two meanings, now separated (issue 600).** The field has always held one of two different
-  things, and nothing said which: a figure a *source* states (a yearbook, an official land
-  area), or a figure *read off our own polygon*. For the second kind, validate_polygons check
-  A compared a polygon with itself and could not fail — which hid three real errors (#195).
-  `polygon_area_km2` is therefore **unchanged and kept for compatibility, but ambiguous on its
-  own**; read it with the field below, or use the two unambiguous published columns.
-- `polygon_area_source` — **required exactly when `polygon_area_km2` is set**, empty otherwise.
-  Where the declared figure came from:
-
-  | value | means | what check A does with it |
-  |---|---|---|
-  | `source-stated` | a yearbook or dataset figure (FAO, IIA, a CShapes `area` attribute for a *different* extent than the shipped one) | compared against the geometry; A7 wants it corroborated by `source_stated_area_basis.csv` |
-  | `official-gazetteer` | an official land area (statistics office, Factbook) | compared against the geometry |
-  | `derived-arithmetic` | a sum or difference of published figures (island areas added up) | compared against the geometry |
-  | `measured-from-polygon` | read off the row's own shipped geometry, **including a dataset's `area` attribute for the very feature the row ships** | **skipped** (it cannot disagree); counted by A2, and A6 fails if it has gone stale (>2% from the geometry) |
-  | `unrecorded` | a legacy figure whose origin the page does not say (49 live rows at migration) | compared; a **ceiling that may only fall** — do not use it on a new page |
-
-  Prefer a sourced figure to a measured one. A figure within 0.1% of the polygon that is *not*
-  labelled `measured-from-polygon` and that no source corroborates fails A2c: it is
-  indistinguishable from a copy.
-- **Published columns** (schema version 2, see `polities_manifest.json` → `polities_schema`):
-  `polygon_area_source` and `stated_area_km2` in the CSV and the GeoPackage, and
-  `computed_polygon_area_km2` in the GeoPackage only. `stated_area_km2` is `polygon_area_km2`
-  where the source is independent of the polygon (`source-stated`, `official-gazetteer`,
-  `derived-arithmetic`) and empty otherwise, **derived by `build_database.py`, never hand-written**.
-  `computed_polygon_area_km2` is the shipped geometry's planar area in `ESRI:54034`, measured by
-  `build_database.py` (so the two meanings sit side by side), and re-measured by check A8.
+  The build's simplification carries an area budget (`SIMPLIFY_MAX_AREA_CHANGE`) and
+  `validate_simplification_loss.py` asserts that every shipped polygon stays within 5% of the
+  source it was cut from — measured 2026-08-13, the largest movement across all 735 is 2.1%.
+  Check A compares the geometry against `stated_area_km2` (independent territory area), never
+  against the self-computed `polygon_area_km2`.
+- `polygon_area_source` — in the **published** CSV and GeoPackage, always `"geodesic_wgs84"` on
+  every row with geometry and empty on geometry-less rows. On wiki pages that retain a legacy
+  frontmatter `polygon_area_km2`, `polygon_area_source` remains required from the closed vocabulary
+  (`source-stated`, `official-gazetteer`, `derived-arithmetic`, `measured-from-polygon`,
+  `unrecorded`); `build_database.py` copies only the three independent sources (or an explicit
+  frontmatter `stated_area_km2`) into `stated_area_km2` and overwrites published `polygon_area_km2`
+  with the deterministic WGS84 geodesic value.
+- **Published columns** (schema version 3, see `polities_manifest.json` → `polities_schema`):
+  `polygon_area_km2` (WGS84 geodesic km²), `polygon_area_source` (`"geodesic_wgs84"`), and
+  `stated_area_km2` (independent territory area, never copied from the polygon) in both the CSV
+  and the GeoPackage, plus `computed_polygon_area_km2` (numeric REAL mirror of `polygon_area_km2`)
+  in the GeoPackage. Checked by `validate_polygons.py` checks A2a/A2c/A6/A8.
 
 - `predecessor`, `successor` — YAML lists of UPPERCASE `polity_code`s
   (`[]` for none). Drives the site's Graph tab edges and the coverage-
