@@ -17,8 +17,11 @@ A consuming session found it, not this repo. That is the gap being closed.
 
 TWO SIGNALS, both cheap and both zero-noise today:
 
-  A. STALE CLAIM     an area listed here whose iso3 IS carried by a live polity. The note is then
-                     false, and either a map row is missing or the note needs correcting.
+  A. STALE CLAIM     an area listed here whose iso3 IS carried by a live polity — either in
+                     `iso3_code` OR as the `polity_code` prefix (catching polities minted with
+                     `iso3: NA`, which slipped past the `iso3_code`-only check for CCK and SJM).
+                     The note is then false, and either a map row is missing or the note needs
+                     correcting.
   B. LISTED BOTH WAYS an area listed here that ALSO appears in the published map. One file says it
                      could not be routed and the other says where it routes; a consumer reading
                      either alone gets a different answer.
@@ -27,10 +30,10 @@ Signal A is the one that fires on the real defect. Signal B is stricter and catc
 fix -- adding the map row while forgetting to remove the row here.
 
 NOT BASELINED, and that is deliberate. Both counts are zero, so a baseline would only be a place
-for the next occurrence to hide. The fourteen areas that remain listed genuinely have no polity:
-Antarctica, Bouvet, Heard and McDonald, Svalbard, the Pacific atolls the US administers, the
-Neutral Zone, and the two accounting residuals `UXY` "Unspecified" and `OXY` "Others (adjustment)"
-which are not territories and should never get one.
+for the next occurrence to hide. The twelve areas that remain listed genuinely have no polity:
+British Indian Ocean Territory, Antarctica, Bouvet, Canton and Enderbury, Heard and McDonald,
+the Pacific atolls the US administers, the Neutral Zone, and the two accounting residuals `UXY`
+"Unspecified" and `OXY` "Others (adjustment)" which are not territories and should never get one.
 
 Usage:
   python3 scripts/validate_registry_unmapped.py
@@ -48,21 +51,30 @@ DB = os.path.join(REPO, "data/final/polities_database.csv")
 DEAD = ("retired", "superseded")
 
 
-def live_by_iso() -> dict:
-    """iso3 -> live polity codes carrying it.
+def live_by_key() -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    """Return (iso3 -> live polity codes, polity_code prefix -> live polity codes).
 
     Dead rows are excluded because a retired polity is not something an area can be routed to, so
-    an area whose only same-iso3 polity is superseded really does have nowhere to go.
+    an area whose only same-iso3 polity is superseded really does have nowhere to go. Checking both
+    `iso3_code` and the `polity_code` prefix prevents a live polity minted with `iso3: NA` (as
+    CCK-1857-2025 and SJM-1930-2025 were) from silently bypassing this gate.
     """
-    out: dict[str, list] = {}
+    by_iso: dict[str, list[str]] = {}
+    by_prefix: dict[str, list[str]] = {}
     with open(DB, encoding="utf-8") as fh:
         for r in csv.DictReader(fh):
             if (r.get("wiki_status") or "").strip() in DEAD:
                 continue
+            code = (r.get("polity_code") or "").strip()
+            if not code:
+                continue
             iso = (r.get("iso3_code") or "").strip()
             if iso and iso not in ("NA", "NAN"):
-                out.setdefault(iso, []).append(r["polity_code"])
-    return out
+                by_iso.setdefault(iso, []).append(code)
+            prefix = code.split("-", 1)[0].strip()
+            if prefix:
+                by_prefix.setdefault(prefix, []).append(code)
+    return by_iso, by_prefix
 
 
 def main() -> int:
@@ -75,29 +87,42 @@ def main() -> int:
         unmapped = list(csv.DictReader(fh))
     with open(MAP, encoding="utf-8") as fh:
         mapped = {(r.get("area_code") or "").strip() for r in csv.DictReader(fh)}
-    by_iso = live_by_iso()
+    by_iso, by_prefix = live_by_key()
 
     stale, both = [], []
     for u in unmapped:
         area = (u.get("area_code") or "").strip()
         iso = (u.get("iso3") or "").strip()
-        if iso and iso in by_iso:
-            stale.append((area, iso, (u.get("source_label") or "").strip(), by_iso[iso]))
+        if iso:
+            matched_codes = sorted(set(by_iso.get(iso, ())) | set(by_prefix.get(iso, ())))
+            if matched_codes:
+                via = []
+                if iso in by_iso:
+                    via.append("iso3_code")
+                if iso in by_prefix:
+                    via.append("polity_code prefix")
+                stale.append((
+                    area,
+                    iso,
+                    (u.get("source_label") or "").strip(),
+                    matched_codes,
+                    " and ".join(via),
+                ))
         if area and area in mapped:
             both.append((area, (u.get("source_label") or "").strip()))
 
     print(f"registry areas listed as having no polity: {len(unmapped)}")
     print(f"published map covers:                      {len(mapped)} areas")
-    print(f"A. listed here but their iso3 HAS a live polity: {len(stale)}")
-    print(f"B. listed here AND present in the published map: {len(both)}")
+    print(f"A. listed here but their iso3/prefix HAS a live polity: {len(stale)}")
+    print(f"B. listed here AND present in the published map:        {len(both)}")
 
     problems = []
-    for area, iso, name, codes in sorted(stale, key=lambda t: int(t[0]) if t[0].isdigit() else 0):
+    for area, iso, name, codes, via in sorted(stale, key=lambda t: int(t[0]) if t[0].isdigit() else 0):
         problems.append(
-            f"area {area} ({name}) is listed as having no polity family, but iso3 {iso} is carried "
-            f"by {', '.join(codes)}. Creating a polity does not update this file, and the FAOSTAT "
-            f"map is generated from a registry that reads it — so this area still resolves to "
-            f"ROW-1850-2025. Add its map row and remove it from here"
+            f"area {area} ({name}) is listed as having no polity family, but {iso} matches "
+            f"{', '.join(codes)} via {via}. Creating a polity does not update this file, and the "
+            f"FAOSTAT map is generated from a registry that reads it — so this area still resolves "
+            f"to ROW-1850-2025. Add its map row and remove it from here"
         )
     for area, name in sorted(both, key=lambda t: int(t[0]) if t[0].isdigit() else 0):
         problems.append(

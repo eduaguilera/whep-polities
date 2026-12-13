@@ -202,7 +202,7 @@ CAP-1800-1910,Cape Colony (to 1910),1800,1910,national,CAP,,Africa,superseded,20
 CAP-1895-1910,Cape Colony (1895-1910),1895,1910,national,CAP,,Africa,draft,2026-08-14,cshapes-2.0,561,1895,assigned,716102,CAP-1800-1895,ZAF-1910-2025,,measured-from-polygon,
 CAR-1920-1945,Caroline Islands (Japanese Mandate),1920,1945,colonial,,,Oceania,draft,2026-08-13,gadm-4.1-adm0,FSM,,proxy,702,GCAR-1899-1914,TTPI-1947-1994,,official-gazetteer,702
 CAY-1800-1886,Kingdom of Cayor,1800,1886,national,,,Africa,draft,2026-04-13,paine-2024,Cayor,,assigned,,,SEN-1960-2025,,,
-CCK-1857-2025,Cocos (Keeling) Islands,1857,2025,territory,,,Asia,draft,2026-09-30,gadm-4.1-adm0,CCK,,assigned,,,,,,
+CCK-1857-2025,Cocos (Keeling) Islands,1857,2025,territory,CCK,,Asia,draft,2026-09-30,gadm-4.1-adm0,CCK,,assigned,,,,,,
 CEM-1800-2025,Ceuta and Melilla,1800,2025,territory,,,Africa,draft,2026-08-17,gadm-4.1-adm1,ESP.7_1,,proxy,30,,,,unrecorded,
 CHE-1800-2025,Switzerland,1800,2025,national,CHE,225,Europe,draft,2026-04-13,cshapes-2.0,225,1886,assigned,,,,,,
 CHI-1800-2025,Channel Islands (Bailiwicks of Jersey and Guernsey),1800,2025,territory,,,Europe,draft,2026-09-25,constructed,CHI-1800-2025,,assigned,,,,,,
@@ -317,7 +317,7 @@ CXR-1946-1958,Christmas Island (under Singapore administration),1946,1958,coloni
 CXR-1958-2025,Christmas Island (Australian territory),1958,2025,territory,CXR,,Asia,draft,2026-09-30,gadm-4.1-adm0,CXR,2023,assigned,,CXR-1946-1958,,,,
 CYM-1800-2025,Cayman Islands,1800,2025,territory,CYM,,North America,draft,2026-08-13,gadm-4.1-adm0,CYM,,estimate,264,,,,official-gazetteer,264
 CYP-1879-2025,Cyprus,1879,2025,national,CYP,352,Asia,draft,2026-04-12,cshapes-2.0,352,1960,assigned,,,,,,
-CYP-RA-1975-2025,Republic of Cyprus government-controlled area (1975-2025),1975,2025,subnational,CYP,,Asia,draft,2026-09-24,constructed,CYP-RA-1975-2025,,proxy,5896,,,,unrecorded,
+CYP-RA-1975-2025,Republic of Cyprus government-controlled area (1975-2025),1975,2025,subnational,CYP,,Asia,draft,2026-09-24,constructed,CYP-RA-1975-2025,,proxy,5896,CYP-1879-2025,,,unrecorded,
 CYR-1943-1949,British Military Administration of Cyrenaica,1943,1949,national,LBY,620,Africa,draft,2026-08-13,constructed,CYR-1949-1951,,proxy,837876,LBY-1934-1943,CYR-1949-1951,,measured-from-polygon,
 CYR-1949-1951,Emirate of Cyrenaica,1949,1951,national,LBY,620,Africa,draft,2026-06-25,constructed,CYR-1949-1951,,proxy,837876,CYR-1943-1949; LBY-1943-1949,LBY-1951-2025,,measured-from-polygon,
 CZE-1804-1918,"Czech Lands (Crownlands of Bohemia, 1804-1918)",1804,1918,national,CZE,,Europe,draft,2026-06-24,constructed,CZE-1804-1918,1860,assigned,79349,AUH-1800-1859,F51-1918-1938,,measured-from-polygon,
@@ -446,7 +446,7 @@ ETH-1941-1952,Ethiopia (1941-1952),1941,1952,national,ETH,530,Africa,draft,2026-
 ETH-1952-1993,Ethiopia (1952-1993),1952,1993,national,ETH,530,Africa,draft,2026-04-12,cshapes-2.0,530,1952,assigned,,ETH-1941-1952,ETH-1993-2025,,,
 ETH-1993-2025,Ethiopia,1993,2025,national,ETH,530,Africa,reviewed,2026-04-12,cshapes-2.0,530,1993,assigned,,ETH-1952-1993,,,,
 F206-2011-2025,Sudan and South Sudan (combined reporting),2011,2025,aggregate,,,Africa,draft,2026-08-13,constructed,F206-2011-2025,,assigned,2505813,SUD-1956-2011,,,official-gazetteer,2505813
-F215-1961-1964,Tanganyika and Zanzibar (combined reporting),1961,1964,aggregate,,,Africa,draft,2026-09-24,constructed,F215-1961-1964,,assigned,947303,,,,official-gazetteer,947303
+F215-1961-1964,Tanganyika and Zanzibar (combined reporting),1961,1964,aggregate,,,Africa,draft,2026-09-24,constructed,F215-1961-1964,,assigned,947303,TAN-1922-1964,TZA-1964-2025,,official-gazetteer,947303
 F228-1800-1856,Russian Empire (to 1856),1800,1856,national,RUS,,Europe,draft,2026-04-12,cliopatria,Russian Empire,1815,assigned,,,F228-1856-1905,,,
 F228-1856-1905,Russian Empire (1856-1905),1856,1905,national,RUS,,Europe,draft,2026-04-12,cshapes-2.0,365,1886,assigned,,F228-1800-1856,F228-1905-1914,,,
 F228-1905-1914,Russian Empire (1905-1914),1905,1914,national,,365,Europe,draft,2026-04-13,cshapes-2.0,365,1905,assigned,,F228-1856-1905,F228-1914-1917,,,
@@ -608,7 +608,7 @@ GCT-1919-1956,Gold Coast and British Togoland (1919-1956),1919,1956,aggregate,GH
 GEI-1892-1916,Gilbert and Ellice Islands Protectorate,1892,1916,aggregate,,,Oceania,draft,2026-10-01,constructed,GEI-1892-1916,,proxy,,,,,,
 GEI-1916-1976,Gilbert and Ellice Islands Colony,1916,1976,aggregate,,,Oceania,draft,2026-09-25,constructed,GEI-1916-1976,,proxy,,,,,,
 GEO-1991-2025,Georgia,1991,2025,national,GEO,372,Asia,reviewed,2026-04-13,cshapes-2.0,372,1991,assigned,,F228-1945-1991,,,,
-GGY-1800-2025,Guernsey (Bailiwick of Guernsey),1800,2025,territory,,,Europe,draft,2026-09-30,gadm-4.1-adm0,GGY,,assigned,,,,,,
+GGY-1800-2025,Guernsey (Bailiwick of Guernsey),1800,2025,territory,GGY,,Europe,draft,2026-09-30,gadm-4.1-adm0,GGY,,assigned,,,,,,
 GHA-1821-1888,Ghana (to 1888),1821,1888,national,GHA,452,Africa,draft,2026-04-13,cshapes-2.0,452,1886,assigned,,ASH-1800-1896,GHA-1888-1898,,,
 GHA-1888-1898,Ghana (1888-1898),1888,1898,national,GHA,452,Africa,draft,2026-04-13,cshapes-2.0,452,1888,assigned,,GHA-1821-1888,GHA-1898-1957,,,
 GHA-1898-1957,Ghana (1898-1957),1898,1957,national,GHA,452,Africa,draft,2026-04-12,cshapes-2.0,452,1898,assigned,238533,ASH-1800-1896; GHA-1888-1898; DGM-1800-1899,GHA-1957-2025,,source-stated,238533
@@ -673,7 +673,7 @@ IDN-1949-1969,Indonesia (1949-1969),1949,1969,national,IDN,850,Asia,retired,2026
 IDN-1963-1976,Indonesia (1963-1976),1963,1976,national,IDN,850,Asia,draft,2026-08-14,cshapes-2.0,850,1969,assigned,,IDN-1949-1963; NNG-1949-1963,IDN-1976-2002,,,
 IDN-1969-1976,Indonesia (1969-1976),1969,1976,national,IDN,850,Asia,retired,2026-04-12,cshapes-2.0,850,1969,assigned,,IDN-1949-1963,IDN-1963-1976,,,
 IDN-1976-2002,Indonesia (1976-2002),1976,2002,national,IDN,850,Asia,draft,2026-04-12,cshapes-2.0,850,1976,assigned,,IDN-1963-1976,IDN-2002-2025,,,
-IDN-2002-2025,Indonesia,2002,2025,national,IDN,850,Asia,reviewed,2026-04-12,cshapes-2.0,850,2002,assigned,,IDN-1976-2002,,,,
+IDN-2002-2025,Indonesia,2002,2025,national,IDN,850,Asia,reviewed,2026-04-12,cshapes-2.0,850,2002,assigned,,IDN-1976-2002; IDN-XTL-1976-2002,,,,
 IDN-BA-1800-1949,Bali (Dutch East Indies),1800,1949,subnational,,,Asia,draft,2026-09-30,gadm-4.1-adm1,IDN.2_1,,proxy,,,,,,
 IDN-BLB-1800-1949,Bali and Lombok (Dutch East Indies),1800,1949,subnational,,,Asia,draft,2026-10-01,constructed,IDN-BLB-1800-1949,,proxy,,,,,,
 IDN-BLB-1949-1951,"Bali and Lombok (within Indonesia, 1949-1951)",1949,1951,subnational,IDN,,Asia,draft,2026-06-26,constructed,IDN-BLB-1949-1951,,proxy,10505,,,,derived-arithmetic,10505
@@ -685,7 +685,7 @@ IDN-MAD-1800-1949,Madura (Dutch East Indies),1800,1949,subnational,,,Asia,draft,
 IDN-OTH-1949-1951,"Other islands (within Indonesia, 1949-1951)",1949,1951,subnational,IDN,,Asia,draft,2026-06-26,constructed,IDN-OTH-1949-1951,,proxy,1349065,,,,source-stated,1349065
 IDN-OUT-1800-1949,Outer Provinces of the Dutch East Indies,1800,1949,subnational,,,Asia,draft,2026-09-30,constructed,IDN-OUT-1800-1949,,proxy,,,,,,
 IDN-SUM-1800-1949,Sumatra (Dutch East Indies),1800,1949,subnational,,,Asia,draft,2026-09-30,constructed,IDN-SUM-1800-1949,,proxy,,,,,,
-IDN-XTL-1976-2002,Indonesia excluding East Timor (1976-2002),1976,2002,subnational,IDN,,Asia,draft,2026-09-24,constructed,IDN-XTL-1976-2002,,assigned,1904569,,,,official-gazetteer,1904569
+IDN-XTL-1976-2002,Indonesia excluding East Timor (1976-2002),1976,2002,subnational,IDN,,Asia,draft,2026-09-24,constructed,IDN-XTL-1976-2002,,assigned,1904569,IDN-1963-1976,IDN-2002-2025,,official-gazetteer,1904569
 IGL-1800-1901,Igala Kingdom,1800,1901,national,,,Africa,draft,2026-04-15,paine-2024,Igala,,assigned,,,NNI-1899-1904,,,
 IJB-1800-1892,Ijebu Kingdom,1800,1892,national,,,Africa,draft,2026-04-15,paine-2024,Ijebu,,assigned,,,SNI-1899-1906,,,
 IMN-1800-2025,Isle of Man,1800,2025,territory,IMN,,Europe,draft,2026-09-25,gadm-4.1-adm0,IMN,,assigned,,,,,,
@@ -711,7 +711,7 @@ ISL-1800-2025,Iceland,1800,2025,national,ISL,395,Europe,draft,2026-04-13,cshapes
 ISR-1948-1967,Israel (1948-1967),1948,1967,national,ISR,666,Asia,draft,2026-04-13,cshapes-2.0,666,1948,assigned,,PAL-1920-1948,ISR-1967-1979,,,
 ISR-1967-1979,Israel (1967-1979),1967,1979,national,ISR,666,Asia,draft,2026-04-12,cshapes-2.0,666,1967,assigned,,ISR-1948-1967,ISR-1979-2025,,,
 ISR-1979-2025,Israel,1979,2025,national,ISR,666,Asia,draft,2026-04-12,cshapes-2.0,666,1979,assigned,,ISR-1967-1979,,,,
-ISR-RA-1967-2025,Israeli national statistics area (1967-2025),1967,2025,subnational,ISR,,Asia,draft,2026-09-24,constructed,ISR-RA-1967-2025,,proxy,22072,,,,unrecorded,
+ISR-RA-1967-2025,Israeli national statistics area (1967-2025),1967,2025,subnational,ISR,,Asia,draft,2026-09-24,constructed,ISR-RA-1967-2025,,proxy,22072,ISR-1948-1967,,,unrecorded,
 ITA-1861-1866,Italy (1861-1866),1861,1866,national,ITA,325,Europe,draft,2026-06-29,cshapes-europe,325,1862,assigned,,SAR-1800-1860; PAP-1800-1860; TUS-1800-1860; DPA-1800-1860; DMO-1800-1860; TWO-1800-1860,ITA-1866-1870,,,
 ITA-1861-1919,Italy (to 1919),1861,1919,national,ITA,325,Europe,superseded,2026-04-12,cshapes-europe,325,1886,assigned,,SAR-1800-1860; PAP-1800-1860,ITA-1919-1947,,,
 ITA-1866-1870,Italy (1866-1870),1866,1870,national,ITA,325,Europe,draft,2026-06-29,cshapes-europe,325,1867,assigned,,ITA-1861-1866,ITA-1870-1919,,,
@@ -745,7 +745,7 @@ ITA-TN-1919-2025,Trento (province of Italy),1919,2025,subnational,ITA,,Europe,dr
 ITAEG-1912-1947,Italian Islands of the Aegean (Dodecanese),1912,1947,colonial,GRC,325,Europe,draft,2026-09-25,constructed,ITAEG-1912-1947,,proxy,2714,OTT-1908-1912,GRC-1947-2025,,unrecorded,
 ITS-1908-1960,Italian Somaliland (1908-1960),1908,1960,national,ITS,,Africa,draft,2026-04-13,constructed,ITS-1908-1960,,assigned,464743,,SOM-1960-2025,,measured-from-polygon,
 JAM-1800-2025,Jamaica,1800,2025,national,JAM,51,North America,draft,2026-04-13,cshapes-2.0,51,1886,assigned,,,,,,
-JEY-1800-2025,Jersey (Bailiwick of Jersey),1800,2025,territory,,,Europe,draft,2026-09-30,gadm-4.1-adm0,JEY,,assigned,,,,,,
+JEY-1800-2025,Jersey (Bailiwick of Jersey),1800,2025,territory,JEY,,Europe,draft,2026-09-30,gadm-4.1-adm0,JEY,,assigned,,,,,,
 JMY-1930-2025,Jan Mayen,1930,2025,territory,,,Europe,draft,2026-09-25,gadm-4.1-adm1,SJM.1_1,,assigned,,,,,,
 JOL-1800-1890,Kingdom of Jolof,1800,1890,national,,,Africa,draft,2026-04-13,paine-2024,Jolof,,assigned,,,SEN-1960-2025,,,
 JOR-1918-1920,Jordan (to 1920),1918,1920,national,JOR,663,Asia,draft,2026-04-13,cshapes-2.0,663,1920,assigned,,,JOR-1920-1923,,,
@@ -845,7 +845,7 @@ LBY-1934-1943,Libya (1934-1943),1934,1943,national,LBY,620,Africa,draft,2026-04-
 LBY-1943-1949,Libya (1943-1949),1943,1949,national,LBY,620,Africa,draft,2026-06-30,cshapes-2.0,620,1943,assigned,1617537,LBY-1934-1943,LBY-1949-1951; CYR-1949-1951,,measured-from-polygon,
 LBY-1949-1951,Libya under UN Transitional Administration (1949-1951),1949,1951,national,LBY,620,Africa,draft,2026-06-26,cshapes-2.0,620,1943,assigned,1617537,LBY-1943-1949,LBY-1951-2025,,measured-from-polygon,
 LBY-1951-2025,Libya,1951,2025,national,LBY,620,Africa,reviewed,2026-04-12,cshapes-2.0,620,1951,assigned,,LBY-1949-1951; TRP-1943-1951; CYR-1949-1951; FEZ-1943-1951,,,,
-LCA-1800-1838,Saint Lucia (to 1838),1800,1838,national,,,North America,draft,2026-04-15,gadm-4.1-adm0,LCA,,assigned,,,LCA-1838-2025,,,
+LCA-1800-1838,Saint Lucia (to 1838),1800,1838,national,LCA,,North America,draft,2026-04-15,gadm-4.1-adm0,LCA,,assigned,,,LCA-1838-2025,,,
 LCA-1838-2025,Saint Lucia,1838,2025,national,LCA,56,North America,draft,2026-04-13,gadm-4.1-adm0,LCA,,assigned,,LCA-1800-1838,,,,
 LIE-1800-2025,Liechtenstein,1800,2025,national,LIE,,Europe,draft,2026-04-13,cshapes-europe,223,1806,assigned,160,,,,source-stated,160
 LKA-1800-2025,Sri Lanka,1800,2025,national,LKA,780,Asia,draft,2026-04-13,cshapes-2.0,780,1948,assigned,,,,,,
@@ -928,7 +928,7 @@ MMR-LWR-1852-1885,British Lower Burma (1852-1885),1852,1885,colonial,MMR,,Asia,d
 MNE-1878-1913,Montenegro (to 1913),1878,1913,national,MNE,341,Europe,draft,2026-04-12,cshapes-europe,341,1886,assigned,,,MNE-1913-1918,,,
 MNE-1913-1915,Montenegro (1913-1915),1913,1915,national,MNE,341,Europe,retired,2026-04-12,cshapes-2.0,341,1886,assigned,,MNE-1878-1913,MNE-1913-1918,,,
 MNE-1913-1918,Montenegro (1913-1918),1913,1918,national,MNE,341,Europe,draft,2026-04-15,cshapes-2.0,341,1915,assigned,,MNE-1878-1913,F248-1918-1919,,,
-MNE-2006-2025,Montenegro,2006,2025,national,MNE,341,Europe,draft,2026-04-12,cshapes-2.0,341,2006,assigned,,SCG-1992-2006,,,,
+MNE-2006-2025,Montenegro,2006,2025,national,MNE,341,Europe,draft,2026-04-12,cshapes-2.0,341,2006,assigned,,SCG-1992-2006; SCG-XK-1999-2006,,,,
 MNG-1911-1921,Bogd Khanate of Mongolia,1911,1921,national,MNG,,Asia,draft,2026-04-13,cshapes-2.0,712,1921,assigned,,,MNG-1921-2025,,,
 MNG-1921-2025,Mongolia,1921,2025,national,MNG,712,Asia,draft,2026-04-13,cshapes-2.0,712,1921,assigned,,MNG-1911-1921,,,,
 MNP-1986-2025,Northern Mariana Islands,1986,2025,territory,MNP,,Oceania,draft,2026-08-13,gadm-4.1-adm0,MNP,,estimate,464,,,,official-gazetteer,464
@@ -1018,8 +1018,8 @@ OYO-1800-1836,Oyo Empire,1800,1836,national,,,Africa,draft,2026-04-15,paine-2024
 PAK-1937-1947,"Pakistan (territory within British India, 1937–1947)",1937,1947,national,PAK,770,Asia,draft,2026-06-30,cshapes-2.0,770,1947,assigned,881625,,PAK-1947-1949,,source-stated,881625
 PAK-1947-1949,Pakistan (1947-1949),1947,1949,national,PAK,770,Asia,draft,2026-04-13,cshapes-2.0,770,1947,assigned,,,PAK-1949-1971,,,
 PAK-1949-1971,Pakistan (1949-1971),1949,1971,national,PAK,770,Asia,draft,2026-04-12,cshapes-2.0,770,1949,assigned,,PAK-1947-1949,PAK-1971-2025; BGD-1971-2025,,,
-PAK-1971-2025,Pakistan,1971,2025,national,PAK,770,Asia,draft,2026-04-12,cshapes-2.0,770,1971,assigned,,PAK-1949-1971,,,,
-PAK-WP-1949-1971,West Pakistan (1949-1971),1949,1971,subnational,PAK,,Asia,draft,2026-09-24,constructed,PAK-WP-1949-1971,,assigned,881913,,,,unrecorded,
+PAK-1971-2025,Pakistan,1971,2025,national,PAK,770,Asia,draft,2026-04-12,cshapes-2.0,770,1971,assigned,,PAK-1949-1971; PAK-WP-1949-1971,,,,
+PAK-WP-1949-1971,West Pakistan (1949-1971),1949,1971,subnational,PAK,,Asia,draft,2026-09-24,constructed,PAK-WP-1949-1971,,assigned,881913,PAK-1947-1949,PAK-1971-2025,,unrecorded,
 PAL-1920-1948,Palestine (1920-1948),1920,1948,national,PAL,,Asia,draft,2026-04-13,cshapes-2.0,665,1920,assigned,,,ISR-1948-1967,,,
 PAN-1903-1979,"Panama (1903-1979, before Canal Zone return)",1903,1979,national,PAN,95,North America,draft,2026-04-15,cshapes-2.0,95,1903,assigned,75517,COL-1830-1903,PAN-1979-2025,,source-stated,75517
 PAN-1979-2025,Panama (post-Canal Zone),1979,2025,national,PAN,95,North America,draft,2026-04-12,cshapes-2.0,95,1903,assigned,,PAN-1903-1979; CZN-1903-1979,,,,
@@ -1128,7 +1128,7 @@ SAU-1924-2025,Saudi Arabia,1924,2025,national,SAU,670,Asia,superseded,2026-04-12
 SAU-2000-2025,Saudi Arabia (from the 2000 boundary treaty),2000,2025,national,SAU,670,Asia,draft,2026-11-04,cshapes-2.0,670,2000,assigned,,SAU-1924-2000,,,,
 SBZ-1938-1949,Eastern Germany / Soviet Occupation Zone,1938,1949,national,,265,Europe,draft,2026-06-26,cshapes-2.0,265,1949,assigned,109272,DEU-1938-1945,F77-1949-1990,,measured-from-polygon,
 SCG-1992-2006,Serbia and Montenegro,1992,2006,national,SCG,,Europe,draft,2026-04-12,cshapes-2.0,345,1992,assigned,,F248-1991-1992,SRB-2006-2008; MNE-2006-2025,,,
-SCG-XK-1999-2006,Serbia and Montenegro excluding Kosovo (1999-2006),1999,2006,subnational,SCG,,Europe,draft,2026-09-24,constructed,SCG-XK-1999-2006,,assigned,91286,,,,measured-from-polygon,
+SCG-XK-1999-2006,Serbia and Montenegro excluding Kosovo (1999-2006),1999,2006,subnational,SCG,,Europe,draft,2026-09-24,constructed,SCG-XK-1999-2006,,assigned,91286,SCG-1992-2006,SRB-XK-2006-2008; MNE-2006-2025,,measured-from-polygon,
 SDN-2011-2025,Sudan,2011,2025,national,SDN,625,Africa,draft,2026-04-12,cshapes-2.0,625,2011,assigned,,SUD-1956-2011,,,,
 SEN-1854-1886,Senegal (colony),1854,1886,national,SEN,,Africa,draft,2026-04-16,cshapes-2.0,433,1886,assigned,,,SEN-1886-1960,,,
 SEN-1886-1960,Senegal (1886-1960),1886,1960,national,SEN,433,Africa,draft,2026-04-13,cshapes-2.0,433,1886,assigned,,CAY-1800-1886; BND-1800-1887; FTT-1800-1862; WLO-1800-1855; SNE-1800-1887; JOL-1800-1890; SLM-1800-1887,SEN-1960-2025,,,
@@ -1147,7 +1147,7 @@ SGP-1965-2025,Singapore,1965,2025,national,SGP,830,Asia,draft,2026-04-12,cshapes
 SGS-1800-2025,South Georgia and the South Sandwich Islands,1800,2025,territory,SGS,,South America,draft,2026-08-10,gadm-4.1-adm0,SGS,,estimate,3903,,,,official-gazetteer,3903
 SHN-1834-2025,Saint Helena island,1834,2025,territory,,,Africa,draft,2026-11-03,gadm-4.1-adm1,SHN.2_1,,proxy,123,,,,source-stated,123
 SHN-RA-1938-2025,"Saint Helena, Ascension and Tristan da Cunha",1938,2025,territory,SHN,,Africa,draft,2026-11-03,gadm-4.1-adm0,SHN,,proxy,,,,,,
-SJM-1930-2025,Svalbard and Jan Mayen (combined reporting unit),1930,2025,aggregate,,,Europe,draft,2026-09-30,constructed,SJM-1930-2025,,assigned,,,,,,
+SJM-1930-2025,Svalbard and Jan Mayen (combined reporting unit),1930,2025,aggregate,SJM,,Europe,draft,2026-09-30,constructed,SJM-1930-2025,,assigned,,,,,,
 SLB-1800-2025,Solomon Islands,1800,2025,national,SLB,940,Oceania,draft,2026-06-09,gadm-4.1-adm0,SLB,,proxy,,,,,,
 SLE-1800-1886,Sierra Leone,1800,1886,national,SLE,451,Africa,draft,2026-04-13,cshapes-2.0,451,1895,assigned,,,SLE-1886-1889,,,
 SLE-1886-1889,Sierra Leone (1886-1889),1886,1889,national,SLE,451,Africa,draft,2026-04-13,cshapes-2.0,451,1886,assigned,,SLE-1800-1886,SLE-1889-1961,,,
@@ -1165,8 +1165,8 @@ SOK-1804-1903,Sokoto Caliphate,1804,1903,national,,,Africa,draft,2026-04-15,pain
 SOM-1960-2025,Somalia,1960,2025,national,SOM,520,Africa,draft,2026-04-13,cshapes-2.0,520,1960,assigned,,BSS-1884-1960; ITS-1908-1960,,,,
 SPM-1816-2025,Saint Pierre and Miquelon,1816,2025,colonial,SPM,,North America,draft,2026-07-02,gadm-4.1-adm0,SPM,2024,proxy,242,,,,source-stated,242
 SRB-2006-2008,Serbia (including Kosovo),2006,2008,national,SRB,345,Europe,draft,2026-07-02,cshapes-2.0,340,2007,assigned,87745,SCG-1992-2006; SER-1945-2006,SRB-2008-2025; KOS-2008-2025,,unrecorded,
-SRB-2008-2025,Serbia,2008,2025,national,SRB,345,Europe,reviewed,2026-04-12,cshapes-2.0,340,2008,assigned,77251,SRB-2006-2008,,,measured-from-polygon,
-SRB-XK-2006-2008,Serbia excluding Kosovo (2006-2008),2006,2008,subnational,SRB,,Europe,draft,2026-09-24,constructed,SRB-XK-2006-2008,,assigned,77474,,,,unrecorded,
+SRB-2008-2025,Serbia,2008,2025,national,SRB,345,Europe,reviewed,2026-04-12,cshapes-2.0,340,2008,assigned,77251,SRB-2006-2008; SRB-XK-2006-2008,,,measured-from-polygon,
+SRB-XK-2006-2008,Serbia excluding Kosovo (2006-2008),2006,2008,subnational,SRB,,Europe,draft,2026-09-24,constructed,SRB-XK-2006-2008,,assigned,77474,SCG-XK-1999-2006,SRB-2008-2025,,unrecorded,
 SRH-1953-1964,"Southern Rhodesia (within Federation, 1953-1964)",1953,1964,national,ZWE,552,Africa,draft,2026-06-24,cshapes-2.0,552,1953,assigned,390610,ZWE-1900-1953,ZWE-1964-1980,,source-stated,390610
 SSD-2011-2025,South Sudan,2011,2025,national,SSD,626,Africa,draft,2026-04-12,cshapes-2.0,626,2011,assigned,,SUD-1956-2011,,,,
 SSM-1914-1945,South Seas Islands under Japan (Nan'yo Gunto),1914,1945,aggregate,,,Oceania,draft,2026-09-24,constructed,SSM-1914-1945,,proxy,2063,GCAR-1899-1914,TTPI-1947-1994,,measured-from-polygon,
@@ -1242,7 +1242,7 @@ TWN-1895-1945,Formosa (Japanese Taiwan),1895,1945,colonial,TWN,,Asia,draft,2026-
 TWN-1945-2025,Taiwan,1945,2025,national,TWN,713,Asia,draft,2026-06-24,cshapes-2.0,713,1949,assigned,36193,TWN-1895-1945,,,source-stated,36193
 TWO-1800-1860,Two Sicilies,1800,1860,national,TWO,329,Europe,draft,2026-04-15,cliopatria,Kingdom of the Two Sicilies,1820,assigned,,,ITA-1861-1866,,,
 TZA-1961-1964,Tanzania (1961-1964),1961,1964,national,TZA,510,Africa,draft,2026-04-13,cshapes-2.0,510,1961,assigned,,TAN-1922-1964,TZA-1964-2025,,,
-TZA-1964-2025,Tanzania,1964,2025,national,TZA,510,Africa,draft,2026-04-13,cshapes-2.0,510,1964,assigned,,TZA-1961-1964,,,,
+TZA-1964-2025,Tanzania,1964,2025,national,TZA,510,Africa,draft,2026-04-13,cshapes-2.0,510,1964,assigned,,TZA-1961-1964; F215-1961-1964,,,,
 UGA-1894-1902,Uganda (1894-1902),1894,1902,national,UGA,500,Africa,draft,2026-04-13,cshapes-2.0,500,1894,assigned,,BGA-1800-1894; BNY-1800-1899; NKR-1800-1901,UGA-1902-1910,,,
 UGA-1902-1910,Uganda (1902-1910),1902,1910,national,UGA,500,Africa,draft,2026-04-13,cshapes-2.0,500,1902,assigned,,UGA-1894-1902,UGA-1910-1926,,,
 UGA-1910-1926,Uganda (1910-1926),1910,1926,national,UGA,500,Africa,draft,2026-04-13,cshapes-2.0,500,1914,assigned,,UGA-1902-1910,UGA-1926-1962,,,
@@ -1316,7 +1316,7 @@ USA-WY-1868-1890,Wyoming Territory,1868,1890,subnational,USA,,North America,draf
 USA-WY-1890-2025,Wyoming (state of the United States),1890,2025,subnational,USA,,North America,draft,2026-09-07,gadm-4.1-adm1,USA.51_1,,assigned,,USA-WY-1868-1890,,,,
 UZB-1991-2025,Uzbekistan,1991,2025,national,UZB,704,Asia,reviewed,2026-04-12,cshapes-2.0,704,1991,assigned,,F228-1945-1991,,,,
 VAT-1929-2025,Holy See (Vatican City State),1929,2025,national,VAT,,Europe,draft,2026-08-10,gadm-4.1-adm0,VAT,,estimate,0.49,PAP-1860-1870,,,official-gazetteer,0.49
-VCT-1800-1833,Saint Vincent (to 1833),1800,1833,national,,,North America,draft,2026-04-15,gadm-4.1-adm0,VCT,,assigned,,,VCT-1833-2025,,,
+VCT-1800-1833,Saint Vincent (to 1833),1800,1833,national,VCT,,North America,draft,2026-04-15,gadm-4.1-adm0,VCT,,assigned,,,VCT-1833-2025,,,
 VCT-1833-2025,Saint Vincent and the Grenadines,1833,2025,national,VCT,57,North America,draft,2026-04-13,gadm-4.1-adm0,VCT,,assigned,,VCT-1800-1833,,,,
 VEN-1830-2025,Venezuela,1830,2025,national,VEN,101,South America,draft,2026-04-12,cshapes-2.0,101,1886,assigned,,COL-1800-1830,,,,
 VGB-1800-2025,British Virgin Islands,1800,2025,national,VGB,,North America,draft,2026-06-26,gadm-4.1-adm0,VGB,,assigned,153,,,,source-stated,153

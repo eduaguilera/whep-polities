@@ -247,7 +247,15 @@ BASELINE_ASYMMETRY = {
     # The authoring-time reciprocity check refuses these when it can see the conflict; these five predate it or name a counterpart it could not repoint.
     # LOWERED 88 -> 72 on 2026-09-24, same change as successor_only above.
     # LOWERED 72 -> 70 on 2026-10-07 (issue 686), same change as successor_only above.
-    "predecessor_only": 70,
+    # RAISED 70 -> 76 (issue 740): six FAOSTAT manual-territory reporting-area/aggregate polities
+    # now declare their predecessor (SCG-XK-1999-2006 <- SCG-1992-2006, PAK-WP-1949-1971 <-
+    # PAK-1947-1949, IDN-XTL-1976-2002 <- IDN-1963-1976, F215-1961-1964 <- TAN-1922-1964,
+    # ISR-RA-1967-2025 <- ISR-1948-1967, CYP-RA-1975-2025 <- CYP-1879-2025). The predecessors
+    # deliberately do NOT name these reporting areas/aggregates back in `successor:`, matching the
+    # F206/SUD and BFA/AOF rule above: state-level successor sets must stay exact for downstream
+    # conservation checks (.bucket_is_predecessor) and live ceiling rows (CYP-1879-2025) cannot
+    # declare a successor. All forward successor edges added for issue 740 are symmetric.
+    "predecessor_only": 76,
 }
 
 BASELINE_LINKS = {
