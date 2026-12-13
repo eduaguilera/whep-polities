@@ -1,46 +1,32 @@
 #!/usr/bin/env python3
-"""Check that site/ still describes the database it is generated from.
+"""Check that generated site/ outputs stay untracked and build cleanly from the database.
 
-`site/build_wiki.sh` trims and simplifies the master GeoPackage for in-browser display, and
-`.github/workflows/pages.yml` DEPLOYS `site/**` whenever it changes. So `site/` is published
-output -- and until this gate existed, nothing compared it to the database at all. The word
-`site/` appeared in exactly one workflow, the one that publishes it.
+Under standing policy WP-P6, `site/polities.csv`, `site/polities.geojson`, and `site/wiki/`
+are NOT committed to git: `.github/workflows/pages.yml` builds them on deploy by running
+`bash site/build_wiki.sh` against the committed master GeoPackage, CSV, and wiki. Hand-authored
+assets (`site/index.html`, `site/data/catalog.json`, `site/build_wiki.sh`, `site/vendor/`) and
+the local-R `site/pre1961/` export remain tracked.
 
-WHAT THAT COST, measured on 2026-08-10 (issue 146):
+WHAT THIS GATE PREVENTS:
+  - Re-committing 17+ MiB of derived `site/` copies into git (WP-P6).
+  - A broken or regressed `site/build_wiki.sh` (or a non-polygonal live geometry in the master
+    GeoPackage) silently dropping live polities, drawing retired/superseded rows over their
+    replacements (issue 146), or shipping stale/missing wiki copies (issue 554, issue 569).
+  - Dead polity codes lingering in the tracked `site/pre1961/` export.
 
-    site/polities.geojson last regenerated   2026-06-11
-    features it carried                      561
-    live polities with geometry               681
-    live codes missing from the site         194
-    retired/superseded polities DRAWN          35
+THE CONTRACT, verified by building into a scratch directory with `site/build_wiki.sh`:
 
-Two independent defects in one file, which is why one check is not enough:
+    0. site/polities.csv, site/polities.geojson, and site/wiki/ are NOT tracked in git
+    A. built polities.csv is byte-identical to data/final/polities_database.csv
+    B. built polities.geojson holds EXACTLY the live rows carrying polygonal geometry
+    C. no feature in built polities.geojson is retired or superseded
+    D. built wiki/{README.md,log.md,polities/*.md,sources/*.md} match wiki/ verbatim
+    E. tracked site/pre1961/ is non-empty and names no retired/superseded polity
 
-  1. STALE. Two months of polygon work -- including every geometry repair, the s2 fixes, and
-     four new polities -- never reached the site. A viewer looking at the map was reading June.
-
-  2. WITHDRAWN ROWS WERE DRAWN. `build_wiki.sh` converted the whole GeoPackage, and the
-     GeoPackage carries geometry for dead rows too. `index.html` reads `wiki_status` for the
-     colour legend and the status badge but never FILTERS on it, so `ARG-1800-2025`
-     (superseded) drew Argentina a second time over ARG's real periods, and three retired
-     Canadas drew over Canada. The map claimed the same ground twice for a reason that has
-     nothing to do with territory. Nobody would see this by reading either file: the CSV is
-     correct, the GeoPackage is correct, and the defect is in what the converter chose to keep.
-
-THE CONTRACT, asserted rather than described:
-
-    A. site/polities.csv is byte-identical to data/final/polities_database.csv (it is a `cp`)
-    B. site/polities.geojson holds EXACTLY the live rows carrying polygonal geometry
-    C. no feature in site/polities.geojson is retired or superseded
-
-B is an equality, not a subset in either direction, so it catches both directions of drift:
-a stale site (missing live codes) and a site built from a newer database than the committed
-one (codes the database no longer has).
-
-Geometry is deliberately NOT compared. `build_wiki.sh` simplifies rings to 80 points, drops
-parts under 0.1 square degrees and splits antimeridian polygons, all on purpose -- comparing
-coordinates would fail on every run and teach people to ignore this. What must not drift is
-WHICH polities the site claims to show.
+B is an equality, not a subset in either direction, so it catches both dropped live geometries
+and unexpected/withdrawn features. Geometry coordinates are deliberately not compared because
+`build_wiki.sh` simplifies rings to 80 points, drops parts under 0.1 square degrees, and splits
+antimeridian polygons for web display.
 
 Usage:
   python3 scripts/validate_site_outputs.py
@@ -50,20 +36,55 @@ from __future__ import annotations
 import csv
 import json
 import os
-import sys
+import subprocess
+import tempfile
+
+from _common import DEAD_STATUS as DEAD
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_CSV = os.path.join(REPO, "data/final/polities_database.csv")
 GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
-SITE_CSV = os.path.join(REPO, "site/polities.csv")
-SITE_GEOJSON = os.path.join(REPO, "site/polities.geojson")
+BUILD_SCRIPT = os.path.join(REPO, "site/build_wiki.sh")
 SITE_PRE1961 = os.path.join(REPO, "site/pre1961")
-
-from _common import DEAD_STATUS as DEAD
+GENERATED_SITE_PATHS = (
+    "site/polities.csv",
+    "site/polities.geojson",
+    "site/wiki",
+)
 REBUILD = "  rebuild: bash site/build_wiki.sh"
 
 
-def live_with_geometry() -> set:
+def tracked_generated_outputs() -> list[str]:
+    """Arm 0: verify generated site outputs are not tracked in git (WP-P6)."""
+    top = subprocess.run(
+        ["git", "-C", REPO, "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if top.returncode != 0 or os.path.realpath(top.stdout.strip()) != os.path.realpath(REPO):
+        return []
+    ls = subprocess.run(
+        ["git", "-C", REPO, "ls-files", "--", *GENERATED_SITE_PATHS],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if ls.returncode != 0:
+        return []
+    tracked = [line.strip() for line in ls.stdout.splitlines() if line.strip()]
+    print(f"tracked generated site outputs:  {len(tracked)}")
+    if not tracked:
+        return []
+    sample = ", ".join(tracked[:5])
+    return [
+        f"{len(tracked)} generated site output(s) are tracked in git, e.g. {sample} -- "
+        f"under WP-P6 these are built on deploy by .github/workflows/pages.yml via "
+        f"`bash site/build_wiki.sh` and must remain untracked (`git rm --cached ...`)"
+    ]
+
+
+def live_with_geometry() -> set[str]:
     """Codes the site is expected to draw: live rows whose GeoPackage geometry is polygonal."""
     import warnings
 
@@ -76,19 +97,11 @@ def live_with_geometry() -> set:
     return set(g.polity_code)
 
 
-def dead_codes_in_pre1961() -> list:
-    """site/pre1961/** is TRACKED and deployed, and is copied wholesale from
-    data/compiled/pre1961, which is GITIGNORED and produced by pipelines/pre1961-matching.
+def dead_codes_in_pre1961() -> list[str]:
+    """Arm E: site/pre1961/** is tracked and deployed from gitignored data/compiled/pre1961.
 
-    That combination is how a fixed matcher fails to reach the published site: the R matcher
-    gained its dead-status filter in issue 16, but nothing regenerates the compiled directory,
-    so the deployed files kept attributing pre-1961 production to polities that had been
-    retired or superseded. Measured on 2026-08-18 before this check existed: 23 dead codes
-    across 138 files, e.g. ARG-1800-2025 in 76 of them, BRA-1800-2025 in 67.
-
-    A reader of the site cannot tell -- the codes look like any other, and every gate that
-    knows about dead rows was looking at polities.geojson, which is built from a different
-    path and was clean throughout.
+    Verify the deployed set is complete and attributes no pre-1961 data to retired or
+    superseded polity codes.
     """
     if not os.path.isdir(SITE_PRE1961):
         return []
@@ -99,7 +112,7 @@ def dead_codes_in_pre1961() -> list:
                 dead.add(r["polity_code"])
     if not dead:
         return []
-    found = {}
+    found: dict[str, set[str]] = {}
     for root, _dirs, files in os.walk(SITE_PRE1961):
         for name in files:
             path = os.path.join(root, name)
@@ -110,13 +123,6 @@ def dead_codes_in_pre1961() -> list:
             for code in dead:
                 if code in text:
                     found.setdefault(code, set()).add(name)
-    # The mirror-image failure: build_wiki.sh does `rm -rf site/pre1961` and THEN copies, with
-    # `|| true` on every cp. If data/compiled/pre1961 exists but is empty or partial -- a failed
-    # or interrupted match.R run -- the tracked directory is emptied and the copies silently do
-    # nothing, and a dead-code scan of an empty directory passes. So assert the deployed set is
-    # still there. 138 files are tracked today; the two index files plus a non-empty by_item/ is
-    # the shape, and checking the shape rather than the count leaves room for the item list to
-    # change legitimately.
     out = []
     for name in ("summary_by_polity.json", "by_item_index.json"):
         if not os.path.exists(os.path.join(SITE_PRE1961, name)):
@@ -143,126 +149,107 @@ def dead_codes_in_pre1961() -> list:
     return out
 
 
-def main() -> int:
-    for path in (DB_CSV, GPKG, SITE_CSV, SITE_GEOJSON):
-        if not os.path.exists(path):
-            print(f"FAIL: {os.path.relpath(path, REPO)} missing")
-            return 2
-
-    problems = []
-    problems.extend(dead_codes_in_pre1961())
+def check_built_site(build_dir: str) -> list[str]:
+    """Verify Arms A, B, C, and D on a fresh `site/build_wiki.sh` output directory."""
+    problems: list[str] = []
+    site_csv = os.path.join(build_dir, "polities.csv")
+    site_geojson = os.path.join(build_dir, "polities.geojson")
+    site_wiki = os.path.join(build_dir, "wiki")
 
     # A ------------------------------------------------------------------------------------
-    with open(DB_CSV, encoding="utf-8") as fh:
-        master = fh.read()
-    with open(SITE_CSV, encoding="utf-8") as fh:
-        shipped = fh.read()
-    if master.replace("\r\n", "\n") != shipped.replace("\r\n", "\n"):
-        m, s = len(master.splitlines()), len(shipped.splitlines())
-        problems.append(
-            f"site/polities.csv differs from the master CSV ({s} lines vs {m}) -- it is a "
-            f"straight copy, so any difference means the site was built from another database"
-        )
+    if not os.path.exists(site_csv):
+        problems.append("site/polities.csv was not produced by site/build_wiki.sh")
+    else:
+        with open(DB_CSV, encoding="utf-8") as fh:
+            master = fh.read()
+        with open(site_csv, encoding="utf-8") as fh:
+            shipped = fh.read()
+        if master.replace("\r\n", "\n") != shipped.replace("\r\n", "\n"):
+            m, s = len(master.splitlines()), len(shipped.splitlines())
+            problems.append(
+                f"site/polities.csv differs from the master CSV ({s} lines vs {m}) -- it is a "
+                f"straight copy, so any difference means site/build_wiki.sh altered or skipped it"
+            )
 
     # B and C -----------------------------------------------------------------------------
-    with open(SITE_GEOJSON, encoding="utf-8") as fh:
-        geo = json.load(fh)
-    feats = geo.get("features", [])
-    shown, withdrawn = set(), []
-    for f in feats:
-        props = f.get("properties") or {}
-        code = props.get("polity_code")
-        if code:
-            shown.add(code)
-        if (props.get("wiki_status") or "").strip() in DEAD:
-            withdrawn.append(code)
+    if not os.path.exists(site_geojson):
+        problems.append("site/polities.geojson was not produced by site/build_wiki.sh")
+    else:
+        with open(site_geojson, encoding="utf-8") as fh:
+            geo = json.load(fh)
+        feats = geo.get("features", [])
+        shown, withdrawn = set(), []
+        for f in feats:
+            props = f.get("properties") or {}
+            code = props.get("polity_code")
+            if code:
+                shown.add(code)
+            if (props.get("wiki_status") or "").strip() in DEAD:
+                withdrawn.append(code)
 
-    expected = live_with_geometry()
-    missing = sorted(expected - shown)
-    extra = sorted(shown - expected)
+        expected = live_with_geometry()
+        missing = sorted(expected - shown)
+        extra = sorted(shown - expected)
 
-    print(f"site/polities.geojson features: {len(feats)}")
-    print(f"live polities with geometry:     {len(expected)}")
-    print(f"missing from the site:           {len(missing)}")
-    print(f"present but not expected:        {len(extra)}")
-    print(f"retired/superseded drawn:        {len(withdrawn)}")
+        print(f"site/polities.geojson features: {len(feats)}")
+        print(f"live polities with geometry:     {len(expected)}")
+        print(f"missing from the site:           {len(missing)}")
+        print(f"present but not expected:        {len(extra)}")
+        print(f"retired/superseded drawn:        {len(withdrawn)}")
 
-    if missing:
-        problems.append(
-            f"{len(missing)} live polities with geometry are not in site/polities.geojson, "
-            f"e.g. {', '.join(missing[:5])} -- the site is behind the database"
-        )
-    if extra:
-        problems.append(
-            f"{len(extra)} features are not live polities with geometry, e.g. "
-            f"{', '.join(extra[:5])} -- the site is ahead of, or diverged from, the database"
-        )
-    if withdrawn:
-        problems.append(
-            f"{len(withdrawn)} retired/superseded polities are drawn on the map, e.g. "
-            f"{', '.join(sorted(c for c in withdrawn if c)[:5])} -- index.html colours by "
-            f"wiki_status but does not filter on it, so each one is rendered over the rows "
-            f"that replaced it"
-        )
+        if missing:
+            problems.append(
+                f"{len(missing)} live polities with geometry are not in site/polities.geojson, "
+                f"e.g. {', '.join(missing[:5])} -- site/build_wiki.sh dropped live geometries"
+            )
+        if extra:
+            problems.append(
+                f"{len(extra)} features are not live polities with geometry, e.g. "
+                f"{', '.join(extra[:5])} -- site/build_wiki.sh emitted unexpected features"
+            )
+        if withdrawn:
+            problems.append(
+                f"{len(withdrawn)} retired/superseded polities are drawn on the map, e.g. "
+                f"{', '.join(sorted(c for c in withdrawn if c)[:5])} -- index.html colours by "
+                f"wiki_status but does not filter on it, so each one is rendered over the rows "
+                f"that replaced it"
+            )
 
     # D ------------------------------------------------------------------------------------
-    # THE PAGE COPIES DRIFTED FOR SIX DAYS WITHOUT THIS ARM (added 2026-08-24, issue 554).
-    # `site/build_wiki.sh` copies `wiki/polities/*.md` and `wiki/sources/*.md` into `site/wiki/`
-    # verbatim, and `pages.yml` publishes `site/**`. So the copies are published output and the
-    # same argument as arm A applies to them: a straight copy that differs means the site is
-    # describing a different wiki.
-    #
-    # Arms A-C compared the CSV and the geojson and nothing looked at the pages, so when
-    # 9dc37c0 (2026-08-18) added prose to 45 polity pages, the site kept serving the old text
-    # and every gate stayed green. It surfaced only because adding two polities forced a site
-    # rebuild, which then showed 45 unrelated files changing.
-    #
-    # Byte comparison rather than mtime: the copy is `cp`, so equality is the whole contract,
-    # and an mtime check would fire on any checkout.
-    # `wiki/README.md` is copied too and was NOT covered by the loop below, which walks only the
-    # two subdirectories. Found on 2026-08-25: a PR edited `wiki/README.md` to state the area
-    # convention (issue 569), every gate stayed green, and `site/wiki/README.md` kept serving the
-    # old text -- the same failure this arm was written for, one directory up. It surfaced the same
-    # way too, when an unrelated rebuild showed the file changing.
-    # `build_wiki.sh` copies these two by name, on their own lines, outside the directory loop:
-    #     [ -f wiki/log.md ]    && cp wiki/log.md    site/wiki/
-    #     [ -f wiki/README.md ] && cp wiki/README.md site/wiki/
-    # `wiki/index.md` is deliberately NOT copied and so is not checked here.
-    _TOP_COPIES = {
+    top_copies = {
         "README.md": "documents the schema every other page is written against, so a stale copy "
                      "misdescribes all of them at once",
         "log.md": "is the record of what changed and why, so a stale copy attributes the current "
                   "data to the wrong decisions",
     }
-    for _name, _why in _TOP_COPIES.items():
-        _src = os.path.join(REPO, "wiki", _name)
-        _dst = os.path.join(REPO, "site/wiki", _name)
-        if not os.path.exists(_src):
+    for name, why in top_copies.items():
+        src = os.path.join(REPO, "wiki", name)
+        dst = os.path.join(site_wiki, name)
+        if not os.path.exists(src):
             continue
-        if not os.path.exists(_dst):
-            problems.append(f"site/wiki/{_name} is missing -- run bash site/build_wiki.sh")
+        if not os.path.exists(dst):
+            problems.append(f"site/wiki/{name} is missing from build_wiki.sh output")
             continue
-        with open(_src, "rb") as fh_a, open(_dst, "rb") as fh_b:
+        with open(src, "rb") as fh_a, open(dst, "rb") as fh_b:
             same = fh_a.read() == fh_b.read()
-        print(f"site/wiki/{_name}: {'matches' if same else 'STALE'}")
+        print(f"site/wiki/{name}: {'matches' if same else 'STALE'}")
         if not same:
-            problems.append(f"site/wiki/{_name} differs from wiki/{_name}. It {_why}" + REBUILD)
+            problems.append(f"site/wiki/{name} differs from wiki/{name}. It {why}" + REBUILD)
 
     for sub in ("polities", "sources"):
         src_dir = os.path.join(REPO, "wiki", sub)
-        dst_dir = os.path.join(REPO, "site", "wiki", sub)
+        dst_dir = os.path.join(site_wiki, sub)
         if not os.path.isdir(src_dir):
             continue
         if not os.path.isdir(dst_dir):
-            problems.append(f"site/wiki/{sub}/ is missing entirely -- run bash site/build_wiki.sh")
+            problems.append(f"site/wiki/{sub}/ is missing from build_wiki.sh output")
             continue
         src = {n for n in os.listdir(src_dir) if n.endswith(".md")}
         dst = {n for n in os.listdir(dst_dir) if n.endswith(".md")}
         for n in sorted(src - dst):
-            problems.append(f"wiki/{sub}/{n} has no copy in site/wiki/{sub}/ -- the site is behind")
+            problems.append(f"wiki/{sub}/{n} has no copy in site/wiki/{sub}/")
         for n in sorted(dst - src):
-            problems.append(f"site/wiki/{sub}/{n} has no source page -- the site is ahead, or a "
-                            f"page was renamed and the old copy left behind")
+            problems.append(f"site/wiki/{sub}/{n} has no source page in wiki/{sub}/")
         stale = []
         for n in sorted(src & dst):
             with open(os.path.join(src_dir, n), encoding="utf-8") as fh:
@@ -277,8 +264,37 @@ def main() -> int:
                 f"{', '.join(stale[:5])} -- the copies are `cp`d verbatim, so any difference "
                 f"means the published page is not the one in the repository"
             )
-        print(f"site/wiki/{sub}: {len(src & dst)} copies compared, {len(stale)} stale, "
-              f"{len(src - dst)} missing, {len(dst - src)} orphaned")
+        print(
+            f"site/wiki/{sub}: {len(src & dst)} copies compared, {len(stale)} stale, "
+            f"{len(src - dst)} missing, {len(dst - src)} orphaned"
+        )
+
+    return problems
+
+
+def main() -> int:
+    for path in (DB_CSV, GPKG, BUILD_SCRIPT):
+        if not os.path.exists(path):
+            print(f"FAIL: {os.path.relpath(path, REPO)} missing")
+            return 2
+
+    problems: list[str] = []
+    problems.extend(tracked_generated_outputs())
+    problems.extend(dead_codes_in_pre1961())
+
+    with tempfile.TemporaryDirectory(prefix="whep-site-check-") as build_dir:
+        proc = subprocess.run(
+            ["bash", BUILD_SCRIPT, build_dir],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            detail = (proc.stdout + proc.stderr).strip()
+            problems.append(f"site/build_wiki.sh exited {proc.returncode}: {detail}")
+        else:
+            problems.extend(check_built_site(build_dir))
 
     if problems:
         print(f"\nFAIL: {len(problems)} problem(s)\n")
@@ -287,7 +303,7 @@ def main() -> int:
         print(f"\n{REBUILD}")
         return 1
 
-    print("\nPASS: site/ shows exactly the live polities that carry geometry")
+    print("\nPASS: site/ build is clean, untracked, and shows exactly the live polities with geometry")
     return 0
 
 

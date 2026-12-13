@@ -14,7 +14,7 @@ Historical polities database for the [Who Has Eaten the Planet?](https://www.whe
        │
        ├── scripts/sources/constructed/build.py   (dissolves/unions from cshapes, gadm, ...)
        ├── scripts/build_database.py              → data/final/polities_database.{csv,gpkg}
-       ├── site/build_wiki.sh                     → site/polities.{csv,geojson} + site/wiki/
+       ├── site/build_wiki.sh                     → site/polities.{csv,geojson} + site/wiki/ (gitignored; built on deploy)
        ├── pipelines/pre1961-matching/match.R     → data/compiled/pre1961/*  (optional, needs R)
        └── site/build_wiki.sh (second pass)       → site/pre1961/*
 ```
@@ -115,7 +115,7 @@ python3 scripts/validate_s2_polygons.py            # asks s2 itself, via spherel
 python3 scripts/validate_spherical_edges.py
 python3 scripts/validate_succession_geography.py   # reads the committed .gpkg; runs in CI too
 python3 scripts/validate_chain_integrity.py        # CSV + wiki only, no geometry
-python3 scripts/validate_site_outputs.py           # site/ is deployed output; nothing checked it
+python3 scripts/validate_site_outputs.py           # generated site/ outputs stay untracked; scratch build + site/pre1961/ checked
 python3 scripts/validate_registry_unmapped.py      # 'no polity for this area' is a claim; check it
 python3 scripts/validate_data_without_geometry.py  # joins matching to geometry: does the data that arrived have territory?
 python3 scripts/validate_same_polity_overlaps.py   # two labels of one source may not collide on one polity's cells
@@ -152,7 +152,7 @@ python3 pipelines/polity-autoimprove/extdata.py
 | `validate_polygon_status_prose.py` | *(2026-09-24)* bulk commits 00f8e72, 433a81a and af85272 bound real boundaries to 392 subnational polities on 2026-09-09 by editing only their frontmatter, and the pages' template headline — `**Polygon status:** Not yet assigned. No polygon is available…` — stayed. Nothing failed, because `build_database.py` reads only frontmatter and every other gate reads the database. Measured on c514f8a, **323** live pages opened their Territorial extent with a statement contradicting their own `polygon_status`. The gate reads only the HEADLINE — the first paragraph of a territory/polygon section that opens with a polygon label, skipping one whose label marks it superseded/resolved/dated — and fails on fixed phrasings only: a bound page saying *not yet assigned / no polygon is attached / `polygon_status: unassigned`*, or an unassigned page claiming `` `assigned` ``. Quoted phrases are reported speech and ignored. After the correction it reports **0** with an empty baseline |
 | `validate_references.py` check 4b | *(2026-09-24)* check 3 only WARNS about a frontmatter chain into a retired/superseded row, because fixing frontmatter changes the published CSV. The same defect in prose changes nothing published and was tolerated anyway: measured on c514f8a, **57** lines on live pages linked a dead page or named a dead code on a `Predecessor:`/`Successor:` line without saying so — five pre-unification Italian states still named the superseded ITA-1861-1919 as successor. Now a FAIL unless the same line says the target is dead (retired, superseded, replaced, split, renamed, …); repointing at the live `redirect`/`superseded_by` and naming the row it replaced satisfies it. 0 after the correction |
 | `validate_declared_sources.py` | *(issue 19 follow-up)* `validate_citations.py` checks INLINE `](../sources/...)` links; **nothing read the `sources:` frontmatter key at all**, so a page could name any string as its evidence and no gate would notice. The naive follow-up ratchet — *a data-receiving page must carry an inline citation* — would have flagged **115 of the 460 data-receiving polities, 14,348 of 189,839 layer-B rows (7.56%)**, fourteen times the stub ratchet's exposure, and would have been 98% false alarm: **113 of those 115 do name sources, in frontmatter**. Measured 2026-08-17, the real defect was sharper: **146 of 775 pages declared one of 38 slugs that resolve to no file under `wiki/sources/`**, and only **3** pages (2 of them data-receiving) named no source of any kind. Root cause: two vocabularies collided — `scripts/sources.yaml` registers `gadm-4.1-adm0`/`cliopatria`/`paine-2024` for polygon binding, `wiki/sources/` holds `gadm-4.1.md`/`cliopatria-v0.1.3.md`/`paine-et-al-2024.md`, and nothing said which one `sources:` takes. Six slugs cleared: `wiki/sources/gadm-4.1.md` registered (46 pages) and 53 pages' slugs corrected; `NRH-1911-1953` (246 rows) and `PTIND-1816-1961` now cite CShapes 2.0 and GADM respectively. The remaining **32 slugs on 105 page references** are baselined per slug — one unregistered source is one piece of work — and the worklist names the kind, which is the fix: `database` (18 pages, 7,153 rows) is not a source but **this database**, i.e. issue 19's circularity in one word; `whep-regions` and `constructed` name a convention and a builder; `fao1952`/`fao-1952`, `iia`/`iia-agricultural-statistics`/`iia-cotton` and three spellings of Mitchell are eight lines for three real yearbooks |
-| `validate_site_outputs.py` | site/polities.geojson two months stale — 194 live polities missing, 35 withdrawn ones drawn on the map |
+| `validate_site_outputs.py` | site/polities.geojson two months stale — 194 live polities missing, 35 withdrawn ones drawn on the map; under WP-P6 `site/polities.{csv,geojson}` and `site/wiki/` are now untracked and rebuilt on deploy, so this gate asserts they stay untracked, runs `site/build_wiki.sh` into a scratch directory to enforce the CSV/GeoJSON/wiki contracts, and checks tracked `site/pre1961/` |
 | `validate_registry_unmapped.py` | 16 areas listed as having no polity while their polity existed, so their data still resolved to `ROW-1850-2025` |
 | constants | `DEAD_STATUS` is defined **five** times, and `CLAIMS_POLYGON` excluded four statuses that 11 rows with geometry were using |
 | schema contract | seven tables named the same four things six, five, three and two ways, and four analyses in one session read a wrong name and got an *answer* rather than an error — `csv.DictReader` returns `None` for a column that is not there. Issue 95 unified the pipeline-internal half: `original_name`/`area_name` → `source_label`, `rows`/`n_rows` → `observed_rows`, `target_polity_code` → `polity_code`, across seven state files, four of them newly pinned. The published half is deliberately untouched (`data/final/*` is read by name from the WHEP R package, so `observed_rows` and `rows_observed` remain transpositions of each other pending a deprecation release), and layer B's `polity_code` — which holds lowercase ISO codes, 0 of its 166 values matching any real polity code — is renamed to `iso3_lower` as this repo loads it, since the parquet is built elsewhere |
@@ -454,7 +454,7 @@ Useful labels: `decision-needed`, `blocked-on-source`, `guard`, `backlog`.
 | `scripts/sources.yaml` | Per-source registry: file path, id column, temporal columns |
 | `scripts/sources/<slug>/fetch.{sh,R}` | Fetches the raw source |
 | `scripts/sources/<slug>/build.py` | Optional per-source processing step for derived sources |
-| `site/build_wiki.sh` | Simplifies the master GPKG for web display (called by `rebuild.sh`) |
+| `site/build_wiki.sh` | Simplifies the master GPKG and copies CSV/wiki for web display (runs in Pages CI and locally via `rebuild.sh`; outputs are gitignored) |
 | `pipelines/pre1961-matching/match.R` | Crosslinks pre-1961 agricultural data to polity codes (called by `rebuild.sh`). Excludes `retired`/`superseded` polities from the candidate pool, the same rule as `faostat-era-matching/match.R` and `matchlib.DEAD_STATUS`; without it 15,526 of its 124,508 rows landed on 24 dead polities and the match rate was 13.2 points lower (issue 16) |
 | `pipelines/polity-autoimprove/` | Territorial matching core (`matchlib.py`), intake (`00_intake.py`, `01_match_and_findings.py`), territory-basis and stated-area checks (`04_territory_basis.py`, `08_source_stated_areas.py`, `44_border_stability.py`), and territorial overlap/boundary tables (`19_composition_overlaps.py`, `25_same_polity_overlaps.py`, `34_area_revision_boundaries.py`). Historical data-value QA was retired under WP-P1. |
 | `pipelines/faostat-era-matching/` | Matches FAOSTAT-era (1961+) reporting areas by numeric area code |
@@ -463,7 +463,7 @@ Useful labels: `decision-needed`, `blocked-on-source`, `guard`, `backlog`.
 | `data/external/` | External reference datasets (COW state system, decolonization events, pre-1961 ag data) |
 | `data/geodata/` | Raw polygon sources (gitignored; populated by fetch scripts) |
 | `data/compiled/` | Pipeline intermediates (gitignored) |
-| `site/` | MapLibre GL JS visualization + copy of the wiki for in-browser reading |
+| `site/` | MapLibre GL JS visualization (`polities.{csv,geojson}` and `wiki/` are gitignored and rebuilt on deploy by Pages CI) |
 
 ## Polygon sources
 

@@ -11,7 +11,8 @@
 #      and per-entry status tokens)
 #   5. data/final/polities_manifest.json        (LAST publisher: fingerprints
 #      the database and published maps above)
-#   6. site/polities.{csv,geojson} + site/wiki/ (web display)
+#   6. site/polities.{csv,geojson} + site/wiki/ (gitignored local web preview;
+#      rebuilt on deploy by .github/workflows/pages.yml)
 #   7. data/compiled/pre1961/* + site/pre1961/* (optional, needs Rscript +
 #      data/external/before_1961.csv)
 #
