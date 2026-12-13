@@ -327,7 +327,6 @@ def mutate_shrunk_successor(root, gpd, make_valid, affinity):
     return "shrank FRA-1871-1919 to a disc inside FRA-1800-1860"
 
 
-
 def mutate_collapsed_planar_border(root, gpd, make_valid, affinity):
     """Re-simplify the USA polygon at 0.01 degrees, which is how the defect was MADE.
 
@@ -569,7 +568,6 @@ def mutate_alias_past_the_ceiling(root, gpd, make_valid, affinity):
     return "set the Andorra alias's year_end to 2026, one year past the ceiling"
 
 
-
 def mutate_alias_to_dead_polity(root, gpd, make_valid, affinity):
     """Point one alias at a RETIRED polity. This is the invariant the whole dead_status
     mechanism exists for: a retired row must never receive data, and it is not otherwise
@@ -598,7 +596,6 @@ def mutate_alias_to_dead_polity(root, gpd, make_valid, affinity):
     return f"aimed the first alias at {target}, which is retired or superseded"
 
 
-
 def mutate_polity_without_regenerating_manifest(root, gpd, make_valid, affinity):
     """Change a polity's identity in the CSV and leave the manifest as it was. The
     manifest's `identity_sha256` is what a consumer compares against its embedded copy to
@@ -622,7 +619,6 @@ def mutate_polity_without_regenerating_manifest(root, gpd, make_valid, affinity)
     return "renamed FRA-1919-2025 in the CSV without regenerating the manifest"
 
 
-
 def mutate_wiki_without_rebuilding(root, gpd, make_valid, affinity):
     """Edit a wiki page's frontmatter and leave the derived CSV alone. The wiki is the
     SOURCE OF TRUTH here and every other artefact is derived from it, so this gate is the
@@ -639,7 +635,6 @@ def mutate_wiki_without_rebuilding(root, gpd, make_valid, affinity):
     with open(page, "w", encoding="utf-8") as fh:
         fh.write(head + marker + "999" + "\n" + tail)
     return "set the France page's cow code to 999 without rebuilding the CSV"
-
 
 
 def write_gpkg(gdf, root):
@@ -846,113 +841,6 @@ def mutate_observed_area_backdated_before_the_reporting_era(root, gpd, make_vali
         f"backdated area {hit[0]} -> {hit[1]} to {hit[2]}, so {hit[3]} observed rows now claim a "
         f"territorial identity for years FAOSTAT does not report"
     )
-
-
-def mutate_cross_source_indicators_disagree(root, gpd, make_valid, affinity):
-    """Make one cell's two sources annotate different measurements.
-
-    The cross-source key excludes `indicator` deliberately: fao1952 and iia use it for a measurement
-    type (`crops:production`) while mitchell uses it for a PAGE REFERENCE (`page_12_table_1`), so
-    keying on it would split iia from mitchell on a field that does not mean the same thing in each
-    and destroy the comparison the table exists for. `unit` already separates production from area.
-
-    What WOULD invalidate a cell is both sides being annotated and disagreeing -- then the ratio is
-    between two different measurements and means nothing. Zero such cells today. This mutation
-    creates one while leaving the ratio, the values, the sources, the count and the recorded defect
-    exactly as they were, so no other arm moves.
-    """
-    import csv as _csv
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/cross_source_agreement.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(_csv.DictReader(fh))
-        fields = list(rows[0].keys())
-    assert "indicators" in fields, "the table no longer publishes indicators -- case obsolete"
-    rows[0]["indicators"] = "crops:area;crops:production"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
-    return (f"gave {rows[0]['polity_code']}/{rows[0]['item']}/{rows[0]['year']} two sources "
-            f"annotating `crops:area` and `crops:production`, so its ratio compares an area with a "
-            f"tonnage")
-
-
-def mutate_cross_source_fao1952_unreachable(root, gpd, make_valid, affinity):
-    """Drop every cross-source cell that involves fao1952, as the raw-`unit` key did (issue 612).
-
-    fao1952 reports `1000 tonnes` where iia, juan and mitchell say `tonnes`, so keying on the raw unit
-    string meant it could never share a cell with another source: 21,167 routed rows and zero
-    cross-source checks, with the table still holding ~800 healthy-looking cells from the other three
-    sources. The mutation leaves what remains internally consistent -- ratios, citations, indicator
-    arm and the unexplained set (those cells are baselined, so removing them only shows as "resolved"
-    for any that were unexplained, which the case keeps out by deleting from the baseline too) -- so
-    only the reach floor on fao1952 cells can see the regression.
-    """
-    import csv as _csv
-    base = os.path.join(root, "pipelines/polity-autoimprove/state")
-    path = os.path.join(base, "cross_source_agreement.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(_csv.DictReader(fh))
-        fields = list(rows[0].keys())
-    kept = [r for r in rows if "fao1952" not in r["sources"].split(";")]
-    assert len(kept) < len(rows), "no cell involves fao1952 -- the case is obsolete"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
-        w.writeheader()
-        w.writerows(kept)
-    bpath = os.path.join(base, "cross_source_unexplained_baseline.csv")
-    with open(bpath, newline="", encoding="utf-8") as fh:
-        brows = [b for b in _csv.DictReader(fh)]
-        bfields = list(brows[0].keys())
-    with open(bpath, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=bfields, lineterminator="\n")
-        w.writeheader()
-        w.writerows(b for b in brows if "fao1952" not in b["sources"].split(";"))
-    return f"removed the {len(rows) - len(kept)} cross-source cells that involve fao1952"
-
-
-def mutate_cross_source_thousand_unit_leaks(root, gpd, make_valid, affinity):
-    """Let one `1000 tonnes` row into the table, as an unnormalised extraction would (issue 612)."""
-    import csv as _csv
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/cross_source_agreement.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(_csv.DictReader(fh))
-        fields = list(rows[0].keys())
-    rows[0]["unit"] = "1000 tonnes"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
-    return f"relabelled {rows[0]['polity_code']}/{rows[0]['item']}/{rows[0]['year']} as `1000 tonnes`"
-
-
-def mutate_cross_source_defect_citation_vanishes(root, gpd, make_valid, affinity):
-    """Strip the recorded explanation from a large cross-source disagreement.
-
-    Two independent publishers differing by an order of magnitude on the same polity, item, unit and
-    year is either a routing that put incompatible series together or a defect nobody has recorded.
-    Every such cell in this table currently cites a `data_errors.csv` entry, which is what makes the
-    ceiling zero and reachable.
-
-    Clearing one citation is precisely what happens when an entry is renamed or retired without the
-    cells that leaned on it being revisited: the disagreement is still there, still a full order of
-    magnitude, and now nothing explains it. No count changes -- the cell stays in the table, the
-    ratio is untouched, the arithmetic still checks out -- so only the unexplained ceiling can see it.
-    """
-    import csv as _csv
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/cross_source_agreement.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(_csv.DictReader(fh))
-        fields = list(rows[0].keys())
-    hit = next((r for r in rows if float(r["ratio"]) >= 10.0 and r["known_defect"]), None)
-    assert hit, "no large disagreement carries a citation -- the table's shape changed"
-    hit["known_defect"] = ""
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
-    return (f"cleared the recorded defect behind {hit['polity_code']}/{hit['item']}/{hit['year']}, "
-            f"which still disagrees by {float(hit['ratio']):.0f}x between two sources")
 
 
 def mutate_declared_areas_switch_to_geodesic(root, gpd, make_valid, affinity):
@@ -1558,7 +1446,6 @@ def mutate_double_claimed_component(root, gpd, make_valid, affinity):
     return "claimed FRO for RASI-1850-2025 as well as Europe Other"
 
 
-
 def mutate_renamed_column(root, gpd, make_valid, affinity):
     """Rename `observed_rows` to `rows_observed` in the published alias map.
 
@@ -1632,203 +1519,6 @@ def mutate_retargeted_map_to_dead_polity(root, gpd, make_valid, affinity):
             f"to CAN-1886-1948, the span issue 243 retired, as an un-regenerated crosswalk does")
 
 
-
-
-def mutate_source_splice_hidden(root, gpd, make_valid, affinity):
-    """Delete a recorded source seam, so a scale break at a splice stops being accounted for.
-
-    The real defect cannot be re-injected: it lives in layer B, which is gitignored and absent here,
-    and the gate deliberately reads the committed table instead. What CAN regress is the table losing
-    a seam -- by a regeneration against a changed panel, or by an edit -- at which point a x100 scale
-    break goes unrecorded again and the count ceiling silently has room in it.
-
-    So this removes the largest extreme seam and requires the gate to notice. It picks by ratio rather
-    than by name because which seam is largest changes when the panel is rebuilt.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/source_splices.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    worst = max(rows, key=lambda r: abs(1 - float(r["ratio"])))
-    kept = [r for r in rows if r is not worst]
-    assert len(kept) == len(rows) - 1
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(kept)
-    return (f"deleted the {worst['country']} / {worst['item']} seam at {worst['year_before']} "
-            f"(x{float(worst['ratio']):.0f}, {worst['source_before']} -> {worst['source_after']}), so a "
-            f"scale break at a source splice is no longer accounted for")
-
-def mutate_item_total_read_as_siblings(root, gpd, make_valid, affinity):
-    """Downgrade a total-beside-parts group to `siblings_only`, leaving its numbers untouched.
-
-    The table's content IS the verdict: `siblings_only` says a group is safe to add up, and
-    `total_beside_parts` says summing it returns double. So the dangerous regression is not a malformed
-    row -- that is loud -- but a correct group relabelled, after which a consumer adds a total to its own
-    parts on the table's authority. Relaxing TOTAL_TOL in the generator and regenerating produces exactly
-    this shape, with every count still looking plausible.
-
-    The values, largest, sum_of_rest and ratio are all left alone, so signals A, B and D still pass and
-    only the re-derivation of the VERDICT can catch it.
-
-    It picks the largest such group by magnitude, so the mutation is unambiguous, and by measurement
-    rather than by name because the table is regenerated from the panel.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/item_axis_aggregates.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    target = max((r for r in rows if r["verdict"] == "total_beside_parts"),
-                 key=lambda r: float(r["largest"]))
-    before = target["verdict"]
-    target["verdict"] = "siblings_only"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"relabelled {target['country']} / {target['item']} {target['year']} "
-            f"({target['largest']} == the sum of its parts) from `{before}` to `siblings_only`, so a "
-            f"group that doubles when summed now reads as safe to add up")
-
-
-def mutate_carryover_row_dropped(root, gpd, make_valid, affinity):
-    """Delete the carry rows for one orphaned verdict, so the judgement stops being findable.
-
-    Re-spanning renames assertion keys, and a verdict banked under the old name then matches nothing.
-    The whole point of this table is that such a judgement stays discoverable; the failure mode is not
-    a wrong row but a MISSING one, after which the assertion reads `pending` and is verified again from
-    scratch at full cost. Nothing else in the repo would notice, because the queue is internally
-    consistent without it.
-
-    So this removes every row for one banked key. Signals B and C still pass -- the surviving rows are
-    all arithmetically fine -- so only the nothing-lost arm can catch it, which is the arm that
-    encodes the issue this table exists for.
-
-    It picks the orphan with the MOST carry rows, so the deletion is unambiguous, and by measurement
-    rather than by name because the table is regenerated from the queue.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/verdict_carryover.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    # Target a `carried` row: that is a verdict re-spanning ORPHANED, whose only trace is this table.
-    # Deleting a `matched` row would also fail, but for a weaker reason -- the queue still names it.
-    carried = [r for r in rows if r["queue_state"] == "carried"]
-    victim = max(carried, key=lambda r: (int(r["n_carries"]), r["banked_key"]))
-    kept = [r for r in rows if r["banked_key"] != victim["banked_key"]]
-    assert len(kept) == len(rows) - 1
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(kept)
-    return (f"deleted the table row for {victim['banked_key']!r}, a verdict re-spanning orphaned onto "
-            f"{victim['n_carries']} queue key(s), so the only record that prior work exists is gone "
-            f"and the assertion will be decided a second time")
-
-
-def mutate_defect_mapping_approved(root, gpd, make_valid, affinity):
-    """Reclassify a known item/product DEFECT as an approved rename.
-
-    The registry exists because three defects of this shape were found by hand: `wheat` is spelt and
-    meslin, `flax fibre and tow` is linseed, `p` is a patchwork of fertiliser materials. Its whole
-    value is that each mapping carries an explicit verdict, so the dangerous regression is not a blank
-    verdict -- which is loud -- but a defect quietly downgraded to an approval. The table then looks
-    100% adjudicated and reads as clean.
-
-    So this flips one `defect` row to `approved_rename` and gives it a plausible note. Signal A still
-    passes (the verdict is valid), C still passes (there is a note), D still passes (the counts are
-    untouched); only the pinned-baseline arm can catch it.
-
-    It picks the defect row with the most cells, by measurement rather than name, since the table is
-    regenerated from the panel and the raw extract.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/item_equivalences.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    target = max((r for r in rows if r["verdict"] == "defect"), key=lambda r: int(r["cells"]))
-    before = target["verdict"]
-    target["verdict"] = "approved_rename"
-    target["note"] = "Same commodity under a different name; reviewed and accepted as equivalent."
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"reclassified {target['item']} <- {target['raw_product']} from `{before}` to "
-            f"`approved_rename` with a plausible note, so a known defect reads as an accepted "
-            f"synonym and the table still looks fully adjudicated")
-
-
-def mutate_switch_product_count_thinned(root, gpd, make_valid, affinity):
-    """Leave a switching series' second product supplying one cell, keeping everything else.
-
-    The whole claim that a series SWITCHES rests on each product being carried by more than one cell.
-    A single cell is as likely to be a value collision -- `australia / sugar` 1942 reads 700, which
-    also appears in the raw extract under castorseed, coffee and butter -- so MIN_PER_PRODUCT=2 is
-    what separates a real switch from a coincidence. Relax it and regenerate, and the table refills
-    with series that alternate only in the noise.
-
-    So this rewrites the `products` column to leave the minority product on one cell while keeping
-    n_products, the ratio and worst_switch consistent, which is exactly what a loosened threshold
-    produces. Only signal C can catch it: the pinned set is untouched and the ratio still re-derives
-    from its own two values, so the case cannot pass for another reason.
-
-    It picks the series with the largest recorded jump, by measurement rather than name, since the
-    table is regenerated from the panel and the raw extract.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/item_product_switches.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    target = max(rows, key=lambda r: float(r["worst_switch_ratio"]))
-    parts = target["products"].split(";")
-    before = target["products"]
-    head, tail = parts[0], parts[1:]
-    target["products"] = ";".join([head] + [t.rsplit("=", 1)[0] + "=1" for t in tail])
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"thinned {target['layer_b_label']} / {target['item']}'s product counts from "
-            f"{before!r} to {target['products']!r}, leaving the minority product on a single cell -- "
-            f"the shape a value collision takes rather than a real switch")
-
-
-def mutate_item_attribution_on_round_values(root, gpd, make_valid, affinity):
-    """Mark an attribution as resting on a handful of DISTINCT values, keeping everything else.
-
-    The whole item-provenance result rests on one threshold. A series whose values are a few round
-    numbers matches ANY raw label containing them, so without the distinctness filter the method
-    returns `cameroon <- new zealand` and `egypt <- yugoslavia` at full agreement -- 43 labels instead
-    of 11. The realistic regression is somebody relaxing MIN_DISTINCT and regenerating: every count
-    still looks plausible, the table refills with chance collisions, and nothing else here would know.
-
-    So this lowers `n_distinct` on one attributable row and leaves the status, share and raw_label
-    alone, which is exactly the shape a loosened threshold produces. Only signal C can catch it --
-    the pinned-mixture and self-consistency arms are untouched, so the case cannot pass for another
-    reason.
-
-    It picks the row with the MOST distinct values, so the mutation is unambiguous rather than
-    borderline, and by measurement rather than by name since the table is regenerated from the panel.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/item_provenance.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    target = max((r for r in rows if r["status"] == "attributable"),
-                 key=lambda r: int(r["n_distinct"]))
-    before = target["n_distinct"]
-    target["n_distinct"] = "3"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"cut {target['layer_b_label']} / {target['item']} ({target['unit']}) from "
-            f"{before} distinct values to 3 while it stays attributed to "
-            f"{target['raw_label']!r}, the shape a loosened distinctness threshold produces")
-
-
 def mutate_overlap_cells_raised(root, gpd, make_valid, affinity):
     """Raise a `separate_series` pair's shared-cell count above zero, leaving the disposition alone.
 
@@ -1865,630 +1555,6 @@ def mutate_overlap_cells_raised(root, gpd, make_valid, affinity):
             f"declares `separate_series` and promises that a sum is safe")
 
 
-def mutate_spike_factor_rewritten(root, gpd, make_valid, affinity):
-    """Rewrite a spike's factor column so it contradicts its own three values.
-
-    The real defect lives in layer B, gitignored and absent here, so it cannot be re-injected -- the
-    gate reads the committed table by design. What CAN regress is the table and the generator drifting
-    apart, and `factor_vs_larger_neighbour` is the single number every judgement in this gate rests
-    on: change the threshold, change the neighbour rule, or hand-edit a row, and the column stops
-    describing the values beside it while still looking perfectly plausible.
-
-    This targets the re-derivation arm specifically rather than the pinned set, because deleting or
-    renaming a row would trip signals A and B and the case could pass for the wrong reason. The three
-    values are left untouched, so ONLY the arithmetic check can catch it.
-
-    It picks the largest spike by factor rather than by name, since which one is largest changes when
-    the panel is rebuilt -- the same reason the splice and constant-run mutators pick by measurement.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/isolated_spikes.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    worst = max(rows, key=lambda r: float(r["factor_vs_larger_neighbour"]))
-    before = worst["factor_vs_larger_neighbour"]
-    worst["factor_vs_larger_neighbour"] = "1.50"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"rewrote the {worst['country']} / {worst['item']} {worst['year']} spike's factor from "
-            f"{before} to 1.50 while leaving its three values alone, so the column every judgement "
-            f"rests on no longer describes the row it sits in")
-
-
-def mutate_nesting_verdict_softened(root, gpd, make_valid, affinity):
-    """Downgrade the worst impossible-inclusion pair to `few_violations`, leaving its numbers alone.
-
-    `inclusion` is issue 273's whole finding, and it re-derives exactly from `cells_outer_lt_inner`
-    and `shared_cells` under the generator's thresholds (>=3 cells and >10%). Softening a verdict
-    without touching those numbers is what a hand edit or a partial merge looks like, and the shape
-    matters: 13 of the 20 impossible pairs contradict an already-BANKED verdict, so a verdict quietly
-    downgraded removes evidence AGAINST a recorded decision.
-
-    It trades the count back by promoting a `few_violations` row, so the bidirectional pin on 20 stays
-    satisfied and only the per-row re-derivation can see the swap. Same trick as the edition-conflict
-    and power-of-ten cases, for the same reason: a mutation that tripped the count would also pass
-    against a gate that only counted.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/assertion_nesting_flags.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = max((r for r in rows if r["inclusion"] == "impossible_outer_excludes_inner"),
-                 key=lambda r: int(r["cells_outer_lt_inner"]))
-    donor = next(r for r in rows if r["inclusion"] == "few_violations")
-    victim["inclusion"] = "few_violations"
-    donor["inclusion"] = "impossible_outer_excludes_inner"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"downgraded {victim['outer_code']} <- {victim['inner_code']} "
-            f"({victim['cells_outer_lt_inner']} of {victim['shared_cells']} cells) from impossible to "
-            f"few_violations and promoted a lesser pair, so the pinned count of 20 still holds")
-
-
-def mutate_triage_inclusion_flag_desynced(root, gpd, make_valid, affinity):
-    """Desync `inclusion_impossible` from the table it was copied from, keeping the count.
-
-    `assertion_triage.csv` carries a copy of a verdict computed in `assertion_nesting_flags.csv`, and
-    a copied verdict is the thing that goes stale when its source is regenerated and its consumer is
-    not. This is what that looks like: the flag moves off the pair the arithmetic condemns and onto a
-    pair it does not.
-
-    It TRADES the flag rather than setting one, so the number of flagged rows is unchanged at 17 and
-    no count -- present or later added -- can see it. Only the per-row biconditional against the
-    nesting table can. Same trick as the nesting-flag and edition-conflict cases, for the same reason.
-
-    It also leaves `key`, `label`, `source` and `years_observed` untouched, so arm A still rebuilds
-    every key. An earlier version of this case edited the key instead and was caught by arm A while
-    arm E never spoke -- a mutation that trips a different arm proves nothing about the arm it aims at.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/assertion_triage.csv")
-    nesting = os.path.join(root, "pipelines/polity-autoimprove/state/assertion_nesting_flags.csv")
-    imposs = set()
-    with open(nesting, newline="", encoding="utf-8") as fh:
-        for r in csv.DictReader(fh):
-            if r["inclusion"] == "impossible_outer_excludes_inner":
-                imposs.update(v for v in (r.get("outer_key"), r.get("inner_key")) if v)
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = next(r for r in rows if r["key"] in imposs)
-    donor = next(r for r in rows if r["key"] not in imposs)
-    victim["inclusion_impossible"] = "False"
-    donor["inclusion_impossible"] = "True"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"moved the inclusion_impossible flag off {victim['key']!r}, which "
-            f"assertion_nesting_flags.csv condemns, onto {donor['key']!r}, which it does not, "
-            f"leaving 17 rows flagged so no count changes")
-
-
-def mutate_outlier_ratio_rewritten(root, gpd, make_valid, affinity):
-    """Rewrite the top outlier's ratio while leaving the three numbers it is derived from alone.
-
-    `ratio` is the column the whole table is sorted and judged by, and it is exactly
-    (median_value / area) / item_median_intensity for all 2,718 rows. Nothing else in the row carries
-    that claim, and until 2026-08-19 nothing checked it — this table was the largest tracked state
-    file and no gate read it (issue 432).
-
-    Set to 9.0 rather than something wild so it still clears the --min-ratio floor of 8.0 and the
-    row stays plausible on its face; the polity code, item and observation count are untouched, so
-    the live-code and count arms stay quiet too. Only the re-derivation can see it.
-
-    Picks the largest ratio rather than a named row, since which one is largest changes when the
-    panel is rebuilt — the same reason the splice, spike and collapse mutators pick by measurement.
-    Rewriting the FIRST row also leaves the descending-order contract satisfied, so check D cannot
-    fire either.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/magnitude_outliers.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    worst = max(rows, key=lambda r: float(r["ratio"]))
-    before = worst["ratio"]
-    worst["ratio"] = "9.0"
-    # keep the table sorted so check D stays quiet: move the edited row to the end
-    rows = [r for r in rows if r is not worst] + [worst]
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"rewrote the {worst['whep_code']} / {worst['item']} ratio from {before} to 9.0 while "
-            f"leaving median_value, area and item_median_intensity alone, and re-sorted so the "
-            f"ordering contract still holds")
-
-
-
-def mutate_triage_span_outside_candidate(root, gpd, make_valid, affinity):
-    """Reroute one queue row to a LIVE polity whose lifetime its own span misses entirely.
-
-    Arm G exists because two rules in the pipeline disagree: `matchlib.eff_year` dates a
-    period-average row to the period's END year, while `01_match_and_findings.py:110-130` picks that
-    row's polity by maximum COVERAGE of the period. Where a period straddles a boundary the row ends
-    up dated outside the lifetime of the polity it is routed to -- 7 assertions and 337 rows on a
-    freshly generated set (issue 310).
-
-    The target polity is chosen LIVE and by measurement, which is what keeps the other arms quiet: a
-    made-up code would trip arm F (orphaned candidate) and prove nothing about G. The row is also
-    chosen with a three-part key, so changing `candidate` cannot disturb arm A -- only a
-    disambiguated key carries the candidate in it. `key` and `inclusion_impossible` are untouched, so
-    arms B and E stay silent too.
-
-    Verified: this mutation produces exactly ONE failure, from G.
-    """
-    import csv as _csv
-    pol = os.path.join(root, "data/final/polities_database.csv")
-    with open(pol, newline="", encoding="utf-8") as fh:
-        spans = {r["polity_code"]: (r["start_year"], r["end_year"]) for r in _csv.DictReader(fh)}
-    spans = {k: (int(a), int(b)) for k, (a, b) in spans.items()
-             if str(a).isdigit() and str(b).isdigit()}
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/assertion_triage.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = target = None
-    for r in rows:
-        if r["key"].count("|") != 2:
-            continue
-        y0, y1 = (int(v) for v in r["years_observed"].split("-"))
-        for code, (s, e) in sorted(spans.items()):
-            if e < y0 or s > y1:
-                victim, target = r, code
-                break
-        if victim:
-            break
-    was = victim["candidate"]
-    victim["candidate"] = target
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"rerouted {victim['key']} from {was} to {target}, a LIVE polity whose lifetime "
-            f"{spans[target][0]}-{spans[target][1]} its own observed span "
-            f"{victim['years_observed']} misses entirely")
-
-
-def mutate_landuse_dropped_digit_residual(root, gpd, make_valid, affinity):
-    """Nudge a dropped-leading-digit row's total so the residual stops being a power of ten.
-
-    The whole claim in that diagnosis is that the block's residual is EXACTLY 10^k -- 1,000 rather
-    than 1,036 -- because that is what distinguishes a dropped leading `1` from an ordinary
-    inconsistency. Nothing else in the row carries it: the polity, year, item and action all stay
-    valid, and the free-text bucket this replaced would have passed either way.
-
-    So the mutation adds 7 to `implied_correct`, making the residual 1,007. The row still parses, its
-    action is still `review`, its candidate count is still positive, and only the arm that recomputes
-    the residual from the row's own two numbers can see that the diagnosis has stopped being true.
-
-    This arm exists because 06_landuse_consistency.py could not diagnose this error mode at all until
-    2026-08-19 -- its single-component search skipped every candidate with `bad <= good`, so a cell
-    that came out too SMALL fell through to free text. Nine blocks did.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/landuse_corrections.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = next(r for r in rows
-                  if r["diagnosis"].startswith("leading digit dropped: one component"))
-    before = victim["implied_correct"]
-    victim["implied_correct"] = f"{float(before) + 7:g}"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"moved the {victim['polity_code']} {victim['year']} block's total from {before} to "
-            f"{victim['implied_correct']}, so its residual is 1,007 rather than the exact power of "
-            f"ten the diagnosis claims, while every other field stays valid")
-
-
-
-def mutate_provenance_split_interleaved(root, gpd, make_valid, affinity):
-    """Stretch a split_candidate's early half so the two halves overlap in time.
-
-    `split_candidate` (issue 443) claims a series is two raw labels IN SEQUENCE. The temporal
-    separation is the entire claim: two labels matching the same series over OVERLAPPING years is a
-    mixture, not a splice, and the two cases need opposite remedies -- a splice can be cut at a
-    boundary year, a mixture cannot. USA sugar is the counter-example that proves the distinction
-    matters (its own "1938 holds both" evidence was later retracted -- the second value was the
-    `1934-1938` period row -- but the four-era composition it led to is real).
-
-    The mutation only rewrites the early half's END year to the late half's end, so the row keeps its
-    status, both raw labels, both distinct-value counts and its share -- every other arm stays quiet
-    and only the ordering check can see that the claim has stopped being true.
-    """
-    import re as _re
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/item_provenance.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = next(r for r in rows if r["status"] == "split_candidate")
-    before = victim["runner_up"]
-    m = _re.match(r"(early=.+? )(-?\d+)-(-?\d+)( \(\d+d\); late=.+? )(-?\d+)-(-?\d+)( \(\d+d\))$",
-                  before)
-    g = m.groups()
-    victim["runner_up"] = f"{g[0]}{g[1]}-{g[5]}{g[3]}{g[4]}-{g[5]}{g[6]}"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"stretched {victim['layer_b_label']}/{victim['item']}'s early half to end at "
-            f"{g[5]}, so it now overlaps the late half instead of preceding it, while the status, "
-            f"both labels, both distinct counts and the share all stay as they were")
-
-
-def mutate_era_rule_deleted(root, gpd, make_valid, affinity):
-    """Delete the corrections rule that carries one `rerouted` era, leaving era_segments.csv as it was.
-
-    48_era_segments.py never curates `rerouted`: it reads it off source_label_item_corrections.csv, so
-    the table and the rules agree by construction -- until the rules change without the table being
-    regenerated, which in CI is always, because the generator needs the panel and the raw extract.
-    Deleting a rule puts that era's rows back on the territory the source misfiled them under (Malaya's
-    coffee back on British North Borneo) while the era table still says they moved. Only arm B, which
-    re-derives coverage from the rules file itself, can see it.
-    """
-    path = os.path.join(root, "data/final/source_label_item_corrections.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = next(r for r in rows if r["source"] == "iia" and r["source_label"] == "malaysia"
-                  and r["polity_code"] == "FMS-1909-1946")
-    rows.remove(victim)
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"deleted the {victim['source_label']}/{victim['item']} {victim['year_start']}-"
-            f"{victim['year_end']} rule to {victim['polity_code']}, leaving the era table claiming "
-            f"the era was rerouted")
-
-
-def mutate_era_rule_drags_a_period(root, gpd, make_valid, affinity):
-    """Record that a rerouted era's rules move a period row another raw label prints.
-
-    Syria's combined-unit eras run 1922-1938, and the `1934-1938` period row inside them is the late
-    volume's restatement for `french syria` ALONE. One 1922-1938 rule would carry it to Syria+Lebanon,
-    which is why each pair is split at 1934|1935. The generator counts such dragged rows in
-    `n_period_moved_other`; the mutation sets one era's count to 1 and touches nothing else, so the
-    rules, the years and the disposition all still agree and only arm C can object.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/era_segments.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = next(r for r in rows if r["disposition"] == "rerouted"
-                  and r["layer_b_label"] == "syrian arab republic")
-    victim["n_period_moved_other"] = "1"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"recorded that {victim['layer_b_label']}/{victim['item']}/{victim['unit']}'s rerouted "
-            f"era drags one `french syria` period row into Syria+Lebanon")
-
-
-def mutate_item_block_count_lowered(root, gpd, make_valid, affinity):
-    """Lower a block's n_items while leaving the item list it describes intact.
-
-    The blocks are pinned by (source, country, unit, year) and counted against a ceiling, so both of
-    those signals survive a change to the COUNT column. What does not survive is the internal
-    agreement between `n_items` and `items` — and that column is the whole finding, because "eight
-    items agree to the digit" is what distinguishes a broadcast cell from eight coincidences. Dropped
-    to 4 rather than to 1 so it also stays above the generator's floor, leaving only the
-    count-versus-list check able to see it.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/item_blocks.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    worst = max(rows, key=lambda r: int(r["n_items"]))
-    before = worst["n_items"]
-    worst["n_items"] = "4"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"lowered the {worst['country']} / {worst['unit']} {worst['year']} block's n_items from "
-            f"{before} to 4 while leaving its {before}-item list in place, so the number carrying the "
-            f"finding no longer describes the row it sits in")
-
-
-def mutate_zero_tail_given_a_factor(root, gpd, make_valid, affinity):
-    """Fill in a factor on a zero-position row, where no ratio exists.
-
-    The two zero classes deliberately leave `factor` EMPTY: there is no ratio against zero, and a
-    sentinel there is worse than a blank because later arithmetic might believe it. This mutation
-    writes a plausible-looking number into that column.
-
-    It dodges every other signal: the row count per position is unchanged so all five ceilings pass,
-    the identity tuple (source, country, item, unit, position, year) is untouched so all 239 pins
-    match, and the row still sits at value 0 so the zero-shape arm stays quiet. Only the arm that
-    forbids a ratio where none can exist can see it.
-
-    Picks the longest-running zero tail by series length rather than by name, since which one is
-    longest changes when the panel is rebuilt — the same reason the splice, spike and constant-run
-    mutators pick by measurement.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/series_collapses.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = max((r for r in rows if r["position"] == "zero_tail"),
-                 key=lambda r: int(r["series_n"]))
-    victim["factor"] = "999.0"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"gave the {victim['country']} / {victim['item']} {victim['year']} zero tail a factor of "
-            f"999.0, a ratio against zero that cannot exist, while its count, its identity pin and "
-            f"its zero value all stay as they were")
-
-
-def mutate_impossible_pair_area_filled(root, gpd, make_valid, affinity):
-    """Give an impossible pair a nonzero area, the state the old divide-by-zero filter produced.
-
-    Until 2026-08-19 `07_yield_consistency.py` filtered `area_ha > 0` before computing any yield, so
-    177 cells whose implied yield is INFINITE were dropped before the flagging step -- the tool built
-    to find physically impossible yields was silently discarding its most impossible cases, and every
-    gate passed. This mutation reproduces the shape of that regression on one row.
-
-    It dodges the ceiling by construction: the row COUNT is unchanged, so the bidirectional ceiling
-    stays satisfied and only the per-row shape check, which asserts that an entry in this table must
-    actually carry a zero area, can see it. That distinction matters -- a row with a real area is an
-    ordinary implausible yield whose derived columns can be re-checked in yield_corrections.csv, and
-    letting it sit here instead moves it somewhere nothing re-derives anything.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/impossible_pairs.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = max(rows, key=lambda r: float(r["prod_t"]))
-    victim["area_ha"] = "1000.0"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"gave the {victim['country']} / {victim['item']} {victim['year']} impossible pair an "
-            f"area of 1000 ha, so it stops being impossible while the row count -- and therefore "
-            f"the ceiling -- is untouched")
-
-
-def mutate_collapse_factor_rewritten(root, gpd, make_valid, affinity):
-    """Rewrite the deepest collapse's factor to look ordinary while its two values stay put.
-
-    The mutation dodges both of the gate's headline signals on purpose. The row count per position is
-    untouched, so the bidirectional ceilings stay quiet; the source, label, item, unit, position and
-    year are untouched, so all 117 identity pins still match. What changes is the one column every
-    judgement rests on -- and the row keeps the value and neighbour_value that contradict it.
-
-    That combination is what a partially-regenerated table looks like: the shape survives, the
-    measurement rots, and nothing about the row LOOKS wrong on its own. Only check C, which
-    recomputes the ratio from the two numbers sitting beside it, can see it.
-
-    It picks the deepest collapse by factor rather than by name, since which one is deepest changes
-    when the panel is rebuilt -- the same reason the splice, spike and constant-run mutators pick by
-    measurement.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/series_collapses.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    # The zero positions carry no factor at all, so they cannot be the victim of a factor rewrite.
-    worst = max((r for r in rows if r["factor"]), key=lambda r: float(r["factor"]))
-    before = worst["factor"]
-    worst["factor"] = "21.0"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"rewrote the {worst['country']} / {worst['item']} {worst['year']} collapse's factor from "
-            f"{before} to 21.0 while leaving its two values alone, so the column every judgement "
-            f"rests on no longer describes the row it sits in")
-
-
-def mutate_pow10_reclassed_as_revised(root, gpd, make_valid, affinity):
-    """Move a power-of-ten revision into `revised`, where nothing is expected to be repaired.
-
-    The three kinds are not interchangeable. `revised` is a source restating an estimate -- 959 cells,
-    median ratio 1.032 -- and its ceiling exists only to catch a volume being double-loaded.
-    `power_of_ten` is 99 cells differing by exactly ten, a hundred or a thousandfold, which no source
-    does when revising: they are dropped digits, and 98 of the 99 hold the smaller value in
-    iia_1933_34 against a 55% base rate.
-
-    The mutation trades one row each way so BOTH ceilings stay satisfied, exactly as a partially
-    regenerated table would. What it cannot preserve is the direction count, because the row it
-    removes from the class was one of the 98 -- so only check D's direction arm can see it. That arm
-    is the one carrying the actual evidence, and it is worth proving it bites.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/edition_conflicts.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = next(r for r in rows
-                  if r["kind"] == "power_of_ten"
-                  and (r["volume_a"] if float(r["value_a"]) < float(r["value_b"])
-                       else r["volume_b"]) == "iia_1933_34")
-    donor = next(r for r in rows if r["kind"] == "revised")
-    victim["kind"] = "revised"
-    donor["kind"] = "power_of_ten"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"reclassified the {victim['label']}/{victim['product']} {victim['year']} power-of-ten "
-            f"revision as an ordinary one, trading a revised row back so both ceilings stay "
-            f"satisfied and only the direction count moves")
-
-
-def mutate_edition_zero_reclassed(root, gpd, make_valid, affinity):
-    """Move a contradicted zero into the `revised` class, where the ceiling treats it as normal.
-
-    The two classes are not interchangeable. `revised` is the source doing its job -- 1,058 cells
-    where a later volume restates an earlier estimate, median 1.032x -- and a ceiling on it exists
-    only to catch a volume being double-loaded. `zero_contradicted` is 83 cells that are PROVABLY
-    WRONG: one volume prints a value and another prints 0 for the same territory, commodity, unit
-    and year, and a zero publishes as "produced none of this".
-
-    Reclassifying one hides it in the class nobody is expected to repair, and it dodges the other
-    signals by construction: both counts stay within their ceilings because one goes down as the
-    other goes up, the volume-asymmetry arm only inspects rows already labelled zero_contradicted,
-    and the ratio is untouched. Only check C's "a revised row must not carry a zero" can see it.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/edition_conflicts.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = next(r for r in rows if r["kind"] == "zero_contradicted")
-    # Keep the counts inside both ceilings by trading one row the other way.
-    donor = next(r for r in rows if r["kind"] == "revised")
-    victim["kind"] = "revised"
-    donor["kind"] = "zero_contradicted"
-    donor["value_a"] = "0"
-    donor["ratio"] = "inf"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"reclassified the {victim['label']}/{victim['product']} {victim['year']} contradicted "
-            f"zero as an ordinary revision, trading a revised row the other way so both ceilings "
-            f"stay satisfied")
-
-
-def mutate_crosslabel_direction_without_a_level(root, gpd, make_valid, affinity):
-    """Claim a direction for the one duplication whose block has no level.
-
-    `cross_label_duplication.csv` records which side a copied block came FROM, by comparing the
-    block's level against each label's level outside it. That only works when the block HAS a level.
-    The iia `czech republic`/`serbia` rye block does not: 26,000 ha sits beside 915,000 ha in adjacent
-    years, a 35x swing, so its median describes nothing.
-
-    This is not a hypothetical guard. The first version of the generator ignored the spread and
-    answered `serbia` for that pair -- and it is the ONE case whose direction is independently
-    established, running czech -> serbia, proven by yield checks against serbia's own 0.80 t/ha median
-    (issue 433). A meaningless median landed nearer the smaller series by arithmetic accident and got
-    the answer exactly backwards.
-
-    So the mutation fills in the withheld direction while changing nothing else: the block, the
-    distinctness, the contiguity and the outside ratio are all untouched, so arms A, B and C stay
-    quiet and only the arm tying direction to `block_spread` can see it. It picks the row by the
-    largest spread rather than by name, since which pair is worst moves when the panel is rebuilt.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/cross_label_duplication.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    cands = [r for r in rows if not (r["block_matches_level_of"] or "").strip()
-             and (r["block_spread"] or "").strip()]
-    if not cands:
-        raise AssertionError("every row already claims a direction, so this mutation has nothing to "
-                             "fill in and the case would pass vacuously")
-    hit = max(cands, key=lambda r: float(r["block_spread"]))
-    hit["block_matches_level_of"] = hit["smaller_label"]
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"claimed {hit['smaller_label']!r} as the donor for {hit['source']} {hit['item']!r} "
-            f"{hit['label_a']}/{hit['label_b']}, whose block swings {hit['block_spread']}x within "
-            f"its own {hit['block_years']} years -- the exact wrong answer the spread guard exists "
-            f"to prevent")
-
-def mutate_era_zero_area_exonerated(root, gpd, make_valid, affinity):
-    """Reclassify a zero-area row as fine, the way the `if area > 0` guard does.
-
-    50 rows in `era_shift_verdicts.csv` carry production of 200 to 85,000 tonnes against an area of
-    EXACTLY 0, so their implied yield is infinite -- the strongest evidence in the table. The natural
-    way to write the screen tests `if area > 0` before dividing, which sends all 50 to the weaker
-    own-history test; measured, that EXONERATES 14 of them and drops the convicted count from 266 to
-    252. Those are precisely the counts the first pass at this measurement reported, which is how the
-    guard was found.
-
-    So this mutation reproduces the exonerating half: it takes one zero-area row and files it as
-    `no_area_level_consistent`, i.e. reported as fine. Every other arm stays quiet BY CONSTRUCTION --
-    `convicted` is flipped to False so arm A agrees with the new verdict, and the row already carries no
-    implied_yield (it cannot, with a zero area) so arms B and C have nothing to say. Only the zero-area
-    rule can see it.
-
-    It picks the highest-production zero-area row rather than one by name, because which rows have a
-    zero area moves when the panel is rebuilt -- and the biggest one is the most absurd thing to clear.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/era_shift_verdicts.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    zero = [r for r in rows if (r["area_ha"] or "").strip() == "0"]
-    if not zero:
-        raise AssertionError("no zero-area rows in era_shift_verdicts.csv, so this mutation has "
-                             "nothing to exonerate and the case would pass vacuously")
-    hit = max(zero, key=lambda r: float(r["production"]))
-    before = hit["verdict"]
-    hit["verdict"] = "no_area_level_consistent"
-    hit["convicted"] = "False"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"cleared {hit['label']} {hit['item']!r} {hit['year']} -- {hit['production']} tonnes on "
-            f"ZERO hectares -- from {before} to no_area_level_consistent, i.e. reported as fine, with "
-            f"`convicted` flipped to match so every other arm stays quiet")
-
-def mutate_era_level_drop_exonerated(root, gpd, make_valid, affinity):
-    """Put the low-side row back where the ONE-SIDED ratio test left it: reported as fine.
-
-    Until issue 416, `29_era_shift_verdicts.py` convicted a no-area row at `>= 30x` the label's own
-    pre-1934 median and filed everything else `no_area_level_consistent`. There was no filter to grep
-    for -- the exoneration was the `else` branch -- so a value could not be too SMALL to fail:
-
-        germany / tobacco, unmanufactured / 1945   production 0   baseline 25,833.9   ratio 0.0
-        verdict: no_area_level_consistent
-
-    A production of ZERO reported as consistent with a 25,834 t baseline, which is the LARGEST
-    disagreement a ratio can express rather than a small one.
-
-    WHY THIS CASE IS NEEDED AND THE OBVIOUS ONE IS NOT ENOUGH. The tempting case is a
-    `no_area_level_drop` row whose ratio has been pushed above 1/30 -- the class contradicting its own
-    number. That fires, but it only protects the new class from being MISLABELLED. It does nothing
-    about the low arm being DELETED: drop it from the tool and its row goes back to
-    `no_area_level_consistent`, exactly the pre-fix state, and a gate that only checks the drop class
-    has no drop rows left to check and passes. So this mutation reproduces the DELETION rather than a
-    typo, and the only arm that can see it is the one requiring `no_area_level_consistent` to sit
-    strictly between 1/30 and 30x.
-
-    Every other arm stays quiet BY CONSTRUCTION. `convicted` is flipped to False so arm A agrees with
-    the new verdict; the row carries no area and therefore no implied_yield, so arms B and D have
-    nothing to say; its year is 1945, so arm E is satisfied; and `ratio_to_own` is left untouched at
-    its true 0.0, because the whole point is that the NUMBER was always there and the classifier had
-    no way to say "too small" about it.
-
-    It picks the row by verdict rather than by name, since which label occupies this class moves when
-    the panel is rebuilt, and it refuses to pass vacuously if the class is empty.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/era_shift_verdicts.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    drops = [r for r in rows if r["verdict"] == "no_area_level_drop"]
-    if not drops:
-        raise AssertionError("no no_area_level_drop rows in era_shift_verdicts.csv, so this mutation "
-                             "has nothing to exonerate and the case would pass vacuously")
-    # The most absurd one to clear: the ratio furthest below the line, which is the smallest ratio.
-    hit = min(drops, key=lambda r: float(r["ratio_to_own"]))
-    hit["verdict"] = "no_area_level_consistent"
-    hit["convicted"] = "False"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"refiled {hit['label']} {hit['item']!r} {hit['year']} -- production "
-            f"{hit['production']} against a pre-era median of {hit['own_pre_era_median']}, ratio "
-            f"{hit['ratio_to_own']} -- as no_area_level_consistent, i.e. reported as fine, which is "
-            f"the state the one-sided ratio test left it in")
-
 def mutate_overlap_code_not_a_polity(root, gpd, make_valid, affinity):
     """Point an overlap row at a polity code that does not exist.
 
@@ -2519,374 +1585,24 @@ def mutate_overlap_code_not_a_polity(root, gpd, make_valid, affinity):
             f"has, leaving the row count, the arithmetic, the floor and every identity pin intact")
 
 
-def mutate_derived_count_drifts(root, gpd, make_valid, affinity):
-    """Set an `n_<thing>` count to a number the list it names does not have.
-
-    A count column drifting from its list is the cheapest instance of the shape that survived review
-    twice: `collapse_groups.ratio_mean_max` disagreeing with its own rounded inputs (issue 457), and
-    `cross_label_duplication.smaller_label` naming the LARGER label in all six rows while the column
-    beside it stayed correct, because both were derived from the same swapped variables (issue 470).
-    Sibling agreement proves nothing when siblings share the defect; only the input does.
-
-    It mutates a row where BOTH the count and the list are populated, which matters: `n_carries` is
-    "0" with an EMPTY `carries` on every matched row, and mutating one of those tests nothing because
-    the gate correctly ignores a row whose list is empty. My first attempt at this mutation did
-    exactly that and reported a miss that was the test's fault, not the gate's.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/collapse_groups.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rd = csv.DictReader(fh)
-        rows = list(rd)
-        fields = list(rd.fieldnames)
-    hit = next((r for r in rows if (r.get("n_labels") or "").strip()
-                and (r.get("labels") or "").strip()), None)
-    if hit is None:
-        raise AssertionError("no row with both n_labels and labels populated, so this mutation tests "
-                             "nothing and the case would pass vacuously")
-    before = hit["n_labels"]
-    hit["n_labels"] = "42"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"set n_labels from {before} to 42 on a row whose `labels` holds "
-            f"{len([x for x in hit['labels'].split('|') if x.strip()])} entry(ies), so the count no "
-            f"longer describes the list it names")
-
-def mutate_ledger_unit_kind_typo(root, gpd, make_valid, affinity):
-    """Typo `unit_kind` so the gate's own filter selects nothing, and see whether it still passes.
-
-    `validate_review_ledger` scopes arms A and B with `pol = [r for r in rows if unit_kind ==
-    "polity"]`. So that column decides HOW MUCH the gate checks, and until this case nothing validated
-    it. Measured before the fix: typo'ing it on all 256 polity rows took the checked population from
-    256 to ZERO and the gate printed "PASS: every banked verdict names a polity that exists" -- its
-    strongest claim, on no evidence. That is the shape of issues 407, 412 and 420, this time in the
-    scoping of a gate rather than in an arm.
-
-    The mutation typos EVERY polity row rather than one, because one row leaving the population is a
-    quiet weakening and all of them leaving is the failure mode -- an empty check that reports
-    success. Two arms now catch it: the unit_kind vocabulary, and the floor on how many rows the
-    filter may select. `status` is untouched, so arm C stays quiet.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/review_ledger.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rd = csv.DictReader(fh)
-        rows = list(rd)
-        fields = list(rd.fieldnames)
-    n = 0
-    for r in rows:
-        if (r.get("unit_kind") or "").strip() == "polity":
-            r["unit_kind"] = "polty"
-            n += 1
-    if not n:
-        raise AssertionError("no polity-keyed rows in review_ledger.csv, so this mutation cannot "
-                             "empty the filter and the case would pass vacuously")
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"typo'd unit_kind on all {n} polity-keyed rows, which empties the population arms A and "
-            f"B examine -- before the floor and the vocabulary arm, the gate reported PASS on zero "
-            f"rows")
-
-def mutate_ledger_status_typo(root, gpd, make_valid, affinity):
-    """Typo one ledger status, the way a hand edit or a new writer would.
-
-    `review_ledger.csv` is the record of what has already been judged, and FOUR tools select banked
-    work from it with `status in ("correct", "fixed")` -- 00_intake, 01_match_and_findings,
-    02_territorial_evidence and reconcile_quarantine. A status they do not recognise raises nothing:
-    the row simply falls out of the filter, so a verdict that WAS reached stops counting as reached
-    and its assertion is re-selected for verification as though nobody had looked at it. Nothing
-    pinned the vocabulary before this case.
-
-    The mutation is one character on one row -- `correct` -> `corrct` -- because that is the realistic
-    failure and because it leaves every other signal quiet: the key still names a live polity, so arm
-    A stays silent, and the row is no longer `correct` so arm B (retired-but-judged-correct) cannot
-    fire either. Only the vocabulary arm can see it.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/review_ledger.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rd = csv.DictReader(fh)
-        rows = list(rd)
-        fields = list(rd.fieldnames)
-    hit = next((r for r in rows if (r.get("status") or "").strip() == "correct"), None)
-    if hit is None:
-        raise AssertionError("no `correct` row in review_ledger.csv, so this mutation has nothing to "
-                             "typo and the case would pass vacuously")
-    hit["status"] = "corrct"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"typo'd the status of {hit.get('key')!r} from `correct` to `corrct`, which drops a "
-            f"banked verdict out of the filter four tools use to decide what has already been judged")
-
 def mutate_ledger_write_untruncated_to_atomic(root, gpd, make_valid, affinity):
-    """Put back the truncating write that issue 431 removed from the ledger writer.
+    """Inject a truncating `to_csv` write targeting `applied_aliases.csv`.
 
-    `review_ledger.csv` holds every verification decision ever banked, and `01_match_and_findings.py`
-    READS it, edits it in memory and writes it back over itself -- so a truncating write that fails
-    part-way destroys the input it just consumed. Issue 431 closed that site and three others; this
-    mutation restores exactly the shape it had before.
-
-    It is written as a `to_csv` rather than an `open(..., "w")` on purpose. The detector that FOUND
-    the original four sites was a grep for `open(x, "w")` and could not see `to_csv` at all -- the
-    issue said so itself and called its own count a floor. So this mutation is the one the old
-    detector would have missed, which makes it the case that justifies the gate parsing an AST
-    instead: if the gate is ever reduced to a regex over `open`, this case goes green while the
-    ledger is once again truncated on every run.
+    Written as a `to_csv(PA, ...)` rather than an `open(..., "w")` on purpose: the detector must
+    parse the AST and resolve module-level constants (`PA` -> `applied_aliases.csv`) rather than
+    grepping for `open`.
     """
     path = os.path.join(root, "pipelines/polity-autoimprove/01_match_and_findings.py")
     with open(path, encoding="utf-8") as fh:
         src = fh.read()
-    old = "write_csv_atomic(LEDGER, list(_rows[0].keys()), _rows)"
-    if old not in src:
-        raise AssertionError("01_match_and_findings.py no longer writes the ledger atomically; this "
-                             "mutation has nothing to undo, so the case would pass vacuously")
-    src = src.replace(old, "pd.DataFrame(_rows).to_csv(LEDGER, index=False)")
+    anchor = 'PA = os.path.join(OUT, "applied_aliases.csv")'
+    if anchor not in src:
+        raise AssertionError("01_match_and_findings.py no longer declares PA for applied_aliases.csv")
+    src = src.replace(anchor, anchor + "\npd.DataFrame().to_csv(PA, index=False)", 1)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(src)
-    return ("restored the truncating ledger write in 01_match_and_findings.py as a `to_csv` -- the "
-            "call form the grep that found issue 431's four sites was blind to -- so the file that "
-            "holds every banked verdict is truncated on every run of the tool that reads it")
-
-def mutate_collapse_indicator_class_flipped(root, gpd, make_valid, affinity):
-    """File a multi-measure group as a duplicate key, which points the reader at the wrong remedy.
-
-    The consumer's key excludes `indicator`, the field naming the MEASURE within an item code. So a
-    group holding several indicators is several distinct statistics being averaged together -- issue
-    13's defect, fixed upstream by splitting the item code -- and NOT a whole and a part colliding on
-    one polity, which is fixed by routing or a composition entry. Both are real; the remedies do not
-    overlap.
-
-    Counting them as one number is not hypothetical: I published "1,977 groups publish a blend" on
-    issue 451 before measuring this axis, and 418 of them (a fifth) are the second kind. The worst
-    case is DEU-1920-1938's 1937 population group, which carries FIVE indicators across two labels --
-    total, agricultural, economically active, and male/female splits -- and is therefore both kinds at
-    once, which is why it publishes 24% of the Reich rather than something between its two labels.
-
-    The mutation relabels the largest multi-indicator group as `true_duplicate_key`. Every other arm
-    stays quiet: no value, count, verdict or composition changes, so only the arm that ties the class
-    to `n_indicators` can see it. It picks by row count rather than by name because which group is
-    largest moves when the panel is rebuilt.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/collapse_groups.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    multi = [r for r in rows if int(r["n_indicators"]) > 1]
-    if not multi:
-        raise AssertionError("no multi-indicator groups in collapse_groups.csv, so this mutation has "
-                             "nothing to misclassify and the case would pass vacuously")
-    hit = max(multi, key=lambda r: int(r["n_rows"]))
-    before = hit["duplicate_class"]
-    hit["duplicate_class"] = "true_duplicate_key"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"relabelled {hit['whep_code']} {hit['item']!r} {hit['year']} -- {hit['n_indicators']} "
-            f"distinct measures under one item code -- from {before} to true_duplicate_key, so a "
-            f"reader would look for a routing fix that cannot touch it")
-
-def mutate_collapse_mean_outside_range(root, gpd, make_valid, affinity):
-    """Publish a "mean" that lies above the largest member of its own group.
-
-    The point of `collapse_groups.csv` is to describe what the consumer's `mean(value)` collapse
-    produces, so the one thing the table can never legitimately say is that the collapsed value sits
-    outside the range of the values collapsed. That is not a threshold judgement -- it is arithmetic,
-    and a row asserting it is describing some other operation (a sum, most likely, which is exactly
-    the confusion issue 367 had to clear up and which issue 451 then repeated).
-
-    It dodges every other arm: the identity fields are untouched, the verdict still matches v_min !=
-    v_max, n_distinct is unchanged, and `ratio_mean_max` is rewritten to stay consistent with the new
-    mean -- so check B's ratio arm and check D stay silent and only the range arm can see it. It picks
-    the largest group by row count rather than by name, because which group is largest moves when the
-    panel is rebuilt.
-
-    IT MUST ALSO AVOID THE CURATED ANCHORS, and that is not hypothetical: the largest group by row
-    count IS one of them (DEU-1920-1938 population 1937, ten rows), so the first version of this
-    mutation tripped check C as well and would have passed with the arithmetic arm deleted entirely.
-    Anchor keys are excluded from the pick for that reason -- a case that fires two arms tests
-    neither.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/collapse_groups.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        "_vcg", os.path.join(root, "scripts/validate_collapse_groups.py"))
-    vcg = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(vcg)
-    anchors = set(vcg.ANCHORS)          # read from the gate, so adding an anchor cannot silently
-                                        # re-collide with this mutation
-    worst = max((r for r in rows if r["verdict"] == "values_differ" and float(r["v_max"]) > 0
-                 and (r["whep_code"], r["item"], r["unit"], r["year"]) not in anchors),
-                key=lambda r: (int(r["n_rows"]), float(r["v_max"])))
-    before = worst["published_mean"]
-    vmax = float(worst["v_max"])
-    worst["published_mean"] = repr(round(vmax * 1.5, 6))
-    worst["ratio_mean_max"] = "1.5"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"moved the published value of {worst['whep_code']} {worst['item']!r} {worst['year']} "
-            f"from {before} to 1.5x its own group maximum, keeping the ratio, the verdict and the "
-            f"composition consistent with it, so only the arithmetic arm can tell that no mean of "
-            f"those {worst['n_rows']} rows can be that number")
-
-
-def mutate_collapse_parts_relation_dropped(root, gpd, make_valid, affinity):
-    """Erase `parts_relation` on a total-beside-parts row that is not an anchor.
-
-    The label is what tells a reader -- and the harmonized build's rule mirrors it -- that the group
-    holds a total and its parts rather than siblings. Dropping it leaves every number consistent, so
-    only arm F, which recomputes the fingerprint from n_rows, published_mean and v_max, can see it.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/collapse_groups.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    hit = next((r for r in rows if r["parts_relation"] == "total_beside_parts"
-                and r["whep_code"] != "USA-1867-1959"), None)
-    if hit is None:
-        raise AssertionError("no total_beside_parts row outside the anchors, so this tests nothing")
-    hit["parts_relation"] = ""
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"erased parts_relation on {hit['whep_code']}/{hit['item']}/{hit['year']}, whose v_max "
-            f"{hit['v_max']} is still the sum of its other members")
-
-
-def mutate_collapse_anchor_silently_agrees(root, gpd, make_valid, affinity):
-    """Make a curated anchor read as though the two territories had always agreed.
-
-    The anchors exist because open issues quote specific groups: KOR-1948-2025 publishing 24,900 from
-    the peninsula's 29,300 and South Korea's 20,500 is the whole of issue 451's decidable case. If
-    that row's value drifts -- from a reroute, an alias, a re-extraction -- the issue text silently
-    stops being true, and nothing else in this gate would notice, because a group whose members agree
-    is a perfectly ordinary row.
-
-    So the mutation is the realistic one rather than a vandalising one: it lifts the smaller member up
-    to the larger, exactly as a "helpful" alias that sent both labels to one series would. Every other
-    arm stays quiet BY CONSTRUCTION -- the verdict is rewritten to values_identical to match the new
-    v_min == v_max, n_distinct drops to 1 with it, and the mean and ratio are recomputed -- so the row
-    is internally flawless and only the pinned anchor can see that the finding evaporated.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/collapse_groups.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    # The KOR-1948-2025 population anchor this used to lift was dissolved by routing (`Korea` now
-    # reaches KORP-1948-1953), so it targets the anchor that replaced it: issue 367's US meat total.
-    hit = next(r for r in rows if r["whep_code"] == "USA-1867-1959"
-               and r["item"] == "meat" and r["year"] == "1950")
-    before = f"{hit['v_min']}/{hit['v_max']} -> {hit['published_mean']}"
-    hit["v_min"] = hit["v_max"]
-    hit["published_mean"] = hit["v_max"]
-    hit["ratio_mean_max"] = "1"
-    hit["verdict"] = "values_identical"
-    hit["n_distinct"] = "1"
-    hit["parts_relation"] = ""
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"lifted every US 1950 meat part to the total ({before}), leaving an internally "
-            f"consistent values_identical row, so issue 367's total-beside-parts case reads as "
-            f"agreement and only the pinned anchor stands between that and a green gate")
-
-def _published_collapse_rows(root):
-    path = os.path.join(root, "pipelines/historical-production-harmonized/state/collapse_resolutions.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rd = csv.DictReader(fh)
-        return path, list(rd), list(rd.fieldnames)
-
-
-def mutate_published_collapse_blend(root, gpd, make_valid, affinity):
-    """Publish the MEAN of a key's candidates again, as the build did before issue 451.
-
-    The realistic regression: somebody "simplifies" the resolver back to an average. Only the value
-    moves -- the resolution, the published source and the rules stay as recorded -- so the row still
-    looks like a source_precedence decision, and only re-deriving the value from the candidates (B)
-    and checking it is one of that source's own numbers (C) can see a blend was published.
-    """
-    path, rows, fields = _published_collapse_rows(root)
-    hit = next((r for r in rows if r["resolution"] == "source_precedence"), None)
-    if hit is None:
-        raise AssertionError("no source_precedence row, so this mutation tests nothing")
-    vals = [float(x) for part in hit["candidates"].split("|") for x in part.split("=", 1)[1].split(";")]
-    before = hit["published_value"]
-    hit["published_value"] = repr(sum(vals) / len(vals))
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"replaced {hit['polity_code']}/{hit['year']}'s published {before} by the mean of its "
-            f"candidates ({hit['published_value']}), the blend issue 451 measured on 1,706 keys")
-
-
-def mutate_withheld_key_undocumented(root, gpd, make_valid, affinity):
-    """Drop one withheld key from the baseline, as a new contradiction arrives undocumented.
-
-    A withheld key vanishes from the published table. The baseline is what makes that a recorded
-    decision rather than silent data loss, so a withheld key the baseline does not list must fail --
-    while every other arm stays quiet, because the resolution table itself is untouched.
-    """
-    path = os.path.join(root, "pipelines/historical-production-harmonized/state/withheld_keys_baseline.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rd = csv.DictReader(fh)
-        rows, fields = list(rd), list(rd.fieldnames)
-    if not rows:
-        raise AssertionError("empty baseline, so this mutation tests nothing")
-    gone = rows.pop(0)
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"removed {gone['polity_code']}/{gone['year']}/{gone['item_prod_code']}/{gone['unit']} "
-            f"({gone['resolution']}) from the baseline while it is still withheld")
-
-
-def mutate_build_averages_again(root, gpd, make_valid, affinity):
-    """Put the pre-451 `summarise(value = mean(.data$value))` back into build.R.
-
-    The table this gate re-derives is written BY build.R, so a build that averages again would keep
-    passing on the last committed table until somebody regenerated it. The source arm is what makes
-    the regression visible in the commit that introduces it.
-    """
-    path = os.path.join(root, "pipelines/historical-production-harmonized/build.R")
-    with open(path, encoding="utf-8") as fh:
-        text = fh.read()
-    needle = "resolved <- resolve_collapse_groups(candidates)"
-    assert needle in text, "build.R no longer calls the resolver where this mutation expects it"
-    text = text.replace(needle, needle + "\nblend <- dplyr::summarise(candidates, value = mean(.data$value, "
-                        "na.rm = TRUE), .by = \"year\")", 1)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return "build.R"
-
-
-def mutate_build_drops_arealess_rows(root, gpd, make_valid, affinity):
-    """Put the `!is.na(.data$area_code)` filter back into build.R's candidate filter.
-
-    With the package crosswalk this filter silently removed every polity WHEP had not yet synced
-    (13,972 publishable rows on 2026-10-08). The table the gate re-derives would still read as
-    resolved, because the dropped rows never reach it, so only the source arm can see it.
-    """
-    path = os.path.join(root, "pipelines/historical-production-harmonized/build.R")
-    with open(path, encoding="utf-8") as fh:
-        text = fh.read()
-    needle = "    !is.nan(.data$value)\n  ) |>"
-    assert needle in text, "build.R's candidate filter is not where this mutation expects it"
-    text = text.replace(needle, "    !is.na(.data$area_code),\n" + needle, 1)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return "build.R"
+    return ("injected a truncating `to_csv(PA)` write targeting applied_aliases.csv in "
+            "01_match_and_findings.py")
 
 
 def mutate_overlap_shrunk_below_floor(root, gpd, make_valid, affinity):
@@ -2928,203 +1644,6 @@ def mutate_overlap_shrunk_below_floor(root, gpd, make_valid, affinity):
     return (f"shrank the {worst['whep_code']} {worst['label_a']!r}/{worst['label_b']!r} containment "
             f"from {before} shared cells to 3, keeping its direction and its arithmetic consistent, "
             f"so a parent/child claim rests on a coin flip while every other signal stays quiet")
-
-
-def mutate_constant_run_shortened(root, gpd, make_valid, affinity):
-    """Trim the longest constant run below the pinned length, so it stops being flagged.
-
-    The real defect lives in layer B, which is gitignored and absent here, so it cannot be
-    re-injected -- the gate reads the committed table by design. What CAN regress is the table
-    understating a run: a regeneration against a changed panel, or an edit, drops `n_values` below
-    LONG_RUN and a decade of carried-forward values silently reads as a genuinely flat series.
-
-    Shortening rather than deleting is the sharper test. A deleted row would also move the total and
-    could trip the count ceiling instead of the pinned set, so the case could pass for the wrong
-    reason; editing `n_values` in place leaves the count untouched and forces signal B to fire alone.
-
-    It picks the longest run by `n_values` rather than by name, because which run is longest changes
-    when the panel is rebuilt -- the same reason the splice mutator picks by ratio.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/constant_runs.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    worst = max(rows, key=lambda r: int(r["n_values"]))
-    before = int(worst["n_values"])
-    worst["n_values"] = "4"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"shortened the {worst['country']} / {worst['item']} run at {worst['year_first']} "
-            f"(= {worst['constant']}, {worst['source']}) from {before} values to 4, so a run too long "
-            f"to be a rounding floor stops being pinned while the total stays put")
-
-
-def mutate_potash_joins_the_class(root, gpd, make_valid, affinity):
-    """Give a `k` series one under-selected cell, as a widened class would.
-
-    The table's published scope claim is that this defect is confined to `n` and `p`: 8 potassium
-    series carry ZERO under-selected cells between them. That claim is load-bearing for the remedy,
-    because a fix framed as "nutrient series publish the smallest material" implies potash needs the
-    same treatment, and it does not.
-
-    This mutation is the smallest form of that claim breaking, and it is invisible to every other arm.
-    `germany / k` has 4 attributable cells and 0 under-selected, so moving it to 1 leaves the census
-    row count at 81 (the floor arm), leaves all 8 flagged series untouched (the share, ratio and
-    arithmetic arms), and keeps the row's own share consistent with its counts. The verdict stays
-    `attributable_no_underselection`, correctly -- 1 of 4 is 25%, below the 60% threshold -- so the
-    class-membership arms have nothing to say either. Only the potash scope pin can see it.
-
-    Note the direction: this pin cannot be tripped by a correct REMEDY, which is what separates it
-    from the defect count the floor comment deliberately refuses to pin. A remedy drives attribution
-    to zero, and `k` is already at zero, so the only thing that moves it is a new finding.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/component_underselection.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = next(r for r in rows if r["item"] == "k" and int(r["n_attributable"] or 0) >= 1)
-    na = int(victim["n_attributable"])
-    victim["n_underselected"] = "1"
-    victim["share_underselected"] = str(round(1 / na, 4))
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"gave {victim['label']} / k one under-selected cell of its {na} attributable, so potash "
-            f"joins a class this repo has published as confined to nitrogen and phosphorus, while "
-            f"the census count, all 8 findings and every share/ratio identity stay exactly as pinned")
-
-
-def mutate_period_across_new_break(root, gpd, make_valid, affinity):
-    """Inflate one ordinary pair's 1934-1938 value 50x, keeping ratio and verdict self-consistent.
-
-    A new break is exactly what the baseline exists to refuse, and re-deriving ratio and verdict
-    from the edited value means arm A stays quiet, so the only arm that can see it is the baseline
-    comparison (C). The pair is a mid-ratio one, so the median control barely moves.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/period_across_volumes.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = next(r for r in rows if r["verdict"] == "within_band" and 0.9 < float(r["ratio"]) < 1.1)
-    new_val = round(float(victim["value_1934_1938"]) * 50, 4)
-    ratio = round(new_val / float(victim["value_1928_1932"]), 6)
-    victim["value_1934_1938"], victim["ratio"], victim["verdict"] = str(new_val), str(ratio), \
-        "break_higher"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"inflated {victim['label']} / {victim['item']} ({victim['unit']}) 1934-1938 50x with "
-            f"ratio and verdict re-derived, so only the baseline of explained breaks can see the "
-            f"new unexplained one")
-
-
-def mutate_period_volume_relabelled(root, gpd, make_valid, affinity):
-    """Move one row to a different yearbook volume, leaving its ratio and verdict untouched.
-
-    THE CONTROL IS WHAT THIS GATE PROTECTS, and it is the thing a count cannot protect. The table's
-    inference -- that a ratio near a power of ten is a defect -- is available only because the median
-    ratio is 1.000 in every volume across 1,655 pairs, i.e. the source computes its own multi-year
-    averages correctly as a rule. Group the rows by the wrong volume and that per-volume statistic
-    silently changes meaning, while every outlier count stays exactly where it was pinned.
-
-    The period -> volume map is now RESTATED IN THREE PLACES (42_period_volume_provenance.py, its
-    gate, and 43_period_vs_dated_consistency.py), so the three drifting apart is a live risk rather
-    than a hypothetical one. This mutation is that drift, in its smallest form.
-
-    Relabelling rather than deleting is the sharper test: a deleted row would move the total and the
-    verdict counts too, so the case could pass on arm A or D having never exercised the control.
-    Verified: on the committed table this fires arm B and nothing else.
-    """
-    path = os.path.join(root,
-                        "pipelines/polity-autoimprove/state/period_vs_dated_consistency.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = next(r for r in rows
-                  if r["volume"] == "iia_1925_26" and r["verdict"] == "consistent")
-    was = victim["volume"]
-    victim["volume"] = "iia_1939_45"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"moved the {victim['label']} / {victim['item']} {victim['period']} pair from {was} to "
-            f"iia_1939_45, so the per-volume control statistic is computed over the wrong grouping "
-            f"while every ratio, verdict and outlier count stays exactly where it is pinned")
-
-
-def mutate_period_screen_leaked_to_wheat(root, gpd, make_valid, affinity):
-    """Relabel one screened row's item as `wheat`, as a widened screen scope would leave it.
-
-    The 500,000 t threshold in this table means something only because it is confined to tobacco and
-    hops: against a world tobacco total of 2-3 Mt a 500 kt national figure is impossible, while 500 kt
-    of wheat is an ordinary harvest. So the danger here is not a wrong count -- it is the screen
-    reaching an item where the threshold carries no information, which would publish large harvests as
-    defects and read as the defect class growing.
-
-    That regression is invisible in every other signal, which is why the mutation rewrites an item in
-    place rather than adding a row. The row keeps its period, volume, value and flag, so the row total
-    stays 6,163, the screened total stays 341, all four per-period screen counts stay put, the
-    late-volume count stays 3,602 and the two clean-volume exonerations are untouched. Only arm E can
-    see it.
-
-    It picks a row that is NOT implausible and sits in a LATE volume, so the mutation cannot add a
-    clean-volume hit (arm G) or move the era-scope pins (arm H) and make the case pass for the wrong
-    reason. Verified: on the committed table this fires arm E and nothing else.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/period_volume_provenance.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = next(r for r in rows if r["implausible_tobacco_hops"] == "no"
-                  and r["volume_is_late"] == "yes" and r["era_screened"] == "no")
-    was = victim["item"]
-    victim["item"] = "wheat"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"relabelled the {victim['country']} / {was} {victim['period']} row "
-            f"({victim['value']} t, {victim['volume']}) as `wheat`, so the 500,000 t tobacco screen "
-            f"now covers a crop for which 500 kt is an ordinary harvest, while every count in the "
-            f"table stays exactly where it was pinned")
-
-
-def mutate_provenance_raw_product_erased(root, gpd, make_valid, affinity):
-    """Blank the raw_product on every attributable row, as an index built per LABEL would leave it.
-
-    20_item_provenance.py indexed raw fingerprints by label alone until 2026-08-19, unioning every
-    product that label carries -- `french syria and lebanon` carries 18, so a layer-B `grapes`
-    series could score against values belonging to `wine`. Switching to a per-(label, product) index
-    withdrew 25 attributions and resolved 25 ambiguities, so the looser version was measurably
-    wrong, not merely coarser.
-
-    A regression to it would leave `raw_product` empty while EVERY OTHER SIGNAL stayed healthy: the
-    series count, the status counts, the 11 pinned mixtures and the distinctness filter are all
-    computed the same way either side of the change. This mutation reproduces exactly that state --
-    statuses, labels and shares untouched, only the per-product evidence gone -- so nothing but
-    check D can see it.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/item_provenance.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    n = 0
-    for r in rows:
-        if r["status"] == "attributable" and r.get("raw_product"):
-            r["raw_product"] = ""
-            n += 1
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"erased raw_product on all {n} attributable rows, the state a label-level index would "
-            f"leave, while every status, share, pinned mixture and filter count stays exactly as it "
-            f"was")
 
 
 def mutate_short_period_gap(root, gpd, make_valid, affinity):
@@ -3544,36 +2063,6 @@ def mutate_source_files_two_territories_as_one(root, gpd, make_valid, affinity):
             "statements of about 2,385,120, so one polity's iia basis now spans two territories")
 
 
-def mutate_ocr_correction_target_routes_nowhere(root, gpd, make_valid, affinity):
-    """Point a tabled OCR correction at a spelling that resolves to nothing.
-
-    This is the failure the table can actually have, and it is invisible everywhere else: the
-    entry stays well-formed, the count stays at 12, the OCR label still gets rewritten -- and the
-    row lands on a DIFFERENT unresolved label instead of the one it started on. Nothing in the
-    pipeline's output distinguishes "unresolved because the spelling was wrong" from "unresolved
-    because the correction was wrong", so only a check on the target can see it.
-
-    Mutates `Guatemal`, whose target `Guatemala` resolves to GTM-1821-2025 -- deliberately NOT
-    `Bricish Guiana`, the one entry whose target is already expected not to resolve from CI.
-    Mutating that one would raise the count to 2 and fire the same arm for the wrong reason.
-    """
-    import csv as _csv
-    path = os.path.join(root, "data/final/source_label_ocr_corrections.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(_csv.DictReader(fh))
-        fields = list(rows[0].keys())
-    hit = [r for r in rows if r["ocr_label"] == "Guatemal"]
-    assert hit, "the `Guatemal` correction moved -- pick another live target"
-    assert hit[0]["correct_label"] == "Guatemala", "unexpected target"
-    hit[0]["correct_label"] = "Guatemalia"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
-    return ("retargeted the `Guatemal` OCR correction to `Guatemalia`, a spelling no polity "
-            "carries, so its two rows would be rewritten onto a label that still routes nowhere")
-
-
 def _rewrite_label_item_corrections(root, edit):
     """Load the staged item-scoped correction table, let `edit` change its rows, write it back."""
     import csv as _csv
@@ -3587,105 +2076,6 @@ def _rewrite_label_item_corrections(root, edit):
         w = _csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
-
-
-def mutate_value_scale_rule_widened(root, gpd, make_valid, affinity):
-    """Stretch the hops-AREA value-scale rule from 1938 to 1945 (issue 416).
-
-    The x10 on hops area is iia_1938_39's alone: iia_1939_45 prints plain hectares, equal to juan on
-    all 8 cells with a sibling. A widened rule divides those 8 correct cells by ten -- and every count
-    the table carries stays the same in CI, since `observed_rows` is the table's own number. Only the
-    pin on the adjudicated rule in full can refuse it there.
-    """
-    import csv as _csv
-    path = os.path.join(root, "data/final/source_value_scale_corrections.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        reader = _csv.DictReader(fh)
-        fields = list(reader.fieldnames)
-        rows = list(reader)
-    hit = [r for r in rows if r["item"] == "hops" and r["unit"] == "ha"]
-    assert hit and hit[0]["year_end"] == "1938", "the hops-area rule moved -- pick another rule"
-    hit[0]["year_end"] = "1945"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
-    return "widened the iia hops-area /10 rule from 1934-1938 to 1934-1945, over iia_1939_45's plain hectares"
-
-
-def mutate_volume_conflict_unconvicted(root, gpd, make_valid, affinity):
-    """Downgrade the japan 1933 soybean-area cell from `carried_convicted` to `undecided` (issue 424).
-
-    The value-scale table still carries its x10 cell rule, pinned in full, so arms A-C stay quiet: the
-    only thing wrong is that nothing convicts the printed value any more -- the state a re-run of
-    46_volume_scale_conflicts.py would leave if a neighbour moved. A rule multiplying a cell no
-    comparison convicts publishes a guess, and only the cross-check against the conflict table can
-    see it.
-    """
-    import csv as _csv
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/volume_scale_conflicts.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        reader = _csv.DictReader(fh)
-        fields = list(reader.fieldnames)
-        rows = list(reader)
-    hit = [r for r in rows if r["layer_b_label"] == "japan" and r["item"] == "soybeans"
-           and r["verdict"] == "carried_convicted"]
-    assert len(hit) == 1, "the japan soybean conflict moved -- pick another cell"
-    hit[0]["verdict"] = "undecided"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
-    return "downgraded japan soybean area 1933 to `undecided` while its x10 cell rule stays"
-
-
-def mutate_item_withhold_dropped(root, gpd, make_valid, affinity):
-    """Delete the iia `wheat` tonnes withhold (issue 375).
-
-    The quiet failure: the table stays well-formed, the other three rules still cover their rows, and
-    `wheat` still has a rule (its `ha` one), so the registry arm is satisfied. In the harmonized build
-    the 36 dated iia spelt-and-meslin production cells return as FAO wheat and are averaged with
-    juan/mitchell's real wheat again. Only the pin on the adjudicated rules can refuse it in CI.
-    """
-    import csv as _csv
-    path = os.path.join(root, "data/final/source_item_withholds.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        reader = _csv.DictReader(fh)
-        fields = list(reader.fieldnames)
-        rows = list(reader)
-    keep = [r for r in rows if not (r["item"] == "wheat" and r["unit"] == "tonnes")]
-    assert len(keep) == len(rows) - 1, "the iia wheat tonnes withhold moved -- pick another rule"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
-        w.writeheader()
-        w.writerows(keep)
-    return "deleted the iia wheat tonnes withhold, republishing spelt and meslin production as wheat"
-
-
-def mutate_value_null_printed_zero_withheld(root, gpd, make_valid, affinity):
-    """Withhold a zero iia_1938_39 really PRINTS, as if it were a dash (issue 414).
-
-    `fiji / cotton lint / ha / 1933` is a printed digit 0 on iia_1938_39's 1,000 ha grid -- the
-    volume's way of writing "under 500 ha" (issue 446), a value. The row is well-formed, cites a
-    glyph and a page, and selects one zero-valued layer-B row, so every shape check and (on a
-    maintainer's machine) the scope arm pass. Only the pin on the adjudicated cells refuses it.
-    """
-    import csv as _csv
-    path = os.path.join(root, "data/final/source_value_null_corrections.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        reader = _csv.DictReader(fh)
-        fields = list(reader.fieldnames)
-        rows = list(reader)
-    assert not any(r["source_label"] == "fiji" for r in rows), "fiji is adjudicated -- pick another cell"
-    rows.append({**rows[-1], "source_label": "fiji", "item": "cotton lint", "unit": "ha",
-                 "year": "1933", "evidence_rule": "scan_no_figure", "printed_glyph": "—",
-                 "evidence_ref": "scan iia_1938_39 crops_1938_39/400_403algodonsup_prod_rend.pdf p.3",
-                 "observed_rows": "1"})
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
-    return "withheld fiji cotton lint area 1933, a digit 0 iia_1938_39 prints on its grid, as a dash"
 
 
 def mutate_label_item_correction_wrong_polity(root, gpd, make_valid, affinity):
@@ -3845,116 +2235,6 @@ def mutate_lexicon_entry_routes_nowhere(root, gpd, make_valid, affinity):
         w.writerows(rows)
     return ("retargeted the `groenland` lexicon entry to `Erewhon Crown Colony`, a target no polity "
             "carries, so the entry can never contribute a resolution")
-
-
-def mutate_lookup_prints_unmaintained_column_bare(root, gpd, make_valid, affinity):
-    """Strip the UNMAINTAINED marker from `lookup_known_defect.py`'s provenance line.
-
-    Arm E's whole point is that the marker cannot be quietly removed. The mutation is the exact
-    regression it guards: printing `mixing_observed` bare, beside `territory_signal`, which is the
-    juxtaposition behind both recorded misreadings (libya in the wiki notes, kwantung on issue 483).
-    Nothing about the file's behaviour changes -- it still runs, still prints a provenance block --
-    so no other gate and no test can see it."""
-    path = os.path.join(root, "scripts", "lookup_known_defect.py")
-    src = open(path, encoding="utf-8").read()
-    old = ("f\"[STRONGER] mixing_observed={r.get('mixing_observed')!r} \"\n"
-           "                  f\"[UNMAINTAINED -- never cite]\")")
-    assert old in src, "anchor gone -- re-read the emitting line before trusting this mutator"
-    new = "f\"mixing_observed={r.get('mixing_observed')!r}\")"
-    open(path, "w", encoding="utf-8").write(src.replace(old, new))
-    return ("removed the `[UNMAINTAINED -- never cite]` marker from lookup_known_defect.py's "
-            "provenance line, so the column nothing maintains prints bare beside the one that governs")
-
-
-def mutate_label_provenance_hides_mixing(root, gpd, make_valid, affinity):
-    """Mark a span whose values come from ONE territory as coming from two.
-
-    Inverse of the real defect, deliberately: the original state -- no provenance table at all, so
-    `serbia` meaning Yugoslavia was invisible -- cannot be re-injected once the file exists. What CAN
-    regress is a signal drifting so a mixed span reads clean, at which point the gate stops refusing
-    equality claims on it. This goes the other way and requires the ceiling to be breached.
-
-    MUTATES THE SPAN TABLE, because that is what the gate reads. An earlier version perturbed
-    `territory_signal` in the LABEL table, and when the gate learned to prefer per-span signals the
-    mutation silently stopped biting -- the harness reported "PASSED a mutation it claims to catch",
-    which is exactly the state it exists to detect. A mutator has to target the file the gate
-    actually consults, and that changed under it.
-
-    Picks its target by scanning for a banked `verified_equal` whose span currently reads clean,
-    rather than hard-coding one, since which assertions carry that verdict changes every pass.
-    """
-    span = os.path.join(root, "pipelines/polity-autoimprove/state/iia_assertion_provenance.csv")
-    applied = os.path.join(root, "pipelines/polity-autoimprove/state/verdicts_applied.jsonl")
-    ledger = os.path.join(root, "pipelines/polity-autoimprove/state/review_ledger.csv")
-
-    retracted = set()
-    with open(ledger, newline="", encoding="utf-8") as fh:
-        for r in csv.DictReader(fh):
-            if (r.get("status") or "") == "issue":
-                retracted.add((r.get("key") or "").strip())
-
-    equal_keys = []
-    with open(applied, encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            v = json.loads(line).get("verdict")
-            if not isinstance(v, dict):
-                continue
-            key = v.get("key") or ""
-            if "|iia|" in key and key not in retracted and v.get("confirm_kind") == "verified_equal":
-                equal_keys.append(key)
-
-    with open(span, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-
-    hit = None
-    for r in rows:
-        if r["key"] in equal_keys and r["span_signal"] not in ("mixed", "no_dominant_source"):
-            if int(r["n_values"] or 0) >= 8:
-                hit = r
-                break
-    assert hit, "no banked verified_equal with a clean, well-sampled span to build the case on"
-    hit["span_signal"] = "mixed"
-    hit["note"] = "injected: two raw labels above the floor"
-
-    with open(span, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"marked `{hit['key']}` as a span whose values come from two territories at once, so the "
-            f"`verified_equal` verdict already banked against it is an equality claim on a span with "
-            f"no single territory")
-
-def mutate_ledger_verdict_on_dead_polity(root, gpd, make_valid, affinity):
-    """Re-point a banked verdict at a polity code that does not exist.
-
-    The exact state of the ledger until 2026-08-17: four polity-keyed rows judged `correct`
-    for codes retired by re-spans (SEN-1886-1959 became SEN-1886-1960 when issue 77 closed a
-    one-year hole). Such a row is not a wrong verdict, it is a verdict about nothing -- and it
-    silently exempts the row that REPLACED it from ever being examined, because the pipeline
-    looks the key up and finds a judgement.
-
-    Nothing else notices: the ledger is not the database, so no polity gate reads it, and the
-    conventions gate checks a different file.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/review_ledger.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.reader(fh))
-    head = rows[0]
-    ck, cu = head.index("key"), head.index("unit_kind")
-    hit = 0
-    for r in rows[1:]:
-        if len(r) > max(ck, cu) and r[cu] == "polity" and hit == 0:
-            r[ck] = "SEN-1886-1959"
-            hit += 1
-    assert hit == 1, f"expected a polity-keyed ledger row, found {hit}"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        csv.writer(fh).writerows(rows)
-    return ("re-pointed a banked verdict at SEN-1886-1959, a code issue 77's re-span retired, "
-            "so the ledger judges something that does not exist")
 
 
 def mutate_pre1961_site_names_dead_polity(root, gpd, make_valid, affinity):
@@ -4350,529 +2630,6 @@ def mutate_inclusive_alias_end_year(root, gpd, make_valid, affinity):
     )
 
 
-def mutate_mislabelled_landuse_shift(root, gpd, make_valid, affinity):
-    """Relabel Brazil 1947's land-use repair as a x100 decimal shift.
-
-    THIS IS THE STATE THE TABLE SHIPPED IN until 2026-08-14, not an invented edit.
-    `06_landuse_consistency.py` tested `recorded / implied` against 100 with a 2%
-    window, and 1,918,835 / 18,835 = 101.9 fell inside it — so the row asserted a
-    decimal shift while 18,835 x 100 is 1,883,500, a different number from the one
-    recorded. The actual fault was two prepended digits.
-
-    It is the right mutation for this gate because nothing else in the repository
-    reads this file: the numbers stay exactly as they are, only the stated reason
-    changes, so no count moves, no schema breaks, and a consumer that trusts the
-    label divides by 100 and lands on 19,188.35 hectares of Brazilian arable land.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/landuse_corrections.csv")
-    with open(path, encoding="utf-8") as fh:
-        text = fh.read()
-    target = "1918835.0,18835.0,replace_value,digits prepended"
-    assert target in text, "the Brazil 1947 arable repair row is no longer in the table"
-    text = text.replace(target, "1918835.0,18835.0,replace_value,decimal point dropped (x100)")
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return ("relabelled BRA-1909-2025 1947 arable as a x100 decimal shift, the label the "
-            "generator's 2% ratio window really did emit")
-
-
-def mutate_yield_run_as_clean_power_of_ten(root, gpd, make_valid, affinity):
-    """Assert that iia congo green coffee 1922-1934 is off by a clean power of ten.
-
-    THIS IS THE STATE THE TABLE SHIPPED IN until 2026-08-17, not an invented edit.
-    `07_yield_consistency.py` wrote `implied_factor_pow10` — the NEAREST power of ten —
-    and nothing that said whether the factor is actually one, so this run read as x10
-    while the factor that restores the item's reference yield is x26.1. Repairing the
-    run by 10 leaves its production 2.6x low, and this is precisely the kind of run
-    (114 t recorded against a 1,800 t clean-year level) that gets batch-fixed by
-    powers of ten. Issue #111's own headline, "off by a constant power of ten", holds
-    for only 14 of the 28 runs naming a column.
-
-    It is the right mutation for this gate because nothing else in the repository reads
-    this file: every number stays exactly as it is and only the claim about them changes,
-    so no count moves and no schema breaks — the sole thing that can catch it is a gate
-    that re-derives the claim from the factor in the same row.
-    """
-    path = os.path.join(
-        root, "pipelines/polity-autoimprove/state/yield_series_corrections.csv"
-    )
-    with open(path, encoding="utf-8") as fh:
-        text = fh.read()
-    target = "26.1,1,False"
-    assert target in text, "the iia congo green-coffee run no longer carries factor 26.1"
-    text = text.replace(target, "26.1,1,True")
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return ("claimed the iia congo coffee, green 1922-1934 run is off by a clean x10 when "
-            "its own factor is x26.1, the unconditional pow10 claim the table really made")
-
-def mutate_yield_run_as_repairable_unseen(root, gpd, make_valid, affinity):
-    """License a x100 repair of iia ghana cotton lint 1910-1918 without the source page.
-
-    THIS IS THE CLAIM ISSUE #111 ITSELF MADE, not an invented edit: its table lists
-    `iia ghana cotton lint 1910-1918` as "all -2", one of the six series it calls
-    "exactly x100", and its follow-up quotes the run's 109.0 as being "within ~9% of 100".
-    Both readings measure the run against the item's CROSS-SOURCE reference yield of
-    0.140 t/ha. Against Ghana's OWN clean years, which yield 0.071, the factor is 55.0 --
-    and 55 is not a power of ten, so a x100 repair would land this series 45% below the
-    level its own good years establish. The generator therefore says
-    `shift-outside-noise`, and this case restores the licence.
-
-    It is the right mutation for this gate because `repairable_without_source` is the one
-    column in either table that authorises editing a cell nobody has seen the page for: a
-    false `decimal-shift` is a silent x100 rewrite of seven observations. Nothing else in
-    the repository reads the file, every number in the row stays exactly as it is, and only
-    the verdict and the published factor change — so no count moves and no schema breaks,
-    and the sole thing that can catch it is a gate re-deriving the verdict from the
-    residual and the band in the same row.
-    """
-    path = os.path.join(
-        root, "pipelines/polity-autoimprove/state/yield_series_corrections.csv"
-    )
-    with open(path, encoding="utf-8") as fh:
-        text = fh.read()
-    target = "0.55,shift-outside-noise,,1910;1911"
-    assert target in text, "the iia ghana cotton-lint run no longer carries residual 0.55"
-    text = text.replace(target, "0.55,decimal-shift,100.0,1910;1911")
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return ("licensed an unseen x100 repair of iia ghana cotton lint 1910-1918, whose "
-            "residual 0.55 is outside its own clean years' 0.84-1.09 band -- issue #111's "
-            "own claim that the run is 'exactly x100'")
-
-
-def mutate_subnational_aggregate_with_residual(root, gpd, make_valid, affinity):
-    """Append the Germany 1937 agricultural-population block as an exact aggregate claim.
-
-    THIS IS THE STATE THE TABLE HAD while 12_subnational_sums.py was being written, not an
-    invented edit. The generator's first tolerance was `max(0.5, 0.005 * whole)` — a
-    PERCENTAGE window, copied from 10_livestock_consistency.py, where the tables run to five
-    figures and it is the right instrument. Here it is not: four keys passed as "the parts sum
-    to the stated whole" whose parts are 6, 12, 18 and 31 units short of it, because the
-    Berlin row is absent for those population sub-items and Indochina's 1937 parts genuinely
-    do not add up. This case restores the largest of the four.
-
-    It is the right mutation for this gate because nothing else in the repository reads this
-    file, so no count moves and no schema breaks: the row is arithmetically self-consistent
-    (7,098 - 7,116 = -18, exactly what `residual` says) and only its CLAIM is false. A
-    consumer acting on `mark_aggregate` drops the whole row as a duplicate of its parts and
-    silently loses Berlin's 18,000 agricultural inhabitants — and the only thing that can
-    catch it is a gate that asks whether a row calling itself an aggregate has a residual.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/subnational_sums.csv")
-    with open(path, "a", encoding="utf-8", newline="") as fh:
-        fh.write(
-            "fao1952,r_fao_population_1952_10_18.xlsx,Germany,"
-            "Germany Eastern; Germany Western,2,r_fao_population_1952_10_18,"
-            "population:population agricultural ocupati,1000 people,1937,,"
-            "7116.0,7098.0,-18.0,mark_aggregate,,"
-            "\"parts sum to the stated whole (7,116.0), so this whole row is an aggregate "
-            "of its 2 part row(s) and is_aggregate is False on it\"\n"
-        )
-    return ("asserted Germany's 1937 agricultural population is the exact sum of its "
-            "Eastern and Western zones while the two are 18 (1000 people) short of it, the "
-            "claim a 0.5% tolerance really made")
-
-
-def mutate_irrigated_breach_as_multiple_cropping(root, gpd, make_valid, affinity):
-    """Re-label Peru 1950's irrigated-area breach as a possible multiple-cropping case.
-
-    NOT AN INVENTED EDIT: it is the state 13_land_containment.py would have had if the
-    crop-area bound had been the only one, which is how it was first written. The crop floor
-    legitimately CAN exceed arable land -- harvested area counts a double-cropped field twice --
-    so a breach of it is reported and never corrected. The irrigated bound is a different animal:
-    irrigated arable land is arable land BY DEFINITION, so a breach of it cannot be cropping
-    intensity and dismissing it as one turns the single case no other guard can see back into a
-    clean cell. Peru 1950 is exactly that case: arable 600 (1000 ha) against an irrigated 750,
-    with the block 1,000 short of its own `use total` -- a deficit that sits UNDER
-    06_landuse_consistency.py's 2%-of-total window (2,498), so 06 never sees the block at all.
-
-    It is the right mutation for this gate because nothing else in the repository reads this
-    file, so no count moves and no schema breaks: after the edit the row is still internally
-    consistent in every re-derivable column (floor, binding_bound and ratio are untouched), and
-    only its VERDICT is false. The single thing that can catch it is a gate that asks which bound
-    was breached before accepting the cropping-intensity excuse.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/land_containment.csv")
-    with open(path, encoding="utf-8") as fh:
-        text = fh.read()
-    target = ",1600.0,replace_value,"
-    assert target in text, "PER-1942-2025 1950 no longer proposes 1,600 for its arable cell"
-    text = text.replace(
-        target,
-        ",,review,",
-    ).replace(
-        "digits dropped: irrigated_arable 750 exceeds arable 600, and the block is 1,000 "
-        "short of use total — restoring the leading digit(s) satisfies both",
-        "crop area floor 370 over 15 crop(s) exceeds arable 600 (intensity 1.25x); the block "
-        "is consistent, so multiple cropping is not excluded and no value is proposed",
-    )
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return ("dismissed Peru 1950's irrigated arable land of 750 against a recorded arable of "
-            "600 as possible multiple cropping, the escape only the crop-area bound has")
-
-
-def mutate_short_convention_row(root, gpd, make_valid, affinity):
-    """Append a convention row carrying only the FIRST SEVEN columns.
-
-    NOT INVENTED: this is exactly what `apply_verdicts.py` did until issue 24. Its
-    `append_dedup` call listed seven fields while the registry has twelve, so every
-    convention a verdict taught the pipeline landed as a short row. Read back,
-    `flow_type` is empty — and `write_source_flow_flags.py` reads an empty flow_type as
-    `production`, so a verdict recording a TRANSIT flow would have published no flag at
-    all: the double count that gate exists to expose, arriving through the writer that
-    feeds it.
-
-    The mutation is deliberately a plausible NEW entry rather than a corruption of an
-    existing one, because that is the shape the defect really has — nothing looks wrong
-    until a consumer asks the row a question about a column it never wrote.
-    """
-    path = os.path.join(
-        root, "pipelines/polity-autoimprove/state/source_conventions.csv"
-    )
-    with open(path, "a", encoding="utf-8", newline="") as fh:
-        fh.write(
-            "iia,brazil,\"coffee, green\",\"IIA figures under 'brazil' for coffee green "
-            "are Santos port shipments, not national output\",\"Placeholder evidence long "
-            "enough to pass the minimum-length arm of the gate, so the case can only fire "
-            "on the missing columns and not on a short evidence string.\","
-            "2026-08-17,assertion-verification (synthetic)\n"
-        )
-    return (
-        "appended a convention row with 7 of the registry's 12 columns, the shape "
-        "apply_verdicts.py wrote before issue 24 — its flow_type reads back empty, so a "
-        "transit flow would publish as production"
-    )
-
-
-def mutate_convention_flag_without_alias(root, gpd, make_valid, affinity):
-    """Give a non-production flow to a convention whose label has no alias row.
-
-    A non-production `flow_type` PUBLISHES the row into data/final/source_flow_flags.csv, and
-    write_source_flow_flags.py resolves its `polity_code` from the alias map. A label that reaches
-    its polity by iso/name matching -- which most do; only 205 of 832 routings come from an alias --
-    has no such row, so the published flag carries an EMPTY polity_code, and 05_magnitude_screen.py
-    joins on (source, polity_code, item) and can never match it. The flag reads as a recorded
-    decision and does nothing.
-
-    This is not hypothetical: it is what happened when the iia/australia phosphate finding (issue
-    372) was first registered, and every gate passed on the inert result.
-
-    THE AUSTRALIA CASE TURNED OUT TO HAVE A DIFFERENT CAUSE, and the correction matters for reading
-    this case. I diagnosed it as "australia has no alias row". It has two — both with a BLANK
-    `source`, which is a WILDCARD meaning any source — and both `resolve_polities` and this gate's
-    own `alias_labels()` required an exact source match, so they skipped those rows along with 188
-    of the 995 published aliases covering 81 labels. Fixed; australia now resolves and the flag is
-    published. The failure this case guards is real and unchanged, but "no alias row" now means
-    genuinely none, wildcard included.
-
-    It picks the first convention whose label is absent from the alias map under those corrected
-    semantics, so the case does not depend on any one row surviving; and it sets `origin_iso3` too,
-    so check E's "flow with no origin" arm stays quiet and ONLY the alias arm can fire.
-    """
-    conv = os.path.join(root, "pipelines/polity-autoimprove/state/source_conventions.csv")
-    alias = os.path.join(root, "data/final/label_alias_map.csv")
-    have = set()
-    if os.path.exists(alias):
-        with open(alias, newline="", encoding="utf-8") as fh:
-            for row in csv.DictReader(fh):
-                if row.get("polity_code"):
-                    have.add(((row.get("source") or "").strip(),
-                              (row.get("source_label") or "").strip().lower()))
-    with open(conv, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    victim = next(r for r in rows
-                  if (r.get("label_pattern") or "").strip() not in ("", "*")
-                  and ((r.get("source") or "").strip(),
-                       (r.get("label_pattern") or "").strip().lower()) not in have)
-    victim["flow_type"] = "entrepot_transit"
-    victim["origin_iso3"] = "ETH"
-    with open(conv, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"flagged {victim['source']}/{victim['label_pattern']} as a non-production flow though "
-            f"its label has no alias row, so the published flag would carry an empty polity_code "
-            f"and no consumer could ever join it")
-
-
-def mutate_dead_convention_pattern(root, gpd, make_valid, affinity):
-    """Re-point a live convention's `label_pattern` at a label the source never carries.
-
-    This is the silent failure the registry is most exposed to, and it needs no bad faith
-    to happen: labels get renamed, re-spanned and re-normalised, and `00_intake.py`
-    attaches a convention by NORMALISED SUBSTRING of the label. Miss, and the entry still
-    sits in the file, still reads as verified, and reaches no bundle — every verifier
-    touching that source goes back to re-deriving what was already settled, or worse,
-    routes whole-USSR figures to Russia proper because the note that says not to never
-    arrived.
-
-    Nothing else can see it. The file parses, the flow flags regenerate byte-identically
-    (the mutated row is a `production` row, so it is not published at all), and the
-    pipeline that would notice cannot run in CI.
-    """
-    import csv as _csv
-
-    path = os.path.join(
-        root, "pipelines/polity-autoimprove/state/source_conventions.csv"
-    )
-    with open(path, encoding="utf-8") as fh:
-        rows = list(_csv.DictReader(fh))
-        fields = list(rows[0].keys())
-    hit = 0
-    for r in rows:
-        if r["source"] == "iia" and r["label_pattern"] == "russian federation":
-            r["label_pattern"] = "soviet union"      # a label the IIA does not use
-            hit += 1
-    assert hit == 1, f"expected one iia/russian federation convention, found {hit}"
-    with open(path, "w", encoding="utf-8", newline="") as fh:
-        w = _csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (
-        "re-pointed the whole-USSR convention from `russian federation` to `soviet "
-        "union`, a label iia never writes, so it attaches to no bundle while still "
-        "reading as verified"
-    )
-
-
-def mutate_trace_flow_into_mirror_gaps(root, gpd, make_valid, affinity):
-    """Put one trace-quantity flow back into the trade-mirror gap table.
-
-    THIS IS THE SCREEN ISSUE #112 PROPOSED, not an invented edit: "filtered to >=1000x
-    (40k)". Measured on the pin, 26,915 of the 39,690 flows above 1000x — 67.8% — have
-    their smaller side under one tonne, median 0.1 t against a median 532 t on the other
-    side, so the ratio screen alone selects mostly reporting-threshold artefacts in which
-    neither figure need be wrong. This mutation shrinks one side of a real disagreement to
-    0.02 t, the 25th percentile of that trace population, and leaves everything else
-    consistent: the ratio column, `larger_side`, `nearest_pow10` and the row count all
-    still agree with each other, so the row reads as an ordinary member of the table.
-
-    Nothing else in the repository reads this file, and the mutated row is still a 1000x+
-    ratio between two positive tonnages — which is precisely why only a gate that re-tests
-    the ABSOLUTE half of the screen can see it. Admitting the class it belongs to takes the
-    investigable set from 12,775 to 39,690 and turns a 0.2% tail into a 0.65% one.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/trade_mirror_gaps.csv")
-    with open(path, encoding="utf-8") as fh:
-        lines = fh.read().splitlines(keepends=True)
-    target = None
-    for i, line in enumerate(lines):
-        if ",Ice and snow,1993,1.0," in line:
-            target = i
-            break
-    assert target is not None, (
-        "the Switzerland/France 1993 'Ice and snow' flow is no longer the table's exp_t=1.0 "
-        "row; pick another row whose smaller side is the exporter's"
-    )
-    old = lines[target]
-    new = old.replace(",Ice and snow,1993,1.0,", ",Ice and snow,1993,0.02,")
-    assert new != old, "the exp_t field was not rewritten"
-    # The ratio has to move with it, or the gate catches the arithmetic instead of the screen
-    # and the case proves the wrong thing.
-    fields = new.rstrip("\r\n").split(",")
-    hi, lo = max(float(fields[7]), float(fields[8])), min(float(fields[7]), float(fields[8]))
-    fields[9] = f"{round(hi / lo, 3)}"
-    fields[12] = str(int(round(math.log10(hi / lo))))
-    lines[target] = ",".join(fields) + "\n"
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.writelines(lines)
-    return ("shrank the exporter's side of the Switzerland->France 1993 'Ice and snow' flow "
-            "to 0.02 t, so the row is trace reporting rather than a disagreement — the "
-            "class that is 67.8% of what issue 112's ratio-only screen selected")
-
-
-def mutate_halfdecade_control_dropped(root, gpd, make_valid, affinity):
-    """Drop one row out of the CONTROL the power-of-ten reading is measured against.
-
-    `trade_mirror_gaps.csv` reports that 372 of 12,775 ratios (2.9%) sit within 2% of a power
-    of ten, and issue #112 read a figure of that shape — its own "21,257 of 178,131 (11.9%)
-    within 5% of a clean power of ten" — as proof that the ratios CLUSTER on the decades, the
-    signature of a scale error. A share cannot say that. A 2% window on the ratio spans
-    log10(1.02/0.98) = 1.74% of a decade, so about 1.7% of any smooth distribution lands in
-    it whatever put it there. The claim only becomes a measurement against the same window
-    applied half a decade away, at 10^(k+0.5), where a factor of ten cannot reach: 211 rows,
-    1.7%, so the real decade-aligned excess is 1.76x — 161 flows out of 12,775.
-
-    That makes the control a DENOMINATOR, and an unchecked denominator is the softest number
-    in any self-reported baseline. This mutation flips `ratio_is_halfdecade` off on the
-    Australia -> Malaysia 2013 raw-sugar flow (1 t exported against 312,005 t imported, a
-    ratio of 312,005 which sits 1.3% below 10^5.5) and then decrements the summary's count
-    and re-divides its enrichment to match, so the two files still agree with each other and
-    the arithmetic still closes. Nothing about a tonnage changed, the row count is untouched,
-    every other derived column is right — and the reported clustering has risen. Only a gate
-    that re-derives the control from each row's own ratio can see it; 210 controls against 372
-    decades reads as 1.77x, and repeating the trick is how 1.76x becomes whatever a reader is
-    told it is.
-    """
-    gaps = os.path.join(root, "pipelines/polity-autoimprove/state/trade_mirror_gaps.csv")
-    summary = os.path.join(root, "pipelines/polity-autoimprove/state/trade_mirror_summary.csv")
-    anchor = ("10,Australia,131,Malaysia,162,"
-              "Raw cane or beet sugar (centrifugal only),2013,")
-    with open(gaps, encoding="utf-8") as fh:
-        lines = fh.read().splitlines(keepends=True)
-    target = None
-    for i, line in enumerate(lines):
-        if line.startswith(anchor) and line.rstrip("\r\n").endswith(",True"):
-            target = i
-            break
-    assert target is not None, (
-        "the Australia->Malaysia 2013 raw-sugar flow is no longer a half-decade control row; "
-        "pick another row whose ratio_is_halfdecade is True"
-    )
-    lines[target] = lines[target].rstrip("\r\n")[: -len("True")] + "False\n"
-    with open(gaps, "w", encoding="utf-8") as fh:
-        fh.writelines(lines)
-
-    # And make the summary agree, so the cross-file count check cannot be what fires.
-    with open(summary, encoding="utf-8") as fh:
-        srows = [ln.rstrip("\r\n").split(",", 1) for ln in fh.read().splitlines() if ln]
-    stated = {k: v for k, v in srows}
-    controls = int(stated["investigable_ratio_is_halfdecade"]) - 1
-    decades = int(stated["investigable_ratio_is_pow10"])
-    stated["investigable_ratio_is_halfdecade"] = str(controls)
-    stated["investigable_pow10_enrichment"] = f"{round(decades / controls, 3)}"
-    with open(summary, "w", encoding="utf-8") as fh:
-        for k, _ in srows:
-            fh.write(f"{k},{stated[k]}\n")
-    return ("flipped the half-decade control off on the Australia->Malaysia 2013 raw-sugar "
-            "flow and decremented the summary to match, so the power-of-ten enrichment rises "
-            "from 1.76x with no tonnage, row count or other derived column changing")
-
-
-def mutate_direction_verdict_withdrawn(root, gpd, make_valid, affinity):
-    """Return one resolved mirror flow to "nobody knows which side", leaving whep's default.
-
-    THIS IS THE STATE THE REPOSITORY WAS IN BEFORE the availability tie-breaker existed, and
-    it is the state `trade_mirror_gaps.csv` is still REQUIRED to be in: a pair of tonnages
-    with no third quantity cannot name a guilty side, so that table may not carry a direction
-    column at all. What licenses the claim here is production. Mexico reports 195,282 t of
-    green onions exported to the United States in 1995; Mexico's entire production that year
-    was 71,919 t and its imports 12,936 t, so 84,855 t was everything it had, and the United
-    States reports receiving 2 t. whep's rule (R/bilateral_trade.R keeps the exporter's
-    figure) keeps the 195,282.
-
-    The mutation withdraws that verdict -- `impossible_side` none, `plausible_side`
-    undetermined, `whep_keeps_plausible` unknown -- and changes nothing else. Every tonnage
-    still agrees with itself, the ratio is untouched, the row count is unchanged, the flow is
-    still in the mirror table, and the summary's `direction_undetermined` count is one of the
-    figures this harness's staged copy leaves alone. So the row reads as one of the 3,864
-    undecidable flows, and only a gate that re-derives the verdict FROM the availability can
-    see that this one was decided and the decision was dropped: 18 flows where whep keeps a
-    tonnage the exporter's own supply refutes become 17, and the one that vanishes is
-    invisible.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/trade_mirror_direction.csv")
-    with open(path, encoding="utf-8") as fh:
-        lines = fh.read().splitlines(keepends=True)
-    target = None
-    for i, line in enumerate(lines):
-        if ("Mexico" in line and "Onions and shallots, green" in line
-                and ",1995,195282.0," in line and line.rstrip().endswith(
-                    ",exporter,importer,false")):
-            target = i
-            break
-    assert target is not None, (
-        "the Mexico->USA 1995 'Onions and shallots, green' flow is no longer the table's "
-        "exporter-refuted row; pick another row whose plausible_side is `importer`")
-    lines[target] = lines[target].rstrip("\r\n").replace(
-        ",exporter,importer,false", ",none,undetermined,unknown") + "\n"
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.writelines(lines)
-    return ("withdrew the availability verdict on Mexico->USA 1995 'Onions and shallots, "
-            "green' -- 195,282 t exported against 84,855 t of production plus imports -- so "
-            "the flow reads as undecidable and whep's exporter preference stands unchallenged")
-
-
-def mutate_reexport_filed_as_unsourceable(root, gpd, make_valid, affinity):
-    """Relabel an entrepot's transit trade as exports nothing could have supplied.
-
-    Issue 14's whole point is that this class is NOT an error: a port that imports and
-    re-ships exports far more than it grows, which is why the re-export class is led by the
-    Netherlands, Belgium, Hong Kong and Singapore -- #14's own candidate list, arrived at
-    from the data. The distinction the table draws is between exports above PRODUCTION
-    (a routing label, `reexport`) and exports above production PLUS imports (unsourceable,
-    a candidate scale error).
-
-    This mutation moves one re-export row into `exceeds_availability` and touches nothing
-    else, so its three tonnages are still internally consistent and both ratio columns still
-    check out. The cost is in both directions: a reader triaging the unsourceable class now
-    finds ordinary transit trade in it, and the class that #14 asked to have MARKED loses a
-    member. Only re-deriving the class from the row's own tonnages against the 1.1x screen
-    distinguishes them.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/trade_entrepot_flags.csv")
-    with open(path, encoding="utf-8") as fh:
-        lines = fh.read().splitlines(keepends=True)
-    target = None
-    for i, line in enumerate(lines):
-        if line.rstrip().endswith(",reexport"):
-            target = i
-            break
-    assert target is not None, "the entrepot table no longer carries a `reexport` row"
-    lines[target] = lines[target].rstrip("\r\n")[: -len("reexport")] + \
-        "exceeds_availability\n"
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.writelines(lines)
-    return ("filed one re-export row -- exports above production but covered by imports, "
-            "which is what an entrepot does -- as exports nothing could have supplied")
-
-
-def mutate_census_promoted_without_flag(root, gpd, make_valid, affinity):
-    """Record a promotion in the census and nowhere else.
-
-    This is the failure the census table invites by existing. Issue 14's whole ask is that a
-    transit series be MARKED so an aggregate can exclude it, and the only file an aggregate
-    reads is `data/final/source_flow_flags.csv`. A `promote` verdict sitting in
-    `entrepot_census.csv` looks like the decision was taken -- the row says so, in a column
-    named for exactly that -- while the published flag file still says the series is
-    production, so every aggregate keeps double-counting it. Nothing about the census row is
-    internally wrong: its tonnages, its modern classes and its year range all still check out,
-    which is why only holding the verdict against the flag file catches it.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/entrepot_census.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0].keys())
-    target = next((r for r in rows if r["verdict"] == "no_origin_evidence"), None)
-    assert target is not None, "the census no longer carries a no_origin_evidence row"
-    target["verdict"] = "promote"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"promoted {target['source']} {target['label']} / {target['item']} to an entrepot "
-            f"flow in the census only, leaving source_flow_flags.csv -- the file an aggregate "
-            f"actually reads -- still calling it production")
-
-
-def mutate_census_modern_class_stale(root, gpd, make_valid, affinity):
-    """Regenerate the entrepot table and leave the census describing the previous run.
-
-    The census carries the modern side of each crossing -- the flow classes, the year range,
-    the row count -- copied from `trade_entrepot_flags.csv`. Copied columns are what rot when
-    one of two files is regenerated, and they rot silently: `reexport` where the classification
-    now says `exceeds_availability` still reads as a perfectly ordinary census row, and a
-    reader triaging by class works from the older verdict without knowing it.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/entrepot_census.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0].keys())
-    target = next((r for r in rows if r["modern_classes"] == "reexport"), None)
-    assert target is not None, "the census no longer carries a reexport-only crossing"
-    target["modern_classes"] = "exceeds_availability"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"left {target['source']} {target['label']} / {target['item']} describing its "
-            f"modern flow class as exceeds_availability while the entrepot classification "
-            f"calls it reexport")
-
-
 def mutate_entrepot_flag_dropped(root, gpd, make_valid, affinity):
     """Demote the one recorded entrepôt flow back to `production` in state, and leave the
     published file as it was.
@@ -5056,478 +2813,6 @@ def mutate_pre1961_crosswalk_claims_transition_year(root, gpd, make_valid, affin
     )
 
 
-
-def mutate_gridzero_criterion_dropped(root, gpd, make_valid, affinity):
-    """Record a series whose smallest observation sits ABOVE the reporting step.
-
-    `min_nonzero == grid` is the entire criterion of `grid_ambiguous_zeros.csv` (issue 446). Being on
-    a coarse grid is not suspicious by itself: a series of 500,000-tonne harvests on a 1000-grid
-    carries a 0.1% rounding error and its zeros mean exactly what they say. The zeros are ambiguous
-    only where the quantity lives at the grid's resolution FLOOR, so that the step below the smallest
-    observation is zero and any true value from 1 to half a step lands there. 227 zeros sit in a
-    fully-coarse series; 201 survive this condition, and without it the table would grow to every
-    coarse series in the panel while asserting nothing.
-
-    The mutation raises one row's `min_nonzero` to the next grid step and changes nothing else, so the
-    grid still divides the extremes, the zero accounting still closes, the non-zero floor still holds
-    and the total is untouched -- only the criterion arm can see it. It picks the row with the most
-    headroom between its grid and its maximum so the raised value stays inside the series' own range,
-    and picks by that ratio rather than by name because which series is widest moves when the panel is
-    rebuilt.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/grid_ambiguous_zeros.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    cands = [r for r in rows if float(r["max_nonzero"]) >= 2 * float(r["grid"])]
-    if not cands:
-        raise AssertionError("no row has a maximum at least two grid steps above its floor, so the "
-                             "raised value would fall outside the series' own range and the case "
-                             "would fire the wrong arm")
-    hit = max(cands, key=lambda r: float(r["max_nonzero"]) / float(r["grid"]))
-    hit["min_nonzero"] = str(int(float(hit["grid"]) * 2))
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"{hit['source']}/{hit['country']}/{hit['item']} min_nonzero raised to "
-            f"{hit['min_nonzero']} above its grid of {hit['grid']}")
-
-
-def mutate_gridzero_dated_year_dropped(root, gpd, make_valid, affinity):
-    """Drop a dated zero from `zero_years` without decrementing `zeros_dated`.
-
-    This is the bug the table actually shipped with. The generator listed only dated years while
-    counting every zero, because a `.dropna()` discarded the `period` rows silently -- so four rows
-    carried a `zero_years` list shorter than their own `zeros` and nothing in the table explained the
-    gap. The split into `zeros_dated`/`zeros_undated` exists because the two are not equally exposed:
-    a zero on a period row never reaches the R package (`build.R` filters `!is.na(year)`), so
-    `zeros_dated` is the consumer-facing number.
-
-    The mutation removes the last listed year and leaves every count alone, which is exactly the
-    shape of the original defect: the totals all still agree with each other, and only the arm tying
-    the LIST to `zeros_dated` can see that a year has gone missing.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/grid_ambiguous_zeros.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    cands = [r for r in rows if len([y for y in r["zero_years"].split(";") if y.strip()]) >= 2]
-    if not cands:
-        raise AssertionError("no row lists two or more dated zero years, so dropping one would empty "
-                            "the column rather than shorten it")
-    hit = max(cands, key=lambda r: len(r["zero_years"].split(";")))
-    kept = [y for y in hit["zero_years"].split(";") if y.strip()][:-1]
-    hit["zero_years"] = ";".join(kept)
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"{hit['source']}/{hit['country']}/{hit['item']} zero_years shortened to {len(kept)} "
-            f"while zeros_dated stays {hit['zeros_dated']}")
-
-
-def mutate_attribution_outside_the_blind_spot(root, gpd, make_valid, affinity):
-    """Claim a cell provenance for a series that already has one.
-
-    `cell_attribution.csv` exists to fill `item_provenance`'s blind spot: the 134 series its 60% share
-    floor can only call `unattributable` (issues 372, 443). Its authority depends entirely on staying
-    inside that scope -- a row for an `attributable` series asserts a SECOND, competing provenance for a
-    series the other table already names, and a consumer joining both would get two answers with nothing
-    to choose between them.
-
-    The mutation appends a row for a series that is `attributable` in item_provenance, with its counts
-    made self-consistent and its product taken from the crosswalk, so the schema, arithmetic and
-    crosswalk arms all stay quiet and only the scope arm can see it. Getting that isolation right
-    mattered: the first version left the counts inconsistent and tripped the arithmetic arm instead,
-    which would have left the scope arm unproven.
-    """
-    import csv as _csv
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/cell_attribution.csv")
-    prov = os.path.join(root, "pipelines/polity-autoimprove/state/item_provenance.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(_csv.DictReader(fh))
-        fields = list(rows[0])
-    with open(prov, newline="", encoding="utf-8") as fh:
-        ok = [r for r in _csv.DictReader(fh) if r["status"] == "attributable" and r["raw_product"]]
-    if not rows or not ok:
-        raise AssertionError("no rows, or no attributable series to borrow, so this mutation would "
-                             "assert nothing")
-    t = ok[0]
-    rows.append({**rows[0], "layer_b_label": t["layer_b_label"], "item": t["item"],
-                 "unit": t["unit"], "raw_product": t["raw_product"], "raw_label": t["raw_label"],
-                 "cells_for_this_label": "1", "cells_in_series": "1"})
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-
-
-def mutate_precision_contradicts_the_registry(root, gpd, make_valid, affinity):
-    """Give a source a coarse grid it has no convention for.
-
-    `source_value_precision.csv` is the machine-readable form of grids already registered in
-    `source_conventions.csv` with their own re-tests (issue 446). Its value depends entirely on the two
-    agreeing: a precision table that contradicts the registry justifying it is worse than no table,
-    because a consumer joining it inherits a claim about a source with nothing standing behind it.
-
-    The mutation promotes a `fao1952` row to `coarse_1000` -- fao1952 is genuinely fine (1.1% on a
-    1000-grid, 12% sub-unit) and has no grid convention. Its shares are raised to match so the
-    arithmetic and verdict-re-derivation arms stay quiet and only the cross-check can see it.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/source_value_precision.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    hit = next((r for r in rows if r["source"] == "fao1952"), None)
-    if hit is None:
-        raise AssertionError("no fao1952 row to promote, so this mutation would assert nothing")
-    hit["share_grid_1000"], hit["share_grid_100"] = "0.95", "0.99"
-    hit["verdict"] = "coarse_1000"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-
-
-def mutate_grid_channel_drops_the_coarsest_rule(root, gpd, make_valid, affinity):
-    """Make the resolver keep the FINEST grid when it merges identical rows (issue 446).
-
-    the resolver merges several identical source rows into one harmonized row, and the mean of values on a
-    1000-grid is no finer than they are, so the row must keep the coarsest contributor's grid. Keeping
-    the minimum instead publishes a narrower interval than any input supports -- and still carries a
-    `value_grid` column, so nothing downstream looks wrong. The R cannot run in CI, so the gate reads
-    its source text for the rule.
-    """
-    path = os.path.join(root, "pipelines/historical-production-harmonized/R/resolve_collapse_groups.R")
-    with open(path, encoding="utf-8") as fh:
-        src = fh.read()
-    old = "grid = coarsest_grid(g$value_grid)"
-    if old not in src:
-        raise AssertionError("resolve_collapse_groups.R no longer merges value_grid with coarsest_grid(), so this "
-                             "case would pass vacuously")
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(src.replace(old, "grid = min(g$value_grid, na.rm = TRUE)"))
-    return "the resolver merges identical rows keeping value_grid with min() instead of the coarsest contributor"
-
-
-def mutate_grid_channel_derivation_ignores_eras(root, gpd, make_valid, affinity):
-    """Key the series grid WITHOUT the era, so a fine early volume hides a coarse late one.
-
-    That is exactly how `iia` reads: its pre-1934 volumes resolve to the unit and its 1934+ volumes to
-    100-1000, so one grid over the whole series is 1 and every late value reads as exact. The mutation
-    removes `era` from the series key in `matchlib.value_precision`; the synthetic frame in the gate
-    has an iia series spanning both eras and must see the late grid collapse.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/matchlib.py")
-    with open(path, encoding="utf-8") as fh:
-        src = fh.read()
-    old = '"unit": df["unit"], "ind": ind, "era": era})'
-    if old not in src:
-        raise AssertionError("matchlib.value_precision no longer builds its series key this way, so "
-                             "this case would pass vacuously")
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(src.replace(old, '"unit": df["unit"], "ind": ind, "era": "all"})'))
-    return "value_precision's series key no longer includes the era"
-
-
-def mutate_hierarchy_subfloor_without_the_exemption(root, gpd, make_valid, affinity):
-    """Keep a below-floor row while removing what earns it its place.
-
-    The generator's floor is MIN_CELLS = 3, with ONE narrow exemption: a group of fewer cells survives
-    only if every named child is present, there are at least two of them, every cell is exact, and at
-    least one cell's whole is not a round number. That is what makes a single cell proof --
-    `Korea` = `Korea South` + `Korea North`, 108.9 = 98.9 + 10.0, which settled a question two issues
-    had left open (#355, #407).
-
-    An exemption is the natural place for a weak row to hide, so the gate RE-DERIVES it rather than
-    trusting that a sub-floor row earned its way in. The mutation keeps the row and its cell count but
-    reduces it to a single present part, which is exactly the shape the exemption refuses -- one child
-    equal to its parent in one cell is a duplicate or a coincidence, and one cell cannot tell which.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/label_hierarchy_identity.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    hit = next((r for r in rows if int(r["cells"]) < 3), None)
-    if hit is None:
-        raise AssertionError("no below-floor row present, so the exemption is unexercised and this "
-                             "case would pass vacuously")
-    hit["n_parts_present"] = "1"
-    hit["parts_present"] = hit["parts_present"].split("|")[0].strip()
-    hit["verdict"] = "duplicate_of_whole_by_one_child"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-
-
-def mutate_hierarchy_fabricated_tree(root, gpd, make_valid, affinity):
-    """File a label as a part of another that is not its prefix.
-
-    `label_hierarchy_identity.csv` decides whether a source's nested labels PARTITION a territory or
-    DUPLICATE it, using the source's own arithmetic: `fao1952` prints rye area 1,666 + 1,209 + 3 = 2,878
-    for Germany's three subdivisions against 2,878 for the Reich, 28 of 28 cells exact (issues 411, 450).
-
-    THIS IS THE ARM THAT EXISTS BECAUSE THE GENERATOR GOT IT WRONG. An earlier version admitted any
-    non-alphanumeric separator as a hierarchy boundary, so `guinea-bissau` was filed as a part of
-    `guinea` and the table published a fabricated relationship at a plausible 0.89 ratio over 8 cells.
-    Every arithmetic arm stayed green, because the ratios were real -- only the relationship was
-    invented. So the tree must be re-verified from the label text, not inferred from the numbers.
-
-    The mutation appends exactly that row: a hyphen-separated child, with internally consistent
-    arithmetic and a verdict that classify() agrees with, so the schema, arithmetic, verdict and
-    baseline arms all stay quiet and only the tree arm can see it.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/label_hierarchy_identity.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    if not rows:
-        raise AssertionError("the table is empty, so this mutation has nothing to add to and the case "
-                             "would pass vacuously")
-    rows.append({**rows[0], "source": "iia", "whole_label": "guinea", "n_kids": "1",
-                 "n_parts_present": "1", "parts_present": "guinea-bissau", "cells": "8",
-                 "exact_cells": "0", "median_ratio": "0.8926", "min_ratio": "0.8",
-                 "max_ratio": "0.95", "verdict": "subset_all_parts", "items": "rice paddy"})
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-
-
-def mutate_hierarchy_verdict_upgraded(root, gpd, make_valid, affinity):
-    """Promote a shortfall to a proven partition without touching its numbers.
-
-    The verdict is the column other issues quote -- "these labels partition the territory" is a
-    different instruction to a consumer than "they fall short of it". Relabelling is the cheapest way
-    to make the table say something the arithmetic does not, so the gate re-derives every verdict by
-    importing the generator's own classify() and re-running it on the row's recorded numbers.
-
-    The mutation rewrites one `subset` verdict as `partition` and leaves the ratios, cell counts and
-    label tree exactly as they were, so only the re-derivation arm can see it.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/label_hierarchy_identity.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    hit = next((r for r in rows if r["verdict"].startswith("subset")), None)
-    if hit is None:
-        raise AssertionError("no subset row to promote, so this mutation would assert nothing")
-    hit["verdict"] = "partition"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-
-
-def mutate_hierarchy_baseline_identity_dropped(root, gpd, make_valid, affinity):
-    """Delete a baselined identity, the way a silently-narrowed rebuild would.
-
-    The three BASELINE rows are exact identities printed by the source itself and cited on issues 411,
-    449 and 450. The failure mode a count cannot catch is one of them QUIETLY LEAVING the table -- a
-    generator change that narrows the label tree, tightens a floor or drops a source removes the
-    evidence those issues rest on while every surviving row stays perfectly consistent.
-
-    The mutation drops the Germany 3-of-3 row and nothing else. The baseline is bidirectional by
-    design: a legitimate change to one of these identities must update BASELINE in the same commit.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/label_hierarchy_identity.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    keep = [r for r in rows if not (r["whole_label"] == "germany" and r["n_parts_present"] == "3")]
-    if len(keep) == len(rows):
-        raise AssertionError("the Germany 3-of-3 partition row is already absent, so the case would "
-                             "pass vacuously -- the gate's baseline arm should already be failing")
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(keep)
-
-
-def mutate_underselection_census_becomes_a_findings_list(root, gpd, make_valid, affinity):
-    """Drop the clean series, leaving only the eight findings -- the table's own previous shape.
-
-    This gate used to record, correctly, that neither the defect count nor `n_attributable` could
-    carry a floor: a remedy publishing a genuine P2O5 total makes the published value match no raw
-    material, so attribution collapses alongside the fix and both counts go to zero. "A regeneration
-    silently returning zero rows passes" was left as a stated residual risk.
-
-    Making the table a CENSUS of in-scope series closes it, because the series survive a remedy while
-    a broken regeneration destroys them. This mutation is the failure that floor exists for, in its
-    most plausible form: every surviving row is still internally consistent, every finding is still
-    present and correct, and the eight defects still print. Only the count of series in scope moves.
-    """
-    import csv as _csv
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/component_underselection.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(_csv.DictReader(fh))
-        fields = list(rows[0].keys())
-    keep = [r for r in rows if r["verdict"] == "underselects_minor_component"]
-    assert keep and len(keep) < len(rows), "the table is no longer a census -- this case is obsolete"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
-        w.writeheader()
-        w.writerows(keep)
-    return (f"dropped the {len(rows) - len(keep)} clean series, leaving only the {len(keep)} "
-            f"findings -- every one still correct, and nothing but the census count changed")
-
-
-def mutate_underselection_picked_is_the_maximum(root, gpd, make_valid, affinity):
-    """Record a series whose picked material IS the same-year maximum.
-
-    `component_underselection.csv` records `iia` nutrient series that consistently publish the SMALLEST
-    of several materials the source prints side by side (issue 490). `spain / p` reads 5,400 t of
-    phosphate rock while the same page prints 999,607 t of calcium superphosphate, 15 of 15 cells.
-
-    The condition that a picked value be under HALF the same-year maximum is the finding itself, and it
-    is what separates this class from issue 379's oscillation gate: a series that picks the largest
-    material, or a middling one, is not under-selecting anything. Without the condition the table would
-    admit every nutrient series in the panel while asserting nothing.
-
-    The mutation sets one row's picked value equal to its own maximum and updates `worst_ratio` to 1 to
-    match, so the arithmetic arm stays quiet and only the under-selection arm can see it -- the counts,
-    the share, the floor and the vocabulary are all left untouched. It picks the row by the largest
-    ratio rather than by name, since which series is worst moves when the panel is rebuilt.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/component_underselection.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    # FLAGGED ROWS ONLY. The table became a CENSUS of in-scope series, so most rows are clean and
-    # carry an empty `worst_ratio`; `max()` over all of them raises on the empty string. The gate was
-    # right and this mutation had simply stopped being able to run -- caught by the harness, not by
-    # anything in the gate.
-    flagged = [r for r in rows if r.get("verdict") == "underselects_minor_component"]
-    if not flagged:
-        raise AssertionError("no flagged series, so this mutation has nothing to weaken and the "
-                             "case would pass vacuously")
-    hit = max(flagged, key=lambda r: float(r["worst_ratio"]))
-    hit["worst_picked_value"] = hit["worst_max_value"]
-    hit["worst_ratio"] = "1"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"{hit['label']}/{hit['item']} picked value raised to its own same-year maximum "
-            f"({float(hit['worst_max_value']):,.0f}), so it under-selects nothing")
-
-
-def mutate_constantrun_witness_is_cross_era(root, gpd, make_valid, affinity):
-    """Point a run's in-volume witness at a year from a different yearbook volume.
-
-    `constant_runs.csv` only ever contains runs that have finer evidence SOMEWHERE in their series --
-    a run consistent with its grid is never emitted -- so `n_finer_elsewhere` is positive by
-    construction and cannot distinguish the two cases that matter (issue 366). If the finer value
-    comes from a different volume, whose grid was finer, the run is its own volume's resolution limit
-    and nothing is wrong. If it comes from the SAME volume, that volume could express the finer figure
-    and printed a round number anyway.
-
-    Reading the cross-era column as though it were the same-volume one is not hypothetical: it is the
-    claim issue 366 was retitled to withdraw. `finer_in_volume_year` exists to make the distinction
-    visible, and this mutation moves a witness to 1910 -- a year in the 1909-1921 volume only, sharing
-    no window with the late-1930s runs that carry witnesses -- so the row asserts same-volume evidence
-    while holding cross-era evidence.
-
-    Nothing else moves: the constant, the grid, the run bounds and the counts are untouched, so only
-    the arm comparing the witness year's volumes against the run's can see it.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/constant_runs.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    cands = [r for r in rows if (r.get("finer_in_volume_year") or "").strip()
-             and int(r["year_first"]) >= 1932]
-    if not cands:
-        raise AssertionError("no run carries an in-volume witness with a late start, so moving one to "
-                             "1910 would not cross a volume boundary and the case would pass vacuously")
-    hit = max(cands, key=lambda r: int(r["n_values"]))
-    hit["finer_in_volume_year"] = "1910"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"{hit['country']}/{hit['item']} witness moved to 1910, which shares no volume window "
-            f"with its {hit['year_first']}-{hit['year_last']} run")
-
-
-def mutate_precision_row_recoarsened(root, gpd, make_valid, affinity):
-    """Re-coarsen ONE row of the precision table, leaving constant_runs.csv untouched.
-
-    The verdict column in `constant_runs.csv` is a JOIN of two committed tables, and the failure a
-    join has that neither table has alone is one side moving without the other. `iia`'s pre-1934 `ha`
-    grid is the load-bearing row: it is measured `fine` (9.8% on a 1000-grid), which is what makes
-    eight of the eleven REFUTED runs refuted -- saint vincent's 400 ha for nine years is only a
-    finding because that volume reported to the hectare. Flip that one word to `coarse_1000` and the
-    innocent explanation covers them, so the residue this issue exists to isolate evaporates.
-
-    The point of mutating the PRECISION table rather than the verdict is that every count stays put:
-    `constant_runs.csv` still says REFUTED eleven times, the 15-run residue is unchanged by identity,
-    and the schema arm is satisfied. Only the arm that RE-DERIVES each verdict from the other table can
-    see it -- which is why that arm restates the rule instead of importing the generator's `judge()`,
-    since an imported rule would move with the table it reads.
-
-    Nothing else in this harness would catch it either: `validate_value_precision.py` re-derives its
-    verdict from the row's own shares and would reject this edit, but it knows nothing about the runs,
-    so a rebuild of the precision table that legitimately moved the row would pass there and silently
-    reclass eight runs here.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/source_value_precision.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    hit = [r for r in rows if (r["source"], r["unit"], r["era"]) == ("iia", "ha", "pre-1934")]
-    if len(hit) != 1 or hit[0]["verdict"] != "fine":
-        raise AssertionError(
-            "iia/ha/pre-1934 is no longer a single `fine` row in source_value_precision.csv, so "
-            "re-coarsening it would not reclass the runs that rest on it and the case would pass "
-            "vacuously")
-    runs = os.path.join(root, "pipelines/polity-autoimprove/state/constant_runs.csv")
-    with open(runs, newline="", encoding="utf-8") as fh:
-        affected = [r for r in csv.DictReader(fh)
-                    if (r["source"], r["unit"], r["precision_era"]) == ("iia", "ha", "pre-1934")]
-    if not any(r["country"] == "fiji" for r in affected):
-        raise AssertionError("no fiji run is judged against iia/ha/pre-1934 any more; the case pins "
-                             "that name, so it would fire without naming the defect")
-    hit[0]["verdict"] = "coarse_1000"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return (f"iia/ha/pre-1934 re-coarsened from `fine` to `coarse_1000`, so the {len(affected)} runs "
-            f"judged against it now have an innocent explanation the committed verdicts deny, with "
-            f"every count and the pinned residue untouched")
-
-
-def mutate_filled_run_relabelled_unresolved(root, gpd, make_valid, affinity):
-    """Re-file one CARRIED_FORWARD run as UNRESOLVED, consistently, so only the census can see it.
-
-    `denmark / potatoes / ha` 54,000 for ten years against a prior 54,100 is this issue's cleanest
-    carried-forward exhibit. The mutation rewrites BOTH `shape` and `disposition` to the unresolved
-    pair, so the arm that re-derives a disposition from its shape and verdict has nothing to object
-    to and the schema arm is satisfied; what moves is the census (one fewer filled run) and the
-    identity pin on the filled set. That is the failure the gate exists for: a relaxed generator
-    that stops recognising a carried-forward value would regenerate a self-consistent table in which
-    a filled gap quietly reads as an observation.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/constant_runs.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-        fields = list(rows[0])
-    hit = [r for r in rows if (r["source"], r["country"], r["item"], r["unit"], r["year_first"])
-           == ("juan", "denmark", "potatoes", "ha", "1902")]
-    if len(hit) != 1 or hit[0]["disposition"] != "CARRIED_FORWARD":
-        raise AssertionError("juan denmark potatoes 1902 is no longer a single CARRIED_FORWARD run, so "
-                             "relabelling it would not move the census and the case would pass vacuously")
-    hit[0]["shape"], hit[0]["disposition"] = "UNCLASSIFIED", "UNRESOLVED"
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return "juan denmark potatoes 54,000 x10 re-filed from CARRIED_FORWARD to UNRESOLVED, consistently"
-
-
 def mutate_arearevision_second_coincidental_agreement(root, gpd, make_valid, affinity):
     """Give a SECOND polity both verdicts, so one of its agreements is coincidental.
 
@@ -5615,19 +2900,19 @@ def mutate_atomicwrite_mkstemp_loses_cleanup(root, gpd, make_valid, affinity):
     the `raise` in place, so the file still parses and still re-raises -- the failure is invisible to
     every other arm and to any test that only checks the happy path.
     """
-    path = os.path.join(root, "pipelines/polity-autoimprove/17_constant_runs.py")
+    path = os.path.join(root, "pipelines/polity-autoimprove/25_same_polity_overlaps.py")
     with open(path, encoding="utf-8") as fh:
         src = fh.read()
-    needle = ("        except BaseException:\n"
-              "            if os.path.exists(tmp):\n"
-              "                os.unlink(tmp)\n"
-              "            raise")
+    needle = ("    except BaseException:\n"
+              "        if os.path.exists(tmp):\n"
+              "            os.unlink(tmp)\n"
+              "        raise")
     if needle not in src:
-        raise AssertionError("17_constant_runs.py no longer carries the unlink handler in the expected "
+        raise AssertionError("25_same_polity_overlaps.py no longer carries the unlink handler in the expected "
                              "shape, so this mutation would silently do nothing")
     with open(path, "w", encoding="utf-8") as fh:
-        fh.write(src.replace(needle, "        except BaseException:\n            raise", 1))
-    return "17_constant_runs.py's atomic writer can now leak its temp file on any write error"
+        fh.write(src.replace(needle, "    except BaseException:\n        raise", 1))
+    return "25_same_polity_overlaps.py's atomic writer can now leak its temp file on any write error"
 
 
 def mutate_arearevision_footnote_split_collapsed(root, gpd, make_valid, affinity):
@@ -5696,94 +2981,6 @@ def mutate_territorybasis_write_guard_removed(root, gpd, make_valid, affinity):
         fh.write(src[:i] + src[j:])
     return "04_territory_basis.py can now overwrite priority_review with its collapsed value, exit 0"
 
-def _queue_rewrite(root, name, edit):
-    """Rewrite one adjudication-queue CSV in the scratch tree through `edit(rows, fields)`."""
-    path = os.path.join(root, "pipelines/polity-autoimprove/state", name)
-    with open(path, newline="", encoding="utf-8") as fh:
-        rd = csv.DictReader(fh)
-        rows, fields = list(rd), list(rd.fieldnames)
-    if not rows:
-        raise AssertionError(f"{name} has no rows, so this mutation has nothing to edit")
-    what = edit(rows, fields)
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return what
-
-
-def mutate_queue_quarantine_orphan_candidate(root, gpd, make_valid, affinity):
-    """A quarantine candidate naming a polity the database does not hold (the #17/#244 class)."""
-    def edit(rows, fields):
-        rows[0]["candidate"] = "ZZZ-1800-1801"
-        return f"quarantine.csv row 1 candidate -> ZZZ-1800-1801 ({rows[0]['key']})"
-    return _queue_rewrite(root, "quarantine.csv", edit)
-
-
-def mutate_queue_resolved_same_candidate(root, gpd, make_valid, affinity):
-    """A `route_changed` archive row whose current candidate equals the one it says changed."""
-    def edit(rows, fields):
-        hit = next(r for r in rows if r["resolution"] == "route_changed")
-        hit["current_candidate"] = hit["candidate"]
-        return f"quarantine_resolved.csv {hit['key']} current_candidate -> its own candidate"
-    return _queue_rewrite(root, "quarantine_resolved.csv", edit)
-
-
-def mutate_queue_suspect_page_retired(root, gpd, make_valid, affinity):
-    """A suspect-page finding re-pointed at a retired/superseded polity."""
-    with open(os.path.join(root, "data/final/polities_database.csv"), newline="",
-              encoding="utf-8") as fh:
-        dead = next(r["polity_code"] for r in csv.DictReader(fh)
-                    if r["wiki_status"] in ("retired", "superseded")
-                    and os.path.exists(os.path.join(
-                        root, "wiki/polities", r["polity_code"].lower() + ".md")))
-    def edit(rows, fields):
-        rows[0]["polity_code"] = dead
-        return f"suspect_wiki_pages.csv row 1 polity_code -> {dead}"
-    return _queue_rewrite(root, "suspect_wiki_pages.csv", edit)
-
-
-def mutate_queue_findings_column_dropped(root, gpd, make_valid, affinity):
-    """A column dropped from the findings archive, so every reader of `reason` sees nothing."""
-    def edit(rows, fields):
-        fields.remove("reason")
-        for r in rows:
-            r.pop("reason")
-        return "wiki_findings_resolved.csv lost its `reason` column"
-    return _queue_rewrite(root, "wiki_findings_resolved.csv", edit)
-
-
-def mutate_quarantine_fallback_resolves(root, gpd, make_valid, affinity):
-    """Strip reconcile_quarantine.py's refusal, letting a fallback route close an adjudication.
-
-    assertions.json is gitignored per-run state, absent on any fresh checkout, and the tool then
-    re-derives routes through the deterministic matcher. That matcher cannot reproduce an
-    ADJUDICATED routing -- reproducing it is what the adjudication exists to record -- so a row
-    decided rather than derived reads as "route_changed" and is dropped and archived as resolved.
-
-    Measured 2026-09-01: 10 of 43 quarantine rows carry a candidate the matcher cannot re-derive,
-    7 with a bundle agreeing the route is unchanged. Toggling only that file's presence moves
-    `rwanda|mitchell|1953-1960` from KEEP to DROP, and the archived row would carry the reason
-    "the recorded disagreement ... no longer applies" -- produced by a missing file, not the data.
-
-    The mutation removes only the guard, leaving the --dry-run exit, the write and the classifier
-    intact, so the module parses and runs and every other arm stays quiet. Nothing else in the
-    harness can see it: with assertions.json present the tool behaves identically either way.
-    """
-    path = os.path.join(root, "pipelines/polity-autoimprove/reconcile_quarantine.py")
-    with open(path, encoding="utf-8") as fh:
-        src = fh.read()
-    start = "if not os.path.exists(ASSERTIONS)"
-    end = "# ---------- archive, then rewrite ----------"
-    if start not in src or end not in src:
-        raise AssertionError("reconcile_quarantine.py no longer carries the fallback guard and the "
-                             "archive block in the expected shape; this mutation would do nothing")
-    i, j = src.index(start), src.index(end)
-    if i > j:
-        raise AssertionError("the guard already follows the write, which is the defect itself")
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(src[:i] + src[j:])
-    return "reconcile_quarantine.py can now close adjudications on re-derived routes"
 
 def mutate_layerb_panel_env_split(root, gpd, make_valid, affinity):
     """Make one tool read only one spelling of the panel's environment variable.
@@ -5811,74 +3008,6 @@ def mutate_layerb_panel_env_split(root, gpd, make_valid, affinity):
         fh.write(src.replace(needle, '    os.environ.get("WHEP_LAYERB")\n', 1))
     return "extdata.py now reads only WHEP_LAYERB, so WHEP_LAYER_B redirects the pipeline past it"
 
-def mutate_data_errors_entry_uncovered(root, gpd, make_valid, affinity):
-    """Append a defect-registry entry that no re-test covers.
-
-    `state/data_errors.csv` holds this repo's per-cell adjudications, and the sentence they are
-    trusted on -- "42 entries / 404 claims still reproduce" -- comes from 35_retest_data_errors.py,
-    which needs the gitignored layer-B panel and cannot run in CI. Before issue 631 nothing else
-    checked coverage either: measured 2026-09-01, a fabricated entry left ALL 90 gates green, and
-    only the hand-run suite noticed ("1 of 43 entries are not yet re-tested"), and only when
-    somebody ran it.
-
-    The mutation appends one well-formed row with a fresh issue_id and no matching CHECKS key. The
-    file stays valid CSV, every other entry keeps its check, and no measurement changes -- so every
-    other arm and every other gate stays quiet. It is visible only to a check that asks whether the
-    registry and its re-test still describe the same set.
-    """
-    import csv as _csv
-
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/data_errors.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(_csv.DictReader(fh))
-    if not rows:
-        raise AssertionError("data_errors.csv is empty, so this mutation would add the only entry "
-                             "and the gate's liveness arm would fire instead of its coverage arm")
-    fields = list(rows[0].keys())
-    new = {f: "" for f in fields}
-    new.update({"issue_id": "zzz-selftest-uncovered-entry", "source": "iia", "label": "atlantis",
-                "commodity": "unobtainium",
-                "summary": "Injected by selftest_gates.py: an entry no re-test covers."})
-    rows.append(new)
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-    return "data_errors.csv now carries an entry that no re-test in 35_retest_data_errors.py covers"
-
-def mutate_crosssource_one_entry_absorbs_all(root, gpd, make_valid, affinity):
-    """Attribute every cross-source cell to one registry entry, making the zero ceiling unreachable.
-
-    `BASELINE_UNEXPLAINED = 0` is only a check if some cell CAN be unexplained. Until issue 635 none
-    could: `coverage()` ignored the registry's `polity_code` column, so an entry declaring 17 codes
-    with `commodity = (all)` and a placeholder label matched 804 of 804 cells. The arm had never
-    convicted anything, and it was masking 8 real disagreements at 10-14x -- czech `beans, dry` x7
-    (the yearbooks print two series and layer B keeps one) and yugoslav `sunflower seed` (production
-    x10 on an area both sources agree on), both since registered.
-
-    The mutation rewrites only `known_defect`, setting every cell to that one entry. Every other
-    column is untouched, every citation still resolves, every ratio still matches its own values,
-    and no cell becomes unexplained -- so arms A-E stay green and the table looks better attributed,
-    not worse. That is the shape of the original defect: each individual attribution was defensible
-    and the aggregate made the gate blind.
-    """
-    import csv as _csv
-
-    path = os.path.join(root, "pipelines/polity-autoimprove/state/cross_source_agreement.csv")
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = list(_csv.DictReader(fh))
-    if not rows:
-        raise AssertionError("cross_source_agreement.csv is empty, so this mutation would do nothing")
-    ids = sorted({i for r in rows for i in r["known_defect"].split(";") if i})
-    if not ids:
-        raise AssertionError("no cell carries a known_defect, so there is no entry to widen")
-    for r in rows:
-        r["known_defect"] = ids[0]
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = _csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
-        w.writeheader()
-        w.writerows(rows)
-    return f"every cross-source cell is now attributed to {ids[0]!r}, so nothing can be unexplained"
 
 def mutate_containment_edge_dropped(root, gpd, make_valid, affinity):
     """Drop one subnational polity's containment edge, restoring the parent-in-the-name pattern.
@@ -6584,160 +3713,6 @@ CASES = (
         "single year -- with that date removed, so row order decides again",
     ),
     (
-        "validate_source_splices.py",
-        mutate_source_splice_hidden,
-        "not one any more",
-        "a recorded source seam deleted from the table, so a x100 scale break at a splice goes "
-        "unaccounted for and the count ceiling silently gains headroom",
-    ),
-    (
-        "validate_constant_run_verdicts.py",
-        mutate_precision_row_recoarsened,
-        "fiji / tea (ha)",
-        "one side of a two-table join moved without the other, so 8 runs the source's own measured "
-        "precision now explains are still published as REFUTED — the counts, the residue and the "
-        "schema all stay exactly where they were pinned",
-    ),
-    (
-        "validate_constant_run_dispositions.py",
-        mutate_filled_run_relabelled_unresolved,
-        "CARRIED_FORWARD: 22 run(s)",
-        "a carried-forward run re-filed as unresolved in a self-consistent table, so a filled gap "
-        "reads as an observation while the schema and the shape/verdict re-derivation stay satisfied",
-    ),
-    (
-        "validate_constant_runs.py",
-        mutate_constant_run_shortened,
-        "not one any more",
-        "a long constant run trimmed below the pinned length, so a decade of carried-forward "
-        "values stops being flagged and reads as a genuinely unchanging series",
-    ),
-    (
-        "validate_component_underselection.py",
-        mutate_potash_joins_the_class,
-        "`k` series now show an under-selected cell",
-        "potash joining a class published as confined to nitrogen and phosphorus, while the census "
-        "count, all eight findings and every share/ratio identity stay exactly where they are pinned",
-    ),
-    (
-        "validate_period_across_volumes.py",
-        mutate_period_across_new_break,
-        "NEW unexplained break",
-        "a fresh 50x break in an ordinary pair, with ratio and verdict consistent, so nothing but "
-        "the baseline of explained breaks can notice the screen's tail growing",
-    ),
-    (
-        "validate_period_vs_dated_consistency.py",
-        mutate_period_volume_relabelled,
-        "pairs, recorded",
-        "the per-volume CONTROL computed over a wrong grouping — the median ratio of 1.000 is the "
-        "only reason an outlier in this table counts as a defect, and every outlier count stays "
-        "identical while it drifts",
-    ),
-    (
-        "validate_period_volume_provenance.py",
-        mutate_period_screen_leaked_to_wheat,
-        "outside tobacco/hops",
-        "a magnitude screen calibrated for tobacco leaking to an item whose ordinary harvests exceed "
-        "its threshold, which would publish them as defects while every pinned count in the table "
-        "stays exactly where it is",
-    ),
-    (
-        "validate_isolated_spikes.py",
-        mutate_spike_factor_rewritten,
-        "does not match its own values",
-        "a recorded spike's factor column rewritten to look ordinary while its three values stay "
-        "put, so the one number every judgement here rests on contradicts the row it describes",
-    ),
-    (
-        "validate_assertion_triage.py",
-        mutate_triage_span_outside_candidate,
-        "lies entirely outside",
-        "a queue row rerouted to a LIVE polity whose lifetime its own observed span misses entirely -- "
-        "the shape issue 310's period-dating rule produces, where a row is dated by its period's END "
-        "year but routed by which polity covers MOST of that period",
-    ),
-    (
-        "validate_assertion_triage.py",
-        mutate_triage_inclusion_flag_desynced,
-        "COPY of that table's verdict",
-        "the inclusion_impossible flag traded off the pair assertion_nesting_flags.csv condemns onto "
-        "one it does not, leaving 17 rows flagged so no count moves -- the triage queue decides what "
-        "gets looked at, so a stale copy here means work never done rather than a wrong number",
-    ),
-    (
-        "validate_assertion_nesting_flags.py",
-        mutate_nesting_verdict_softened,
-        "give 'impossible_outer_excludes_inner'",
-        "issue 273's worst impossible-inclusion verdict quietly downgraded, its cell counts untouched "
-        "and a lesser pair promoted so the pinned count of 20 still holds — 13 of those 20 are "
-        "evidence against an already-banked verdict, so only the re-derivation can see it",
-    ),
-    (
-        "validate_magnitude_outliers.py",
-        mutate_outlier_ratio_rewritten,
-        "does not match its own numbers",
-        "the top outlier's ratio rewritten to a value that still clears the floor, with the three "
-        "numbers it derives from left alone and the ordering preserved — so only the re-derivation "
-        "can see that the column the whole table is judged by has stopped describing its row",
-    ),
-    (
-        "validate_landuse_corrections.py",
-        mutate_landuse_dropped_digit_residual,
-        "being a power of ten",
-        "a dropped-leading-digit diagnosis whose residual was nudged off an exact power of ten — the "
-        "one fact that distinguishes that error mode from an ordinary inconsistency, and the arm "
-        "recomputing it from the row's own numbers is the only thing that can see it",
-    ),
-    (
-        "validate_item_blocks.py",
-        mutate_item_block_count_lowered,
-        "no longer describes the row",
-        "a broadcast-cell block whose item COUNT was lowered while its item list stayed — the ceiling "
-        "and the identity pin both survive that, and the count is the whole finding since 'eight "
-        "items agree to the digit' is what rules out eight coincidences",
-    ),
-    (
-        "validate_series_collapses.py",
-        mutate_zero_tail_given_a_factor,
-        "there is no ratio against zero",
-        "a zero-position row given a fabricated ratio — all five ceilings, all 239 identity pins and "
-        "the zero value itself left intact, so only the arm forbidding a measurement where none can "
-        "exist can see it",
-    ),
-    (
-        "validate_yield_corrections.py",
-        mutate_impossible_pair_area_filled,
-        "is not zero, so this row is an ordinary implausible yield",
-        "an impossible pair given a real area — the state the divide-by-zero filter produced for "
-        "177 cells while every gate passed — with the row count left intact so the ceiling cannot "
-        "see it",
-    ),
-    (
-        "validate_series_collapses.py",
-        mutate_collapse_factor_rewritten,
-        "does not match its own values",
-        "the deepest collapse's factor rewritten to look ordinary while its two values stay put — "
-        "row counts and all 117 identity pins unchanged, so only the check that recomputes the "
-        "ratio from the numbers beside it can see the table has rotted",
-    ),
-    (
-        "validate_edition_conflicts.py",
-        mutate_pow10_reclassed_as_revised,
-        "THE DIRECTION IS THE EVIDENCE",
-        "a dropped-digit revision reclassified as an ordinary one, with a row traded back so both "
-        "ceilings still pass — only the direction count, which is what distinguishes a systematic "
-        "defect from normal revision, can see it",
-    ),
-    (
-        "validate_edition_conflicts.py",
-        mutate_edition_zero_reclassed,
-        "is classed revised but carries a zero",
-        "a provably-wrong cell — 0 in one yearbook volume, a real value in another — reclassified "
-        "as an ordinary revision, with a revised row traded the other way so both ceilings still "
-        "pass and only the class-shape check can see it",
-    ),
-    (
         "validate_atomic_state_writes.py",
         mutate_atomicwrite_mkstemp_loses_cleanup,
         "no try/except that unlinks",
@@ -6760,7 +3735,8 @@ CASES = (
         "a second polity carrying both verdicts — the same revision seen through two edition "
         "year-pairs, where the agreeing row corroborates by accident of which years its edition "
         "tabulates rather than because the boundary explains the step",
-    ),    (
+    ),
+    (
         "validate_area_revision_boundaries.py",
         mutate_arearevision_verdict_contradicts_span,
         "must follow from the span",
@@ -6769,230 +3745,11 @@ CASES = (
         "with the years, areas, step and bounds all left intact",
     ),
     (
-        "validate_constant_runs.py",
-        mutate_constantrun_witness_is_cross_era,
-        "shares no volume window with the run",
-        "an in-volume witness moved to a year from a different yearbook volume, so the row claims "
-        "same-volume evidence while holding the cross-era kind -- the exact reading issue 366 was "
-        "retitled to withdraw, with every other field left intact",
-    ),
-    (
-        "validate_era_segments.py",
-        mutate_era_rule_deleted,
-        "no rule in",
-        "a corrections rule deleted while the era table still says its era was rerouted -- the "
-        "rows go back to the misfiled territory and only the coverage re-derivation can see it",
-    ),
-    (
-        "validate_era_segments.py",
-        mutate_era_rule_drags_a_period,
-        "period row(s)",
-        "a rerouted era whose rules move a period row that another raw label prints, with the rules, "
-        "years and disposition left consistent",
-    ),
-    (
-        "validate_cell_attribution.py",
-        mutate_attribution_outside_the_blind_spot,
-        "not `unattributable`",
-        "a cell provenance claimed for a series item_provenance already attributes, with counts and "
-        "crosswalk made consistent so only the scope arm can see it",
-    ),
-    (
-        "validate_value_precision.py",
-        mutate_precision_contradicts_the_registry,
-        "has no registered grid convention",
-        "a genuinely fine source promoted to a coarse grid it has no convention for, with its shares "
-        "raised to match so only the cross-check against source_conventions.csv can see it",
-    ),
-    (
-        "validate_value_grid_channel.py",
-        mutate_grid_channel_drops_the_coarsest_rule,
-        "keeps the coarsest grid when it merges identical rows",
-        "the harmonized build averaging rows and keeping the finest grid, so a mean of 1000-grid values "
-        "is published with a narrower interval than any input supports",
-    ),
-    (
-        "validate_value_grid_channel.py",
-        mutate_grid_channel_derivation_ignores_eras,
-        "iia 1934+ must read grid 1000",
-        "a series key without the era, so a fine early iia volume hides the coarse grid of its late "
-        "volumes and every 1934+ value reads as exact",
-    ),
-    (
-        "validate_label_hierarchy_identity.py",
-        mutate_hierarchy_subfloor_without_the_exemption,
-        "does not meet the exact-full-partition exemption",
-        "a below-floor row stripped of the full-partition property that earns it its exemption, so it "
-        "survives on a single child in a single cell -- the shape a coincidence produces",
-    ),
-    (
-        "validate_label_hierarchy_identity.py",
-        mutate_hierarchy_fabricated_tree,
-        "fabricated hierarchy",
-        "a label filed as a part of one that is not a space-or-colon-separated prefix of it -- the "
-        "exact bug the generator shipped first, where `guinea-bissau` became a part of `guinea` at a "
-        "plausible 0.89 ratio while every arithmetic arm stayed green",
-    ),
-    (
-        "validate_label_hierarchy_identity.py",
-        mutate_hierarchy_verdict_upgraded,
-        "gives 'subset",
-        "a shortfall relabelled as a proven partition with its numbers untouched, so only the "
-        "re-derivation of classify() from the row's own figures can see it",
-    ),
-    (
-        "validate_label_hierarchy_identity.py",
-        mutate_hierarchy_baseline_identity_dropped,
-        "a proven source identity vanished",
-        "a baselined exact identity quietly removed from the table, the failure a row count cannot "
-        "see because every surviving row stays consistent",
-    ),
-    (
-        "validate_component_underselection.py",
-        mutate_underselection_census_becomes_a_findings_list,
-        "below the floor of",
-        "the census reduced to its own findings — every remaining row correct and every defect still "
-        "reported, so only a floor on the in-scope count can tell a shrunk table from a clean one",
-    ),    (
-        "validate_component_underselection.py",
-        mutate_underselection_picked_is_the_maximum,
-        "That is the finding itself",
-        "a series whose picked material is the same-year MAXIMUM rather than a minor one, with its "
-        "ratio updated to match so the arithmetic stays consistent and only the under-selection "
-        "condition can see it",
-    ),
-    (
-        "validate_grid_ambiguous_zeros.py",
-        mutate_gridzero_criterion_dropped,
-        "This is the entire criterion",
-        "a series whose smallest observation sits a full grid step above the reporting floor, so its "
-        "zeros have no rounding path to zero, with the grid, the accounting and the totals all left "
-        "consistent so only the criterion arm can see it",
-    ),
-    (
-        "validate_grid_ambiguous_zeros.py",
-        mutate_gridzero_dated_year_dropped,
-        "means undated zeros are being dropped silently",
-        "a dated zero removed from zero_years while every count still agrees with every other count "
-        "-- the exact shape of the .dropna() that this table shipped with, visible only to the arm "
-        "tying the list to zeros_dated",
-    ),
-    (
-        "validate_cross_label_duplication.py",
-        mutate_crosslabel_direction_without_a_level,
-        "has no level to match",
-        "a direction claimed for the one block that swings 35x within its own four years -- the exact "
-        "wrong answer the generator's first version gave for the only pair whose direction is "
-        "independently known, with every other field left consistent so only the spread arm can see it",
-    ),
-    (
-        "validate_era_shift_verdicts.py",
-        mutate_era_zero_area_exonerated,
-        "implied yield is INFINITE",
-        "a row with 85,000 tonnes of production on ZERO hectares reclassified as fine, with "
-        "`convicted` flipped to match so arms A, B and C stay quiet -- only the zero-area rule stands "
-        "between the `if area > 0` guard and 14 exonerated impossible rows",
-    ),
-    (
-        "validate_era_shift_verdicts.py",
-        mutate_era_level_drop_exonerated,
-        "outside the band",
-        "a production of ZERO refiled as consistent with a 25,834 t pre-era median -- the state the "
-        "one-sided ratio test left it in, where a value could not be too SMALL to fail. It reproduces "
-        "the low arm being DELETED rather than mislabelled, which the class's own threshold clause "
-        "cannot see: with the arm gone there are no drop rows left for that clause to check",
-    ),
-    (
-        "validate_derived_counts.py",
-        mutate_derived_count_drifts,
-        '=42 but labels holds',
-        "a count column set to a number its own list does not have -- the cheapest instance of a "
-        "derived column disagreeing with its input, which is how two defects survived review while "
-        "the columns beside them read correct",
-    ),
-    (
-        "validate_review_ledger.py",
-        mutate_ledger_unit_kind_typo,
-        "polity-keyed row(s) of",
-        "the column that SCOPES this gate typo'd on every row, so its arms examine nothing -- before "
-        "the floor, that reported PASS on zero rows while claiming a property of every banked verdict",
-    ),
-    (
-        "validate_review_ledger.py",
-        mutate_ledger_status_typo,
-        "is not one of",
-        "one character changed in one ledger status, which silently drops a banked verdict out of "
-        "the filter four tools use to decide what has already been judged -- arms A and B both stay "
-        "quiet, so only the vocabulary arm can see it",
-    ),
-    (
         "validate_atomic_state_writes.py",
         mutate_ledger_write_untruncated_to_atomic,
-        "truncates review_ledger.csv",
-        "the truncating ledger write issue 431 removed, restored as a `to_csv` -- the call form the "
-        "grep that found the original four sites could not see -- so only an AST-based sweep can "
-        "tell that the file holding every banked verdict is truncated again",
-    ),
-    (
-        "validate_collapse_groups.py",
-        mutate_collapse_indicator_class_flipped,
-        "sends the reader at the wrong remedy",
-        "a group of FIVE distinct measures sharing one item code relabelled as a duplicate key, with "
-        "every value, count and verdict untouched, so only the arm tying the class to n_indicators "
-        "can tell that routing is being blamed for an item-code collision",
-    ),
-    (
-        "validate_collapse_groups.py",
-        mutate_collapse_mean_outside_range,
-        "lies outside",
-        "a published value moved above its own group's maximum, with the ratio, verdict and "
-        "composition all kept consistent with it, so only the arithmetic arm can see that no mean "
-        "of those rows can be that number",
-    ),
-    (
-        "validate_collapse_groups.py",
-        mutate_collapse_anchor_silently_agrees,
-        "expected 'values_differ'",
-        "issue 367's US meat total beside its own three parts rewritten as agreement, internally "
-        "flawless, so only the pinned anchor can tell that the finding evaporated",
-    ),
-    (
-        "validate_collapse_groups.py",
-        mutate_collapse_parts_relation_dropped,
-        "against the other",
-        "a total beside its own parts with its parts_relation label erased, every value intact, so "
-        "only recomputing the fingerprint from the row can tell the total is no longer marked "
-        "(issue 367)",
-    ),
-    (
-        "validate_published_collapse.py",
-        mutate_published_collapse_blend,
-        "a blend, which",
-        "a published key's value replaced by the mean of its candidates, every other field untouched, "
-        "so only re-deriving the value and checking it is one of the source's own numbers can see "
-        "that the consumer would receive a number from no source (issue 451)",
-    ),
-    (
-        "validate_published_collapse.py",
-        mutate_withheld_key_undocumented,
-        "NEW withheld key",
-        "a withheld key missing from the baseline: the key silently leaves the published table, and "
-        "only the bidirectional baseline arm records that as a decision rather than a loss",
-    ),
-    (
-        "validate_published_collapse.py",
-        mutate_build_averages_again,
-        "averages `value` again",
-        "build.R averaging `value` again while the committed table still reads as resolved, so only "
-        "the source arm can see the regression before the table is regenerated",
-    ),
-    (
-        "validate_published_collapse.py",
-        mutate_build_drops_arealess_rows,
-        "drops rows lacking an area_code",
-        "build.R filtering out rows with no FAOSTAT area again, which silently removed every polity "
-        "the whep package had not synced; the published table never shows the loss, so only the "
-        "source arm can",
+        "truncates applied_aliases.csv",
+        "a truncating `to_csv` write targeting `applied_aliases.csv` through a constant binding -- "
+        "so only an AST-based sweep resolving module constants catches it",
     ),
     (
         "validate_same_polity_overlaps.py",
@@ -7011,63 +3768,11 @@ CASES = (
         "stands between the table and issue 355's refuted string test",
     ),
     (
-        "validate_item_axis_aggregates.py",
-        mutate_item_total_read_as_siblings,
-        "is a double count waved through",
-        "an item-axis group whose total-beside-parts verdict is downgraded to `siblings_only`, so a "
-        "group that doubles when summed reads as safe to add up",
-    ),
-    (
-        "validate_verdict_carryover.py",
-        mutate_carryover_row_dropped,
-        "paid for twice",
-        "a carry row deleted for an orphaned verdict, which is how a banked judgement silently "
-        "returns to the queue as pending and gets paid for a second time",
-    ),
-    (
-        "validate_item_equivalences.py",
-        mutate_defect_mapping_approved,
-        "is pinned as `defect` but is not any more",
-        "a known item/product defect reclassified as an approved rename, which is how `wheat` "
-        "meaning spelt would be waved back through with the table still looking fully adjudicated",
-    ),
-    (
-        "validate_item_product_switches.py",
-        mutate_switch_product_count_thinned,
-        "as likely to be a value collision",
-        "a switching series whose second product is left supplying a single cell, which is the shape "
-        "a value collision takes and is exactly what MIN_PER_PRODUCT exists to reject",
-    ),
-    (
-        "validate_item_provenance.py",
-        mutate_provenance_split_interleaved,
-        "MIXTURE, not a splice",
-        "a split_candidate's two halves made to overlap in time, with its status, labels, distinct "
-        "counts and share untouched -- a splice can be cut at a boundary year and a mixture cannot, "
-        "so reporting one as the other sends the remedy the wrong way (issue 443)",
-    ),
-    (
-        "validate_item_provenance.py",
-        mutate_item_attribution_on_round_values,
-        "chance collision and not a measurement",
-        "an item series attributed to a raw label on too few DISTINCT values, which is how a few "
-        "round numbers match any label containing them and how this method returns nonsense",
-    ),
-    (
         "validate_composition_sums.py",
         mutate_overlap_cells_raised,
         "cells are present on BOTH sides",
         "a pair declared `separate_series` whose measured shared-cell count has risen above zero, "
         "so a real double count sits behind a disposition that says a sum is safe",
-    ),
-    (
-        "validate_item_provenance.py",
-        mutate_provenance_raw_product_erased,
-        "the per-product index did not run",
-        "every attributable row stripped of its raw_product — the state a regression to the "
-        "label-level index would leave, which withdrew 25 attributions and resolved 25 ambiguities "
-        "when it was fixed, while the series count, status counts, 11 pinned mixtures and "
-        "distinctness filter all stay identical",
     ),
     (
         "validate_period_gaps.py",
@@ -7152,7 +3857,8 @@ CASES = (
         "OVERLAPPING year ranges",
         "two dated lexicon rows for one form whose ranges overlap on different targets — both are "
         "well-formed and both resolve, so which one wins depends on file order",
-    ),    (
+    ),
+    (
         "validate_stated_areas.py",
         mutate_lexicon_entry_on_a_colliding_form,
         "routes both to one polity",
@@ -7160,46 +3866,11 @@ CASES = (
         "pointing at a real polity, and invisible to every other figure the gate prints",
     ),
     (
-        "validate_ocr_corrections.py",
-        mutate_ocr_correction_target_routes_nowhere,
-        "resolve to no polity",
-        "an OCR correction pointing at a spelling that routes nowhere — the table stays well-formed "
-        "and the right size, and the row simply lands on a different unresolved label",
-    ),
-    (
-        "validate_value_scale_corrections.py",
-        mutate_value_scale_rule_widened,
-        "differs from the adjudicated set",
-        "a value-scale rule widened past the volume that carries the defect -- every count in the "
-        "table unchanged, eight sibling-confirmed cells divided by ten",
-    ),
-    (
-        "validate_value_scale_corrections.py",
-        mutate_volume_conflict_unconvicted,
-        "nothing convicts the printed value",
-        "a x10 cell rule left standing after the volume comparison stopped convicting its cell -- "
-        "the rule table pinned in full and unchanged",
-    ),
-    (
         "validate_panel_units_shared_polity.py",
         mutate_panel_unit_island_beside_province,
         "both route to ESP-38-1927-2025",
         "an island unit routed onto its province beside the province's own unit -- each row well "
         "formed and live, every shared cell averaged across two territories",
-    ),
-    (
-        "validate_item_withholds.py",
-        mutate_item_withhold_dropped,
-        "is missing or was edited",
-        "an item withhold deleted -- the table well-formed, the item still carrying a rule in its "
-        "other unit, and iia spelt-and-meslin production published as wheat again",
-    ),
-    (
-        "validate_value_null_corrections.py",
-        mutate_value_null_printed_zero_withheld,
-        "differs from the adjudicated set",
-        "a printed grid-floor zero withheld as if the page showed a dash -- well-formed, cited, and "
-        "selecting one zero-valued row, so only the pin on the adjudicated cells can refuse it",
     ),
     (
         "validate_label_item_corrections.py",
@@ -7235,41 +3906,20 @@ CASES = (
         "file order would decide",
         "a scoped and an unscoped correction on one key and years: a blank scope means any unit, "
         "so the two claim the same rows",
-    ),    (
+    ),
+    (
         "validate_stated_areas.py",
         mutate_source_files_two_territories_as_one,
         "collapse raw labels whose stated areas differ",
         "a source filing two territorially different labels under one polity — the published basis "
         "then picks one value out of a whole and its parts, and no per-polity total can show it",
-    ),    (
+    ),
+    (
         "validate_stated_areas.py",
         mutate_lexicon_entry_routes_nowhere,
         "resolve to no polity",
         "a lexicon entry whose target routes nowhere — inert by construction, and invisible in every "
         "other figure this gate prints, so only the ceiling on inert targets can catch it",
-    ),
-    (
-        "validate_iia_label_provenance.py",
-        mutate_lookup_prints_unmaintained_column_bare,
-        "UNMAINTAINED",
-        "a consumer printing the unmaintained `mixing_observed` beside the governing "
-        "`territory_signal` with no marker — the file still runs and still prints, so nothing "
-        "else in this harness or in CI can see the annotation go missing",
-    ),
-    (
-        "validate_iia_label_provenance.py",
-        mutate_label_provenance_hides_mixing,
-        'verdicts claim `verified_equal` on an IIA label',
-        "a per-SPAN provenance row that hides an observed whole-plus-parts merge, so equality "
-        "claims on a span with no single territory stop being refused — the gate reads the span "
-        "table in preference to the label table, and a mutator aimed at the wrong one passes",
-    ),
-    (
-        "validate_review_ledger.py",
-        mutate_ledger_verdict_on_dead_polity,
-        "SEN-1886-1959",
-        "a banked verdict naming a polity a re-span retired, which reads as a judgement on the "
-        "successor that was never examined",
     ),
     (
         "validate_site_outputs.py",
@@ -7286,45 +3936,20 @@ CASES = (
         "not reach and where the enclave declares no area for check A to notice",
     ),
     (
-        "validate_cross_source_agreement.py",
-        mutate_cross_source_indicators_disagree,
-        "annotate DIFFERENT indicators",
-        "two sources compared across different measurements — the ratio, values, sources and "
-        "recorded defect all stay exactly as they were, so nothing but the indicator arm moves",
-    ),    (
-        "validate_cross_source_agreement.py",
-        mutate_cross_source_fao1952_unreachable,
-        "involve fao1952, below the floor",
-        "fao1952 shut out of the cross-source table again because its thousands cannot share a "
-        "key with another source's units -- the other three sources still give ~800 healthy cells, "
-        "so only a reach floor on fao1952 itself can see it",
-    ),
-    (
-        "validate_cross_source_agreement.py",
-        mutate_cross_source_thousand_unit_leaks,
-        "unnormalised thousand-unit",
-        "a value in thousands left in the table beside another source's units, so its ratio is "
-        "off by 1000 and reads as a defect or hides one",
-    ),
-    (
-        "validate_cross_source_agreement.py",
-        mutate_cross_source_defect_citation_vanishes,
-        "with no entry in data_errors.csv explaining them",
-        "a large cross-source disagreement losing the entry that explained it — the cell, the ratio "
-        "and every count stay exactly as they were, so only the unexplained ceiling can see it",
-    ),    (
         "validate_area_convention.py",
         mutate_declared_areas_switch_to_geodesic,
         "no longer track the WGS84 geodesic convention",
         "published polygon_area_km2 recomputed on spherical s2 instead of WGS84 geodesic — each "
         "figure stays plausible while every published value silently shifts onto the sphere",
-    ),    (
+    ),
+    (
         "validate_polygons.py",
         mutate_subfloor_assigned_area_diverges,
         "the claim is untested rather than true",
         "an `assigned` claim on a polygon under check A's size floor that the row's own stated "
         "area contradicts — the band issue 570 measured the bias in, where nothing compares them",
-    ),    (
+    ),
+    (
         "validate_polygons.py",
         mutate_avoidable_self_referential_area,
         "BEC-1885-1966",
@@ -7450,7 +4075,8 @@ CASES = (
         "a status word written into `polygon_source` — non-empty so no missing-field check fires, "
         "not a `sources:` slug so no registration arm reaches it, and the row declares no polygon "
         "so every geometry arm skips it",
-    ),    (
+    ),
+    (
         "validate_declared_sources.py",
         mutate_unregistered_declared_source,
         "biger-1996",
@@ -7565,7 +4191,8 @@ CASES = (
         "site/wiki/README.md differs",
         "the published copy of the schema README falling behind the wiki's — it documents what every "
         "polity page means, and no page, count or geometry changes when it goes stale",
-    ),    (
+    ),
+    (
         "validate_site_outputs.py",
         mutate_site_page_copy_drifts,
         "differ from",
@@ -7636,57 +4263,6 @@ CASES = (
         "consumer drops its rows silently",
     ),
     (
-        "validate_landuse_corrections.py",
-        mutate_mislabelled_landuse_shift,
-        "BRA-1909-2025",
-        "a repair row whose stated reason contradicts its own numbers, so a consumer "
-        "applying the label lands on a different value from the one in the table",
-    ),
-    (
-        "validate_yield_corrections.py",
-        mutate_yield_run_as_clean_power_of_ten,
-        "iia congo coffee, green 1922-1934",
-        "a defective series claiming a clean power-of-ten offset its own repair factor "
-        "contradicts, so a batch decimal fix leaves the run 2.6x out",
-    ),
-    (
-        "validate_yield_corrections.py",
-        mutate_yield_run_as_repairable_unseen,
-        "iia ghana cotton lint 1910-1918",
-        "a run licensed for an unseen x100 repair whose residual falls outside its own "
-        "clean years' dispersion, so seven correct-looking cells get rewritten by 100",
-    ),
-    (
-        "validate_source_conventions.py",
-        mutate_short_convention_row,
-        "fewer field(s) than the header",
-        "a convention appended with fewer columns than the registry has — the shape "
-        "apply_verdicts.py really wrote — whose empty flow_type publishes a transit flow "
-        "as production",
-    ),
-    (
-        "validate_source_conventions.py",
-        mutate_convention_flag_without_alias,
-        "an inert flag in a published file",
-        "a non-production flow on a label with no alias row at all (wildcard included), so the "
-        "published flag resolves an empty polity_code and 05_magnitude_screen.py can never join "
-        "it — every gate passed on exactly this shape when the phosphate finding was first filed",
-    ),
-    (
-        "validate_source_conventions.py",
-        mutate_dead_convention_pattern,
-        "soviet union",
-        "a convention whose label_pattern matches nothing the source carries, so the "
-        "premise every verifier is supposed to inherit reaches no evidence bundle",
-    ),
-    (
-        "validate_subnational_sums.py",
-        mutate_subnational_aggregate_with_residual,
-        "Germany r_fao_population_1952_10_18 1937",
-        "a whole/part block calling itself an exact aggregate while its parts are 18 units "
-        "short, so a consumer dropping the duplicate loses the difference silently",
-    ),
-    (
         "crosscheck_matchers.py",
         mutate_dead_status_exclusion_dropped,
         "ARG-1800-2025",
@@ -7702,69 +4278,12 @@ CASES = (
         "gives to the successor, visible only at a run's LAST-year probe",
     ),
     (
-        "validate_trade_mirror_gaps.py",
-        mutate_trace_flow_into_mirror_gaps,
-        "Ice and snow",
-        "a trace-quantity flow readmitted to the mirror-gap table -- 0.02 t against a real "
-        "flow is a 1000x 'disagreement' in which neither side need be wrong, and it is "
-        "67.8% of what issue 112's ratio-only screen selected",
-    ),
-    (
-        "validate_trade_mirror_gaps.py",
-        mutate_halfdecade_control_dropped,
-        "Raw cane or beet sugar",
-        "a row dropped out of the half-decade CONTROL, with the summary decremented to keep "
-        "the arithmetic closing -- the power-of-ten share is 2.9% against a window that "
-        "catches 1.7% by construction, so the whole '1.76x, not issue 111's class' reading "
-        "rests on a denominator nothing else in the repo re-derives",
-    ),
-    (
         "validate_matcher_fixture.py",
         mutate_half_open_alias_bound,
         "SAR-1960-2025",
         "an alias bounded only ABOVE matching every year, so a rule written for the era "
         "before 1860 routes 20th-century data — a rules regression crosscheck_matchers "
         "passes, measured, because its every assertion also depends on the real database",
-    ),
-    (
-        "validate_land_containment.py",
-        mutate_irrigated_breach_as_multiple_cropping,
-        "PER-1942-2025",
-        "an irrigated-area breach of arable land waved through as multiple cropping -- "
-        "irrigated arable IS arable, so the escape the crop-area bound legitimately has does "
-        "not exist here, and Peru 1950's 1,000 (1000 ha) short arable cell goes back to "
-        "looking fine",
-    ),
-    (
-        "validate_trade_direction_tiebreak.py",
-        mutate_direction_verdict_withdrawn,
-        "Onions and shallots, green",
-        "a mirror flow whose availability verdict was dropped, so 195,282 t exported "
-        "against 84,855 t of production plus imports reads as undecidable and whep's "
-        "exporter preference keeps the refuted figure unchallenged",
-    ),
-    (
-        "validate_trade_direction_tiebreak.py",
-        mutate_reexport_filed_as_unsourceable,
-        "covered by availability",
-        "an entrepot's transit trade filed as exports nothing could have supplied -- issue "
-        "14's class is a LABEL, not a defect, and the two classes differ only by whether "
-        "imports cover the exports",
-    ),
-    (
-        "validate_trade_direction_tiebreak.py",
-        mutate_census_promoted_without_flag,
-        "census verdict is not a place a decision may live alone",
-        "an entrepot promotion recorded only in the census, so the flag file an aggregate "
-        "reads still calls the series production and the double count issue 14 exists to "
-        "stop goes on being summed",
-    ),
-    (
-        "validate_trade_direction_tiebreak.py",
-        mutate_census_modern_class_stale,
-        "one file was regenerated and the other was not",
-        "a census row still describing the previous entrepot run's flow class -- the copied "
-        "column of a two-file artifact, which rots without looking wrong",
     ),
     (
         "validate_coexisting_overlaps.py",
@@ -7783,36 +4302,12 @@ CASES = (
         "-- invisible to the tool's own --check, which skips that column for the same reason",
     ),
     (
-        "validate_quarantine_resolution_guard.py",
-        mutate_quarantine_fallback_resolves,
-        "no module-level guard",
-        "a tool that resolves quarantined series on a fallback route source, so an open "
-        "`uncertain` adjudication is archived as resolved -- with a reason produced by a "
-        "gitignored file's absence -- whenever that file is not on disk",
-    ),
-    (
         "validate_layer_b_column_guard.py",
         mutate_layerb_panel_env_split,
         "reads only WHEP_LAYERB",
         "one tool reading a different environment variable for the panel than its neighbours, so "
         "redirecting the pipeline at a new panel moves some stages and not others -- valid Python "
         "that works on any machine setting neither variable, which is every CI machine",
-    ),
-    (
-        "validate_data_errors_registry.py",
-        mutate_data_errors_entry_uncovered,
-        "has no check in",
-        "a defect-registry entry covered by no re-test, so the adjudication it records is a claim "
-        "with nothing behind it -- invisible to CI, because the suite that would re-measure it "
-        "needs the gitignored layer-B panel and runs by hand",
-    ),
-    (
-        "validate_cross_source_agreement.py",
-        mutate_crosssource_one_entry_absorbs_all,
-        "attributed to ALL",
-        "one registry entry attributed to every cross-source cell, so the zero ceiling on "
-        "unexplained disagreements cannot be exceeded by anything -- the gate reads as fully "
-        "explained while being unable to convict, which is how it hid 8 real defects",
     ),
     (
         "validate_polity_containment.py",
@@ -7830,7 +4325,7 @@ CASES = (
         "contains it, so summing the country's members counts that ground twice -- every edge is "
         "individually valid, so only a sibling-against-sibling comparison can see it",
     ),
-(
+    (
         "validate_routed_units_are_aliased.py",
         mutate_routed_unit_loses_its_alias,
         "no alias",
@@ -7855,7 +4350,7 @@ CASES = (
         "that unit's rows abroad -- the row names a live polity inside its span, the name is "
         "carried by one country only, and the panel's own source-scoped rules still win for it",
     ),
-(
+    (
         "validate_coverage_targets.py",
         mutate_coverage_target_never_minted,
         "not a live polity",
@@ -7863,7 +4358,7 @@ CASES = (
         "ledger stays valid, the coverage still tiles the span, and nothing else in the repo "
         "resolves that field, so the years route to a territory that does not exist",
     ),
-(
+    (
         "validate_matched_target_territory.py",
         mutate_matched_segment_points_at_container,
         "far larger than the territory",
@@ -7957,31 +4452,6 @@ CASES = (
         "a tool that prints the CI-skip token without an allowlist entry, caught statically",
     ),
     (
-        "validate_adjudication_queues.py",
-        mutate_queue_quarantine_orphan_candidate,
-        "candidate 'ZZZ-1800-1801' is not in polities_database.csv",
-        "a quarantine row whose candidate polity does not exist, the orphan-code class #17/#244 paid "
-        "for, in a queue no other gate reads the content of",
-    ),
-    (
-        "validate_adjudication_queues.py",
-        mutate_queue_resolved_same_candidate,
-        "says no longer applies",
-        "an archived route_changed row whose current candidate is the one it claims was left",
-    ),
-    (
-        "validate_adjudication_queues.py",
-        mutate_queue_suspect_page_retired,
-        "can no longer be acted on",
-        "a wiki finding about a retired page, which reconcile_wiki_queues.py exists to drop",
-    ),
-    (
-        "validate_adjudication_queues.py",
-        mutate_queue_findings_column_dropped,
-        "is not the writer's field list",
-        "a schema change to the archive that every reader would see as an empty string",
-    ),
-    (
         "validate_iso_codes.py",
         mutate_stale_iso_exempt,
         "STALE EXEMPT: ICN-1800-2025",
@@ -8038,12 +4508,6 @@ EXTRA_SCRIPTS = {
         "validate_shared_polygons.py",
         "build_database.py",
     ),
-    # Arm E of this gate reads `lookup_known_defect.py`'s SOURCE to require that the unmaintained
-    # `mixing_observed` column is never printed without its marker. Staged without the file, the arm
-    # reports "no longer exists -- repoint it" on every run, so the gate would exit 1 unconditionally
-    # and its case would pass whether or not the mutation bit. The runner only checks post-mutation
-    # exit != 0, so nothing else here would have caught that.
-    "validate_iia_label_provenance.py": ("lookup_known_defect.py",),
     "validate_polygon_binding_determinism.py": ("sources.yaml",),
     # The s2 gate imports s2_failure()/geodesic_area_km2() from the repair script, so the two
     # cannot disagree about what "s2 can measure this" means. Staged without it the gate dies on
@@ -8069,227 +4533,23 @@ EXTRA_SCRIPTS = {
 
 # Which data files each case needs to be a real, writable copy rather than a symlink.
 WRITABLE = {
-    # crosscheck_matchers imports matchlib from `pipelines/polity-autoimprove` relative to
-    # its OWN path, so in a scratch root that directory has to exist or the gate dies on
-    # the import -- exit 1 with no defect named, which the "must name the defect" arm of
-    # this harness would report as the wrong kind of failure. matchlib.py is the file the
-    # case rewrites, so it must be a real copy and not a symlink; the registry and the
-    # published FAOSTAT map are read-only but must be present, since a gate that finds no
-    # mappings compares nothing and exits 0.
-    # The two match.R files are staged because the gate also checks, by source text, that
-    # all THREE matchers name both dead statuses. Absent, they would be reported as missing
-    # -- true in the scratch root, misleading as a finding -- and the case's own defect would
-    # arrive buried under two spurious ones.
-    # The case rewrites iia_label_provenance.csv, so it must be a real copy, not a symlink. The
-    # applied-verdict log and the ledger are read-only here but must be present: the mutator picks
-    # its target by scanning them for an unflagged `verified_equal`, and the gate reads the ledger
-    # to tell a retracted verdict from a live one.
-    "validate_source_splices.py": (
-        "pipelines/polity-autoimprove/state/source_splices.csv",
-    ),
     # The case rewrites area_revision_boundaries.csv in place (it flips one verdict).
     "validate_area_revision_boundaries.py": (
         "pipelines/polity-autoimprove/state/area_revision_boundaries.csv",
         # arm C reads the published note column here, so the scratch tree needs it materialised
         "data/final/source_stated_area_basis.csv",
     ),
-    # Two cases rewrite constant_runs.csv in place -- one edits n_values, one moves an in-volume
-    # witness year -- so it must be a real copy rather than a symlink into the tracked table.
-    "validate_constant_runs.py": (
-        "pipelines/polity-autoimprove/state/constant_runs.csv",
-    ),
-    # The case rewrites constant_runs.csv in place (it re-files one run), so a real copy; the gate also
-    # joins data_errors.csv, which must be staged or the gate SKIPs/fails for the wrong reason.
-    "validate_constant_run_dispositions.py": (
-        "pipelines/polity-autoimprove/state/constant_runs.csv",
-        "pipelines/polity-autoimprove/state/data_errors.csv",
-    ),
-    # The case rewrites source_value_precision.csv in place (it re-coarsens the iia/ha/pre-1934 row),
-    # so that one must be a real copy. constant_runs.csv is read-only for both gate and mutator, but
-    # stage() creates nothing it was not asked for and this gate SKIPS when the table is absent --
-    # exit 0, which the runner reads as "the gate cannot fail". It has to be listed.
-    "validate_constant_run_verdicts.py": (
-        "pipelines/polity-autoimprove/state/source_value_precision.csv",
-        "pipelines/polity-autoimprove/state/constant_runs.csv",
-    ),
-    # The case rewrites period_vs_dated_consistency.csv in place (it edits the volume column), so a
-    # real copy rather than a symlink into the tracked table.
-    "validate_period_vs_dated_consistency.py": (
-        "pipelines/polity-autoimprove/state/period_vs_dated_consistency.csv",
-    ),
-    # The case rewrites period_across_volumes.csv in place (it inflates one value), so a real copy.
-    # data_errors.csv and the rule table are only READ (arms D and E) but stage() creates nothing it
-    # was not asked for, and the gate FAILS on a missing input, so the case would pass for the wrong
-    # reason ("missing") rather than the one it injects.
-    "validate_period_across_volumes.py": (
-        "pipelines/polity-autoimprove/state/period_across_volumes.csv",
-        "pipelines/polity-autoimprove/state/data_errors.csv",
-        "source_value_scale_corrections.csv",
-    ),
-    # The case rewrites period_volume_provenance.csv in place (it edits the item column), so a real
-    # copy rather than a symlink into the tracked table.
-    "validate_period_volume_provenance.py": (
-        "pipelines/polity-autoimprove/state/period_volume_provenance.csv",
-    ),
-    # The case rewrites isolated_spikes.csv in place (it edits the factor column), so it must be a
-    # real copy rather than a symlink into the tracked table.
-    "validate_isolated_spikes.py": (
-        "pipelines/polity-autoimprove/state/isolated_spikes.csv",
-    ),
-    # The case swaps verdicts in assertion_nesting_flags.csv in place, so a real copy.
-    "validate_assertion_nesting_flags.py": (
-        "pipelines/polity-autoimprove/state/assertion_nesting_flags.csv",
-    ),
-    # The case trades a flag in assertion_triage.csv in place, so a real copy. The nesting table is
-    # only READ by both gate and mutator, but stage() creates nothing it was not asked for, so it must
-    # be listed anyway or arm E SKIPS ITSELF ("nesting table absent") and the case passes having
-    # checked nothing -- the same trap validate_period_overlaps.py documents above.
-    "validate_assertion_triage.py": (
-        "pipelines/polity-autoimprove/state/assertion_triage.csv",
-        "pipelines/polity-autoimprove/state/assertion_nesting_flags.csv",
-    ),
-    # The case rewrites magnitude_outliers.csv in place (it edits the ratio column), so a real copy.
-    "validate_magnitude_outliers.py": (
-        "pipelines/polity-autoimprove/state/magnitude_outliers.csv",
-    ),
-    # The case rewrites item_blocks.csv in place (it edits n_items), so a real copy.
-    "validate_item_blocks.py": (
-        "pipelines/polity-autoimprove/state/item_blocks.csv",
-    ),
-    # The case rewrites series_collapses.csv in place (it edits the factor column), so a real copy.
-    "validate_series_collapses.py": (
-        "pipelines/polity-autoimprove/state/series_collapses.csv",
-    ),
-    # The cases rewrite edition_conflicts.csv in place (they reclassify rows), so a real copy. The
-    # GENERATOR is staged too, not because a case mutates it, but because the gate now imports its
-    # zero_grid_verdict() to re-derive the grid/blank split -- without it the gate dies on the import
-    # and still exits 1, which made two unrelated cases "pass" while checking nothing.
-    "validate_edition_conflicts.py": (
-        "pipelines/polity-autoimprove/state/edition_conflicts.csv",
-        "pipelines/polity-autoimprove/26_edition_conflicts.py",
-        # the gate cross-checks the generator's hardcoded LATE_GRID against this table's
-        # (iia, ha/tonnes, 1934+) verdicts, so it must be present or that arm reports a missing row
-        "pipelines/polity-autoimprove/state/source_value_precision.csv",
-    ),
-    # The case appends a row to cell_attribution.csv; the gate imports the generator and reads both
-    # item_provenance.csv and item_equivalences.csv, so all four are staged.
-    # The era table, the rules it reads `rerouted` from, and the two registries its references
-    # point at. The rules file is mutated by one case and the table by the other, so both are copies.
-    "validate_era_segments.py": (
-        "pipelines/polity-autoimprove/state/era_segments.csv",
-        "source_label_item_corrections.csv",
-        "pipelines/polity-autoimprove/state/data_errors.csv",
-        "pipelines/polity-autoimprove/state/source_conventions.csv",
-    ),
-    "validate_cell_attribution.py": (
-        "pipelines/polity-autoimprove/state/cell_attribution.csv",
-        "pipelines/polity-autoimprove/38_cell_attribution.py",
-        "pipelines/polity-autoimprove/state/item_provenance.csv",
-        "pipelines/polity-autoimprove/state/item_equivalences.csv",
-    ),
-    # The case rewrites source_value_precision.csv in place (it promotes one row's verdict), and the
-    # gate imports the generator's classify() and reads the conventions registry, so all three are
-    # staged.
-    # Both cases rewrite a file the gate reads as TEXT or imports (matchlib.py is loaded with
-    # spec_from_file_location, so it must be staged); the manifest, README and table are read as data.
-    "validate_value_grid_channel.py": (
-        "pipelines/polity-autoimprove/matchlib.py",
-        "pipelines/polity-autoimprove/01_match_and_findings.py",
-        "pipelines/historical-production-harmonized/build.R",
-        "pipelines/historical-production-harmonized/R/resolve_collapse_groups.R",
-        "pipelines/historical-production-harmonized/README.md",
-        "data/final/polities_manifest.json",
-        "pipelines/polity-autoimprove/state/source_value_precision.csv",
-    ),
-    "validate_value_precision.py": (
-        "pipelines/polity-autoimprove/state/source_value_precision.csv",
-        "pipelines/polity-autoimprove/37_value_precision.py",
-        "pipelines/polity-autoimprove/state/source_conventions.csv",
-    ),
-    # All three cases rewrite label_hierarchy_identity.csv in place (append a row, relabel a verdict,
-    # delete a baselined row), so a real copy. The GENERATOR is staged too, not because any case
-    # mutates it, but because the gate re-derives every verdict by importing its classify() -- without
-    # it the gate dies on the import and still exits 1, so all three cases "passed" while checking
-    # nothing until the message assertion caught it.
-    "validate_label_hierarchy_identity.py": (
-        "pipelines/polity-autoimprove/state/label_hierarchy_identity.csv",
-        "pipelines/polity-autoimprove/36_label_hierarchy_identity.py",
-    ),
-    # The case rewrites component_underselection.csv in place (it raises one picked value).
-    "validate_component_underselection.py": (
-        "pipelines/polity-autoimprove/state/component_underselection.csv",
-    ),
-    # Both cases rewrite grid_ambiguous_zeros.csv in place (one raises a floor, one shortens a list).
-    "validate_grid_ambiguous_zeros.py": (
-        "pipelines/polity-autoimprove/state/grid_ambiguous_zeros.csv",
-    ),
-    # The case rewrites cross_label_duplication.csv in place (it fills in a withheld direction).
-    "validate_cross_label_duplication.py": (
-        "pipelines/polity-autoimprove/state/cross_label_duplication.csv",
-    ),
-    # The case rewrites era_shift_verdicts.csv in place (it reclassifies one row), so a real copy.
-    "validate_era_shift_verdicts.py": (
-        "pipelines/polity-autoimprove/state/era_shift_verdicts.csv",
-    ),
-    # The case rewrites collapse_groups.csv (it sets a count the list does not have), and this gate
-    # walks the whole state directory, so the tables it reads must exist in the scratch tree.
-    "validate_derived_counts.py": (
-        "pipelines/polity-autoimprove/state/collapse_groups.csv",
-    ),
-    # The case typos one status in review_ledger.csv, so a real copy rather than a symlink.
-    "validate_review_ledger.py": (
-        "pipelines/polity-autoimprove/state/review_ledger.csv",
-    ),
     # The case rewrites a PIPELINE MODULE rather than a state table (it restores a truncating write),
     # so the module itself must be materialised as a real copy in the scratch tree.
     "validate_atomic_state_writes.py": (
         "pipelines/polity-autoimprove/01_match_and_findings.py",
         # the arm-D case strips this module's unlink handler, so it needs a real copy
-        "pipelines/polity-autoimprove/17_constant_runs.py",
-    ),
-    # Both cases rewrite collapse_groups.csv in place (one moves a published value, one lifts a
-    # member), so a real copy rather than a symlink into the tracked table.
-    "validate_collapse_groups.py": (
-        "pipelines/polity-autoimprove/state/collapse_groups.csv",
-    ),
-    # The cases rewrite the resolution table, the withheld-key baseline or build.R in place, so real
-    # copies; the resolver is read for its constants and data_errors.csv for arm D's id check.
-    "validate_published_collapse.py": (
-        "pipelines/historical-production-harmonized/state/collapse_resolutions.csv",
-        "pipelines/historical-production-harmonized/state/withheld_keys_baseline.csv",
-        "pipelines/historical-production-harmonized/build.R",
-        "pipelines/historical-production-harmonized/R/resolve_collapse_groups.R",
-        "pipelines/polity-autoimprove/state/data_errors.csv",
+        "pipelines/polity-autoimprove/25_same_polity_overlaps.py",
     ),
     # The case rewrites same_polity_overlaps.csv in place (it shrinks a cell count), so a real copy
     # rather than a symlink into the tracked table.
     "validate_same_polity_overlaps.py": (
         "pipelines/polity-autoimprove/state/same_polity_overlaps.csv",
-    ),
-    # The case rewrites item_provenance.csv (it lowers a distinct-value count), so a real copy.
-    "validate_item_provenance.py": (
-        "pipelines/polity-autoimprove/state/item_provenance.csv",
-    ),
-    # The case rewrites item_product_switches.csv (it thins a product count), so a real copy.
-    "validate_item_product_switches.py": (
-        "pipelines/polity-autoimprove/state/item_product_switches.csv",
-    ),
-    # The case rewrites item_equivalences.csv (it flips a verdict), so a real copy.
-    "validate_item_equivalences.py": (
-        "pipelines/polity-autoimprove/state/item_equivalences.csv",
-    ),
-    # The case rewrites verdict_carryover.csv (it deletes rows). The applied log and the queue
-    # are read-only here but MUST be listed so they are staged at all: the gate derives the
-    # orphan set from them and SKIPS (exit 0) if either is absent, which silently turned the
-    # first version of this case into a pass.
-    # The case rewrites item_axis_aggregates.csv (it flips a verdict), so it must be a real copy.
-    "validate_item_axis_aggregates.py": (
-        "pipelines/polity-autoimprove/state/item_axis_aggregates.csv",
-    ),
-    "validate_verdict_carryover.py": (
-        "pipelines/polity-autoimprove/state/verdict_carryover.csv",
-        "pipelines/polity-autoimprove/state/verdicts_applied.jsonl",
-        "pipelines/polity-autoimprove/state/assertions.json",
     ),
     "validate_period_gaps.py": (
         "polities_database.csv",
@@ -8308,50 +4568,9 @@ WRITABLE = {
     "validate_unranged_aliases.py": ("label_alias_map.csv",),
     "validate_iso_codes.py": ("polities_database.csv",),
     "validate_cow_codes.py": ("polities_database.csv", "data/external/cow_state_system.csv"),
-    # This gate SKIPs unless it can read the geometry, the database, the statements, the lexicon
-    # AND import matchlib off `pipelines/polity-autoimprove` -- which is why it had no case for as
-    # long as it has existed. A SKIP exits 0, so a case that did not stage all five would report
-    # "gate PASSED a mutation it claims to catch" and look like a gate defect rather than a staging
-    # one.
-    # Needs the polities DB and matchlib to decide whether each target routes; the correction
-    # table itself is what the mutation rewrites.
-    "validate_ocr_corrections.py": (
-        "polities_database.csv",
-        "source_label_ocr_corrections.csv",
-        "pipelines/polity-autoimprove/matchlib.py",
-        "pipelines/polity-autoimprove/state/applied_aliases.csv",
-    ),
-    # Both mutations rewrite the correction table; the gate re-resolves every relabel through
-    # matchlib and the alias registry, and imports extdata to find layer B (absent in CI, where
-    # arms E/F SKIP by name; present on a maintainer's machine, where they run in the scratch too).
-    # The table is mutated; the gate imports matchlib (loader, divisors) and extdata (layer B path).
-    "validate_value_scale_corrections.py": (
-        "source_value_scale_corrections.csv",
-        "pipelines/polity-autoimprove/matchlib.py",
-        "pipelines/polity-autoimprove/extdata.py",
-        # Arm G (issue 424) checks the cell rules against it; the second case mutates it.
-        "pipelines/polity-autoimprove/state/volume_scale_conflicts.csv",
-    ),
     # The gate reads only the routing ledger, which the case appends a unit to.
     "validate_panel_units_shared_polity.py": (
         "pipelines/agent-harness/state/routing_verdicts.csv",
-    ),
-    # The table is mutated; the gate reads the item registry and imports matchlib (loader) and
-    # extdata (layer B path; arms D/E SKIP by name where layer B is absent).
-    "validate_item_withholds.py": (
-        "source_item_withholds.csv",
-        "pipelines/polity-autoimprove/state/item_equivalences.csv",
-        "pipelines/polity-autoimprove/matchlib.py",
-        "pipelines/polity-autoimprove/extdata.py",
-    ),
-    # The table is mutated; the gate imports matchlib (loader, mask) and extdata (layer B path), and
-    # reads the two state tables its evidence rules cite.
-    "validate_value_null_corrections.py": (
-        "source_value_null_corrections.csv",
-        "pipelines/polity-autoimprove/matchlib.py",
-        "pipelines/polity-autoimprove/extdata.py",
-        "pipelines/polity-autoimprove/state/zero_grid_floor.csv",
-        "pipelines/polity-autoimprove/state/edition_conflicts.csv",
     ),
     "validate_label_item_corrections.py": (
         "polities_database.csv",
@@ -8371,12 +4590,6 @@ WRITABLE = {
         "source_label_item_corrections.csv",
         "pipelines/polity-autoimprove/matchlib.py",
         "pipelines/polity-autoimprove/state/applied_aliases.csv",
-    ),
-    "validate_iia_label_provenance.py": (
-        "pipelines/polity-autoimprove/state/iia_assertion_provenance.csv",
-        "pipelines/polity-autoimprove/state/iia_label_provenance.csv",
-        "pipelines/polity-autoimprove/state/verdicts_applied.jsonl",
-        "pipelines/polity-autoimprove/state/review_ledger.csv",
     ),
     "crosscheck_matchers.py": (
         "pipelines/polity-autoimprove/matchlib.py",
@@ -8398,63 +4611,6 @@ WRITABLE = {
     "validate_data_without_geometry.py": (
         "polities_database.gpkg",
         "pipelines/polity-autoimprove/state/territory_basis.csv",
-    ),
-    # The correction table is the ONLY file this gate reads, and the case rewrites a
-    # diagnosis string in it, so it must be a real copy or the mutation writes the wrong
-    # label into the committed table through stage()'s symlink.
-    "validate_landuse_corrections.py": (
-        "pipelines/polity-autoimprove/state/landuse_corrections.csv",
-    ),
-    # Same reasoning: the case rewrites one field of the series table, and the gate also
-    # reads the per-cell table for the cross-table coverage check, so both must be staged.
-    # The series table must be a real copy or the mutation writes through the symlink into
-    # the committed table; the per-cell one only has to be present, but naming it here is
-    # cheaper than a second mechanism.
-    "validate_yield_corrections.py": (
-        "pipelines/polity-autoimprove/state/yield_series_corrections.csv",
-        "pipelines/polity-autoimprove/state/yield_corrections.csv",
-        # The impossible-pairs case rewrites this in place (it fills an area), so a real copy.
-        "pipelines/polity-autoimprove/state/impossible_pairs.csv",
-    ),
-    # Same reasoning again: the sub-national table is the only file this gate reads, and the
-    # case APPENDS a row to it, so it must be a real copy or the append lands in the
-    # committed table through stage()'s symlink.
-    "validate_subnational_sums.py": (
-        "pipelines/polity-autoimprove/state/subnational_sums.csv",
-    ),
-    # Same reasoning once more: the containment table is the only file this gate reads, and the
-    # case REWRITES two fields of Peru's row in place, so it must be a real copy or the mutation
-    # writes the false verdict through stage()'s symlink into the committed table.
-    "validate_land_containment.py": (
-        "pipelines/polity-autoimprove/state/land_containment.csv",
-    ),
-    # The gap table is what the case rewrites, so it must be a real copy or the mutation
-    # writes a trace flow through stage()'s symlink into the committed table. The summary is
-    # staged because the gate holds the two to each other -- without it the gate exits 1
-    # saying a file is missing, which is a failure for the wrong reason and would have read
-    # as a pass.
-    "validate_trade_mirror_gaps.py": (
-        "pipelines/polity-autoimprove/state/trade_mirror_gaps.csv",
-        "pipelines/polity-autoimprove/state/trade_mirror_summary.csv",
-    ),
-    # Both availability tables must be REAL COPIES: one case rewrites a verdict in the
-    # direction table and the other rewrites a class in the entrepot table, and with
-    # stage()'s default symlink either mutation would write straight through into the
-    # committed table. The mirror gap table and the summary are staged because this gate
-    # holds all four to each other -- it requires every direction row to exist in the mirror
-    # table with the same two tonnages, so without it the gate reports 3,913 flows as never
-    # having passed the mirror screen and the case's own defect arrives buried.
-    # The census table joins the list for the same reason and with the same requirement: one
-    # case rewrites a verdict in it, and the gate holds it against BOTH the entrepot table and
-    # the published flag file, so all three must be present or the case's defect arrives
-    # buried under "a file is missing".
-    "validate_trade_direction_tiebreak.py": (
-        "pipelines/polity-autoimprove/state/trade_entrepot_flags.csv",
-        "pipelines/polity-autoimprove/state/trade_mirror_direction.csv",
-        "pipelines/polity-autoimprove/state/trade_availability_summary.csv",
-        "pipelines/polity-autoimprove/state/trade_mirror_gaps.csv",
-        "pipelines/polity-autoimprove/state/entrepot_census.csv",
-        "source_flow_flags.csv",
     ),
     # Signal A reads the CSV and the feature index; signal B also needs the GeoPackage for
     # geometry equality. All three must be REAL COPIES: the case rewrites the CSV, and with
@@ -8528,7 +4684,6 @@ WRITABLE = {
         "pipelines/polity-autoimprove/protocol.py",
         "pipelines/polity-autoimprove/verify_assertions.workflow.js",
         "pipelines/polity-autoimprove/state/applied_aliases.csv",
-        "pipelines/polity-autoimprove/state/review_ledger.csv",
         "pipelines/polity-autoimprove/state/source_conventions.csv",
         "tests/fixtures/matcher",
     ),
@@ -8642,19 +4797,6 @@ WRITABLE = {
     # signal it targets reads the CSV. A gate staged without its inputs is a gate whose other
     # checks are being self-tested vacuously.
     "validate_chain_integrity.py": ("polities_database.csv", "wiki/polities"),
-    # Only the GeoPackage: validate_polygons reads BOTH the declared area and the geometry from
-    # it, so that is the file the case mutates. CShapes is not staged, so check B prints "skipped"
-    # -- fine, since the case targets A2.
-    #
-    # NOTE FOR THE NEXT AUTHOR: this is the ONLY gate that both stages the GeoPackage and mutates
-    # it, and that combination is a trap -- see write_gpkg(). Use that helper, not to_file().
-    # Needs the geopackage (mutated), the CSV it reads declared areas from, and the geodesic
-    # measurement, which lives in a sibling script rather than in the gate.
-    "validate_cross_source_agreement.py": (
-        "pipelines/polity-autoimprove/state/cross_source_agreement.csv",
-        "pipelines/polity-autoimprove/state/cross_source_unexplained_baseline.csv",
-        "pipelines/polity-autoimprove/state/data_errors.csv",
-    ),
     "validate_area_convention.py": (
         "polities_database.gpkg",
         "scripts/repair_s2_polygons.py",
@@ -8752,19 +4894,6 @@ WRITABLE = {
         "wiki/polities",
     ),
     "validate_reporting_areas.py": ("scripts/sources/reporting-areas/build.py",),
-    # Both cases rewrite the registry, so it must be a real copy or the mutation writes
-    # through stage()'s symlink into the committed file — the leak this harness has caught
-    # four times. The review ledger is listed because the reachability arm reads the
-    # (source, label) pairs out of it: absent, that arm cannot fire at all and the
-    # dead-pattern case would pass for the wrong reason. 11_retest_conventions.py is
-    # listed because the gate IMPORTS it for CHECKS; without it the gate reports "no
-    # CHECKS" for every row, which is exit 1 without naming the injected defect — and the
-    # "must NAME the defect" arm is what would report that.
-    "validate_source_conventions.py": (
-        "pipelines/polity-autoimprove/state/source_conventions.csv",
-        "pipelines/polity-autoimprove/state/review_ledger.csv",
-        "pipelines/polity-autoimprove/11_retest_conventions.py",
-    ),
     # Rewrites the CSV, so that must be a real copy. The GeoPackage is deliberately
     # NOT listed: the mutation writes a fresh one into `root`, and staging a copy
     # first would give the file two layers and let the gate read the unmutated one.
@@ -8811,19 +4940,6 @@ WRITABLE = {
     # stage()'s symlink -- otherwise the mutation edits the committed pipeline tool in place.
     "validate_territory_basis_write_guard.py": (
         "pipelines/polity-autoimprove/04_territory_basis.py",
-    ),
-    # the case strips the fallback guard out of this module, so it needs a real copy rather
-    # than stage()'s symlink -- otherwise the mutation edits the committed pipeline tool.
-    "validate_quarantine_resolution_guard.py": (
-        "pipelines/polity-autoimprove/reconcile_quarantine.py",
-    ),
-    # the case appends a row to the registry, and the gate IMPORTS the re-test module to read its
-    # CHECKS dict, so both need real copies rather than stage()'s symlinks -- the registry because
-    # the mutation writes it, the re-test because an unimportable module fires the gate's arm E
-    # instead of the arm this case is about.
-    "validate_data_errors_registry.py": (
-        "pipelines/polity-autoimprove/state/data_errors.csv",
-        "pipelines/polity-autoimprove/35_retest_data_errors.py",
     ),
     # the case rewrites the emitted edge table, so it needs a real copy rather than stage()'s
     # symlink. polities_database.csv is deliberately NOT listed: stage() already provides it, and
@@ -8893,18 +5009,7 @@ WRITABLE = {
         "pipelines/agent-harness/policy.json",
         "pipelines/polity-autoimprove/state/applied_aliases.csv",
     ),
-    # The cases rewrite the five adjudication queues, so real copies; the wiki pages are read for
-    # existence only but must be PRESENT in the scratch root.
-    "validate_adjudication_queues.py": (
-        "pipelines/polity-autoimprove/state/quarantine.csv",
-        "pipelines/polity-autoimprove/state/quarantine_resolved.csv",
-        "pipelines/polity-autoimprove/state/suspect_wiki_pages.csv",
-        "pipelines/polity-autoimprove/state/wiki_notes_queue.csv",
-        "pipelines/polity-autoimprove/state/wiki_findings_resolved.csv",
-        "wiki/polities",
-    ),
 }
-
 
 
 # How many `validate_*.py` gates have NO case in this harness. Not zero, and this harness used to

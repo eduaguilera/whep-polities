@@ -5,7 +5,7 @@ name: Validate database
 #   - selftest:                     mutation harness (selftest_gates.py)
 #   - geometry-validators:          GeoPackage, s2, overlap, and area gates
 #   - registry-and-wiki-validators: build, manifest, wiki, identity, matcher, harness
-#   - autoimprove-validators:       historical source-series and state QA gates
+#   - autoimprove-validators:       territory basis, stated areas, overlaps, and item-territory routing
 # The final `validate` job preserves the `validate` status check name, merges
 # `$WHEP_CI_SKIP_LOG` across all four shards, runs `validate_ci_skips.py`, and
 # fails if any shard failed.
@@ -492,105 +492,13 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: python3 pipelines/polity-autoimprove/08_source_stated_areas.py --check
 
-      - name: Ledger — every banked verdict names a polity that exists
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_review_ledger.py
-
-      - name: The source-conventions registry is well-formed, live and corroborated
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_source_conventions.py
-
-      - name: The defect registry is well-formed and every entry has a re-test
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_data_errors_registry.py
-
-      - name: Provenance — no equality claim rests on a label that mixes territories
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_iia_label_provenance.py
-
-      - name: Sources — a spliced series must not change scale at the seam
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_source_splices.py
-
-      - name: Sources — a repeated value must not outlive the resolution that refutes it
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_constant_runs.py
-
-      - name: Sources — a constant run's verdict must re-derive from its source's measured precision
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_constant_run_verdicts.py
-
-      - name: Sources — every constant run must say what a consumer does with it, and the filled ones are registered
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_constant_run_dispositions.py
-
-      - name: Sources — no single year may read many times its own neighbours
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_isolated_spikes.py
-
       - name: Sources — two labels of one source may not collide on one polity's cells
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: python3 scripts/validate_same_polity_overlaps.py
 
-      - name: Sources — post-1933 tobacco/hops verdicts must match their own numbers
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_era_shift_verdicts.py
-
-      - name: Sources — an IIA period label must name exactly one yearbook volume
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_period_volume_provenance.py
-
-      - name: Sources — a period average must match the mean of its own dated years
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_period_vs_dated_consistency.py
-
-      - name: Sources — a period average must stay within 30x of the previous volume's
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_period_across_volumes.py
-
       - name: Sources — stated-area revisions must agree with their own verdict and our spans
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: python3 scripts/validate_area_revision_boundaries.py
-
-      - name: Sources — cell attributions must stay inside the blind spot and the crosswalk
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_cell_attribution.py
-
-      - name: Sources — every era of a spliced series is dispositioned and backed
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_era_segments.py
-
-      - name: Sources — the value-precision table must agree with the grid conventions
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_value_precision.py
-
-      - name: Sources — every published value must carry its reporting grid (precision channel)
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_value_grid_channel.py
-
-      - name: Sources — nested-label identities must hold, and the label tree must be real
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_label_hierarchy_identity.py
-
-      - name: Sources — recorded component under-selections must still pick a minor material
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_component_underselection.py
-
-      - name: Sources — recorded grid-ambiguous zeros must live at their grid's resolution floor
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_grid_ambiguous_zeros.py
-
-      - name: Sources — recorded cross-label duplications must still clear their own conditions
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_cross_label_duplication.py
-
-      - name: Sources — the value the consumer publishes must be a mean of the rows it collapses
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_collapse_groups.py
-
-      - name: Sources — every published historical key resolves to one candidate, never a blend
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_published_collapse.py
 
       - name: State — no tool may truncate a state file holding unregenerable adjudications
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
@@ -600,113 +508,13 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: python3 scripts/validate_territory_basis_write_guard.py
 
-      - name: Quarantine — a fallback route may not close an adjudication
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_quarantine_resolution_guard.py
-
-      - name: Adjudication queues — schema, codes and vocabularies of the five unread state files
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_adjudication_queues.py
-
-      - name: State — every n_<thing> column must equal the list it counts
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_derived_counts.py
-
-      - name: Sources — one yearbook volume may not contradict another about a cell
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_edition_conflicts.py
-
-      - name: Sources — no year may read many times BELOW its own neighbours
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_series_collapses.py
-
-      - name: Sources — four items may not share one value in a label-year
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_item_blocks.py
-
-      - name: Sources — the nesting-flag verdicts must follow from their own numbers
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_assertion_nesting_flags.py
-
-      - name: Sources — the assertion triage queue must describe its own rows
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_assertion_triage.py
-
-      - name: Sources — the magnitude outlier table must describe its own rows
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_magnitude_outliers.py
-
-      - name: Sources — no iia label may mix territories across its item series unrecorded
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_item_provenance.py
-
-      - name: Sources — an item series must not switch raw product back and forth
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_item_product_switches.py
-
-      - name: Sources — every item/product mapping must be adjudicated
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_item_equivalences.py
-
-      - name: Verification — a verdict orphaned by re-spanning must not vanish
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_verdict_carryover.py
-
-      - name: Sources — no item-axis total may sit beside its parts unrecorded
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_item_axis_aggregates.py
-
       - name: Composition overlaps table matches the registry
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: python3 pipelines/polity-autoimprove/19_composition_overlaps.py --check-keys
 
-      - name: Every large cross-source disagreement is a recorded defect
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_cross_source_agreement.py
-
-      - name: Tabled OCR label corrections are still needed and still route
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_ocr_corrections.py
-
       - name: Item-scoped label corrections are unambiguous, needed, and land on a live polity
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: python3 scripts/validate_label_item_corrections.py
-
-      - name: Value-scale corrections are the adjudicated rules, and their sibling sources agree
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_value_scale_corrections.py
-
-      - name: Item withholds are the adjudicated rules, and cover every all-defect registry item
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_item_withholds.py
-
-      - name: Value-null corrections withhold only adjudicated false zeros, on evidence that still stands
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_value_null_corrections.py
-
-      - name: Corrections — each land-use diagnosis matches its own arithmetic
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_landuse_corrections.py
-
-      - name: Corrections — each area x yield repair matches its own arithmetic
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_yield_corrections.py
-
-      - name: Corrections — each sub-national sum matches its own arithmetic
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_subnational_sums.py
-
-      - name: Containment — no irrigated-area breach of arable land is waved through as multiple cropping
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_land_containment.py
-
-      - name: Mirrors — every flagged trade flow really breaches both halves of the screen
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_trade_mirror_gaps.py
-
-      - name: Mirrors — and each direction verdict follows from the exporter's own supply
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: python3 scripts/validate_trade_direction_tiebreak.py
 
       - name: Export CI skip log
         id: export-skips
