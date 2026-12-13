@@ -63,6 +63,8 @@ import subprocess
 import sys
 import tempfile
 
+from _common import DEAD_STATUS
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "pipelines/polity-autoimprove"))
 
@@ -292,7 +294,7 @@ def check_intake_runs() -> list:
     live = {
         r["polity_code"]
         for r in csv.DictReader(open(REAL_POLITIES, encoding="utf-8"))
-        if (r.get("wiki_status") or "").strip() not in ("retired", "superseded")
+        if (r.get("wiki_status") or "").strip() not in DEAD_STATUS
     }
     summary = got.get("summary") or {}
     assertions = got.get("assertions") or []

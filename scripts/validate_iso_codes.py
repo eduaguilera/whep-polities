@@ -34,7 +34,6 @@ Usage:
 import csv
 import os
 import re
-import subprocess
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -42,16 +41,15 @@ POLITIES = os.path.join(REPO, "data/final/polities_database.csv")
 
 from _common import DEAD_STATUS
 
-# Polities with no ISO 3166-1 alpha-3 available, or where the value is defensible.
+# Polities reaching the ISO era (end_year >= 1974) with no ISO 3166-1 alpha-3 available,
+# or where the non-ISO value is defensible. Bidirectional: an entry that is retired,
+# pre-1974, absent, or now carries a valid ISO 3166-1 code fails so stale exemptions
+# cannot linger.
 #
 #   ICN-1800-2025  Canary Islands. Part of Spain; ISO 3166-2:ES-CN, no alpha-3 exists.
 #   KOS-2008-2025  Kosovo. No official assignment; XKX is user-assigned, not ISO.
 #   SCG-1992-2006  Serbia and Montenegro. SCG WAS a real ISO 3166-1 code, withdrawn in
 #                  2006, so it is absent from a current code list but was never wrong.
-#   SER-2006-2008  Serbia (2006-2008). SRB would be correct, but SRB-2006-2008 already
-#                  exists — this row is the duplicate tracked in issue 43, and giving it
-#                  the same ISO code as its twin would create an ambiguity worse than the
-#                  non-ISO value. Fix the duplicate first.
 EXEMPT = frozenset({
     # PCI is FAOSTAT's own code for area 164, the Pacific Islands Trust Territory, and no
     # ISO 3166-1 alpha-3 exists for a dissolved UN trusteeship. Assigned on 2026-08-13 so
@@ -65,31 +63,19 @@ EXEMPT = frozenset({
     # (FAOSTAT area 186 from 1999), carrying its container's withdrawn-but-real code for the
     # same reason SCG-1992-2006 does. Added 2026-09-24.
     "SCG-XK-1999-2006",
-    "SER-2006-2008",
     # Serbia as a federal unit of Yugoslavia and the FRY, 1945-2006 (issue 686). It never had an
     # ISO 3166-1 code of its own -- the codes of the period were YUG and SCG, which belong to the
     # federations around it -- and it continues the SER prefix of SER-1918-1945. Giving it SRB
     # would put a constituent republic in independent Serbia's ISO family.
     "SER-1945-2006",
-    # Dissolved states carrying their ISO 3166-3 code (issue 55). 3166-3 is the register OF
-    # FORMERLY-USED codes, so by construction no 3166-1 alpha-3 exists for any of them --
-    # which is precisely the condition this EXEMPT list is documented for.
-    #
-    # They previously carried NOTHING, so they belonged to no ISO family and were reachable
-    # only by an explicit alias. The database's own rule is that a dissolved entity inherits
-    # its successor's code when it has exactly one successor and takes its own 3166-3 code
-    # when it split; Czechoslovakia became two states, Yugoslavia several, and East Germany
-    # merged into a Germany that is still live, so DEU would have created a family tie.
-    "F51-1918-1938", "F51-1938-1945", "F51-1945-1947", "F51-1947-1993",     # CSK
-    "F248-1918-1919", "F248-1919-1920", "F248-1920-1947",
-    "F248-1920-1991", "F248-1947-1991", "F248-1991-1992",                   # YUG
+    # Dissolved states reaching the ISO era (end_year >= 1974) carrying their ISO 3166-3
+    # code (issue 55; see scripts/validate_dissolved_iso_codes.py for the full multi-period
+    # chains including pre-1974 rows). Retired duplicates (SER-2006-2008, F248-1920-1991)
+    # and pre-1974 rows were pruned 2026-12-13 when EXEMPT became bidirectional.
+    "F51-1947-1993",                                                        # CSK
+    "F248-1947-1991", "F248-1991-1992",                                     # YUG
     "F77-1949-1990",                                                        # DDR
-    # SUN, the USSR, added on 2026-08-13. Deferred by that first pass because the F228
-    # prefix spans two entities (Russian Empire, then USSR) and SUN describes only the
-    # second -- but `iso3` is a per-ROW field over periodised rows, so the two entities
-    # can be coded separately. Only the three USSR-era rows take SUN; the Russian Empire
-    # rows are untouched. See scripts/validate_dissolved_iso_codes.py for the rule.
-    "F228-1921-1940", "F228-1940-1945", "F228-1945-1991",                   # SUN
+    "F228-1945-1991",                                                       # SUN
 })
 
 # Aggregate reporting buckets are not countries and are keyed by WHEP-internal codes.
@@ -118,6 +104,7 @@ ISO3 = set("""
 def main() -> int:
     valid = ISO3
     live = []
+    exempt_used = set()
     for r in csv.DictReader(open(POLITIES, encoding="utf-8")):
         if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
             continue
@@ -135,7 +122,11 @@ def main() -> int:
         iso = (r.get("iso3_code") or "").strip()
         if iso in ("", "NA"):
             continue
-        if code in EXEMPT or code.split("-")[0] in AGGREGATE_PREFIXES:
+        if code.split("-")[0] in AGGREGATE_PREFIXES:
+            continue
+        if code in EXEMPT:
+            if iso not in valid:
+                exempt_used.add(code)
             continue
         live.append((code, r.get("polity_name", ""), iso))
 
@@ -143,20 +134,31 @@ def main() -> int:
     print(f"exempt (no ISO code available, or defensible): {len(EXEMPT)}")
 
     bad = [(c, n, i) for c, n, i in live if i not in valid]
+    stale = sorted(EXEMPT - exempt_used)
     print(f"whose iso3 is NOT ISO 3166-1 alpha-3: {len(bad)}")
     for code, name, iso in sorted(bad):
         print(f"   {code:<18} {name[:38]:<40} iso3={iso!r}")
+    if stale:
+        print(f"stale EXEMPT entries (retired, pre-1974, missing, or now valid ISO3): {len(stale)}")
+        for code in stale:
+            print(f"   STALE EXEMPT: {code} — remove from EXEMPT")
 
-    if bad:
-        print(
-            f"\nFAIL: {len(bad)} polity(ies) advertise a non-ISO code in `iso3`, so "
-            f"a consumer holding a real country code cannot reach them\n"
-        )
-        print(
-            "  Fix the wiki page's `iso3` field, or add the polity to EXEMPT here if no "
-            "ISO 3166-1 alpha-3 exists for it. Note the polity-code PREFIX is a separate "
-            "thing and does not need to change."
-        )
+    if bad or stale:
+        if bad:
+            print(
+                f"\nFAIL: {len(bad)} polity(ies) advertise a non-ISO code in `iso3`, so "
+                f"a consumer holding a real country code cannot reach them\n"
+            )
+            print(
+                "  Fix the wiki page's `iso3` field, or add the polity to EXEMPT here if no "
+                "ISO 3166-1 alpha-3 exists for it. Note the polity-code PREFIX is a separate "
+                "thing and does not need to change."
+            )
+        if stale:
+            print(
+                f"\nFAIL: {len(stale)} EXEMPT entry(ies) no longer match a live ISO-era "
+                f"polity carrying a non-ISO code: {', '.join(stale)}"
+            )
         return 1
 
     print("\nPASS: every ISO-era polity's iso3 is a real ISO 3166-1 alpha-3 code")

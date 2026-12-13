@@ -45,6 +45,8 @@ Checks:
   8. no two rules on one label and source (a blank source counting as every source) claim a
      common year unless their indicator scopes are DISJOINT -- both set, to different values.
   9. the number of scoped rows is pinned, bidirectionally.
+  10. no exact duplicate alias rows sharing (source_label, source, year_start, year_end,
+      indicator, polity_code).
 
 Usage:
   python3 scripts/validate_aliases.py
@@ -341,6 +343,26 @@ if n_scoped != BASELINE_SCOPED_ROWS:
            if n_scoped > BASELINE_SCOPED_ROWS else
            "a scope was blanked or a scoped row deleted, which widens a rule onto the "
            "indicators the scope existed to leave alone"))
+
+# --- 10: no exact duplicate alias rows ----------------------------------------------------------
+seen_exact: dict = {}
+for i, r in enumerate(rows, start=2):
+    exact_key = (
+        (r.get("source_label") or "").strip(),
+        (r.get("source") or "").strip(),
+        (r.get("year_start") or "").strip(),
+        (r.get("year_end") or "").strip(),
+        _scope(r),
+        (r.get("polity_code") or "").strip(),
+    )
+    if exact_key in seen_exact:
+        problems.append(
+            f"lines {seen_exact[exact_key]} and {i}: duplicate alias row for "
+            f"{exact_key[0]!r} [{exact_key[1] or 'no source'}] "
+            f"{exact_key[2]}-{exact_key[3]} -> {exact_key[5]}"
+        )
+    else:
+        seen_exact[exact_key] = i
 
 for key in sorted(BASELINE_BEFORE_TARGET - before_target):
     problems.append(

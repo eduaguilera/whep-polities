@@ -212,8 +212,8 @@
  },
  "label_alias_map": {
   "path": "data/final/label_alias_map.csv",
-  "sha256": "4117212c63027908ee6d89794994af81a4be313fdb5f90e5e0916b011e6cc1e9",
-  "aliases": 3293,
+  "sha256": "6c3e05d30778001e664ed0e361fce97a66b37a38f6886412b087400425522d5c",
+  "aliases": 3290,
   "labels": 1800,
   "sources": [
    "crops-manure-n",

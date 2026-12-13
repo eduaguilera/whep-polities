@@ -6413,6 +6413,32 @@ def mutate_alias_scope_split_unannounced(root, gpd, make_valid, affinity):
     return "split CHL-LR's whep-lab-latam 2007-2023 rule into five disjoint indicator-scoped rules"
 
 
+def mutate_stale_iso_exempt(root, gpd, make_valid, affinity):
+    """Retire an EXEMPT polity (ICN-1800-2025) so its exemption becomes stale."""
+    import csv as _csv
+    path = os.path.join(root, "data/final/polities_database.csv")
+    with open(path, newline="", encoding="utf-8") as fh:
+        rows = list(_csv.DictReader(fh))
+        fields = list(rows[0].keys())
+    hit = [r for r in rows if r["polity_code"] == "ICN-1800-2025"]
+    assert hit, "ICN-1800-2025 is gone -- pick another EXEMPT row"
+    hit[0]["wiki_status"] = "retired"
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = _csv.DictWriter(fh, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+    return "retired EXEMPT polity ICN-1800-2025 so its validate_iso_codes EXEMPT entry is stale"
+
+
+def mutate_duplicate_alias_row(root, gpd, make_valid, affinity):
+    """Duplicate an existing alias row in applied_aliases.csv."""
+    def edit(rows):
+        rows.append(dict(rows[0]))
+        return rows
+    _rewrite_registry(root, edit)
+    return "duplicated row 1 in applied_aliases.csv"
+
+
 def _write_ci_skip_log(root, names):
     log = os.path.join(root, "ci-skips.log")
     with open(log, "w", encoding="utf-8") as fh:
@@ -7974,6 +8000,18 @@ CASES = (
         mutate_queue_findings_column_dropped,
         "is not the writer's field list",
         "a schema change to the archive that every reader would see as an empty string",
+    ),
+    (
+        "validate_iso_codes.py",
+        mutate_stale_iso_exempt,
+        "STALE EXEMPT: ICN-1800-2025",
+        "a retired or fixed polity left inside validate_iso_codes.py EXEMPT",
+    ),
+    (
+        "validate_aliases.py",
+        mutate_duplicate_alias_row,
+        "duplicate alias row",
+        "an exact duplicate row in applied_aliases.csv republished twice in label_alias_map.csv",
     ),
 )
 

@@ -44,11 +44,12 @@ import csv
 import os
 import sys
 
+from _common import DEAD_STATUS
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UNMAPPED = os.path.join(REPO, "pipelines/faostat-era-matching/state/registry_unmapped.csv")
 MAP = os.path.join(REPO, "data/final/faostat_area_polity_map.csv")
 DB = os.path.join(REPO, "data/final/polities_database.csv")
-DEAD = ("retired", "superseded")
 
 
 def live_by_key() -> tuple[dict[str, list[str]], dict[str, list[str]]]:
@@ -63,7 +64,7 @@ def live_by_key() -> tuple[dict[str, list[str]], dict[str, list[str]]]:
     by_prefix: dict[str, list[str]] = {}
     with open(DB, encoding="utf-8") as fh:
         for r in csv.DictReader(fh):
-            if (r.get("wiki_status") or "").strip() in DEAD:
+            if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
                 continue
             code = (r.get("polity_code") or "").strip()
             if not code:
