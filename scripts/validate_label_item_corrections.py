@@ -132,8 +132,12 @@ MATCHED = os.path.join(REPO, "pipelines/polity-autoimprove/state/matched_rows.pa
 # hempseed 1934-1938 and grape AREA 1930-1933 are the combined unit (-> SYL-1920-1944, 10 + 4; split at 1937|1938 like
 # 372's so the `1934-1938` period row stays), and `indonesia` cotton seed OUTPUT 1939-1944 is raw `dutch java and
 # madura` (-> IDN-JVM-1800-1949, 6). The grape and cotton-seed rules are unit-scoped: 25 -> 27.
-BASELINE_RULES = 129
-BASELINE_ROWS = 1575
+# 129/1575 -> 134/1589 on 2026-12-13 (issue 688, WP-P5): mitchell `viet nam` pre-partition groundnuts 1948-1953 (6)
+# and natural rubber 1950-1953 (4) routed back_cast to RVN-1954-1975; mitchell `ghana` 1956 footnoted arable crops
+# (`cassava, fresh` 2, `maize` 1, `millet and sorghum` 1) routed back_cast to GHA-1957-2025. All five are unscoped
+# (unit and indicator blank), so BASELINE_SCOPED_RULES stays 27.
+BASELINE_RULES = 134
+BASELINE_ROWS = 1589
 BASELINE_SCOPED_RULES = 27
 
 # Units a scope may name, per source: layer B's own `unit` vocabulary, measured 2026-09-25 over

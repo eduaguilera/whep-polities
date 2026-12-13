@@ -269,6 +269,12 @@ LEGITIMATE_CONTAINERS = frozenset({
     # (the larger pre-1919 Algeria step) for the 1912-1918 years the two coexist. Registered as a
     # partition in polity_composition.csv with fao1952 as the source that feeds both levels.
     "FNA-1912-1956",
+    # Kamerun and Togoland (Allied occupation, 1916-1917), added 2026-12-13 (issue 688, WP-P2):
+    # Mitchell C5 reports Cameroon cacao including Togoland through 1916. Built as the exact union
+    # of CShapes gwcode 471 (FCM-1916-1920), gwcode 472 (BCM-1916-1961), and GTO-1884-1920 =
+    # 594,153 km2, so it contains all three coexisting territories by construction. Registered as
+    # an exact partition in polity_composition.csv (ratio 1.0001).
+    "GKMT-1916-1917",
     # BRITISH INDIA 1886-1947: ALL FOUR ENTRIES REMOVED ON 2026-08-13 (issue 84), and the reason
     # is a correction to what this list used to claim. They were added on 2026-08-04 with a note
     # arguing that their contents -- Hyderabad, Burma-as-a-province, the territory that became
@@ -303,6 +309,15 @@ LEGITIMATE_CONTAINERS = frozenset({
     # Hyderabad is inside INU as well (100% of its area), so any area-weighted use of these rows
     # must pick one level -- the same trade-off as the AOF and FID entries above.
     "IND-1937-1947",
+    # IND-1800-1886 and IND-1886-1893, added 2026-12-13 (issue 688, WP-P2), for legitimate
+    # historical contents only: creating MMR-LWR-1885-1890 (Lower Burma inside unified British
+    # Burma, which was a province of British India until 1937) pushed both periods from 2 to 3
+    # legitimate contents:
+    #   IND-1800-1886   HYD-1724-1948, MMR-LWR-1852-1885, MMR-LWR-1885-1890
+    #   IND-1886-1893   HYD-1724-1948, MMR-1885-2025, MMR-LWR-1885-1890
+    # Same pattern as IND-1937-1947 above; both periods already exclude Portuguese and French India.
+    "IND-1800-1886",
+    "IND-1886-1893",
 })
 
 ap = argparse.ArgumentParser()

@@ -3053,6 +3053,68 @@ def build_fra_83_1790_1860() -> ogr.Geometry:
     return _union(_gadm_country("FRA", 2, "FRA.13.5_1"), _gadm_country("FRA", 3, "FRA.13.2.1_1"))
 
 
+def build_gkmt_1884_1912() -> ogr.Geometry:
+    """German Kamerun and Togoland (1884-1912) = pre-Agadir German Kamerun (CShapes 470, 1901-1912
+    step, 510,559 km2) union German Togoland (build_gto_1884_1920, 83,725 km2) = 594,283 km2.
+
+    Mitchell C5 note 2 reports Togoland cocoa combined with Cameroon through 1916 (issue 688).
+    Pre-1912 Altkamerun and Togoland are disjoint (0.000 km2 overlap). Split at 1912 under WP-P2
+    because the Agadir / Morocco-Congo Convention (Neukamerun) shifted combined area by +48.7%
+    with data on both sides (12 rows 1900-1911, 5 rows 1912-1916)."""
+    return _union(_cshapes2_step(470, 1901, 1912), build_gto_1884_1920())
+
+
+def build_gkmt_1912_1916() -> ogr.Geometry:
+    """German Kamerun and Togoland (1912-1916) = post-Agadir German Kamerun including Neukamerun
+    (CShapes 470, 1912-1916 step, 799,999 km2) union German Togoland (build_gto_1884_1920,
+    83,725 km2) = 883,724 km2 (0.000 km2 overlap).
+
+    Covers 1912-1915 of Mitchell's combined Cameroon+Togoland cocoa series (issue 688), after the
+    30 March 1912 Neukamerun transfer (+48.7% vs GKMT-1884-1912) and before the February 1916
+    German surrender in Kamerun returned Neukamerun to French Equatorial Africa."""
+    return _union(_cshapes2_step(470, 1912, 1916), build_gto_1884_1920())
+
+
+def build_gkmt_1916_1917() -> ogr.Geometry:
+    """Occupied Kamerun and Togoland (1916-1917) = French-occupied Cameroon (CShapes 471, 1919-1922
+    step, 423,069 km2) union British Cameroons (CShapes 472, 1919-1922 step, 87,489 km2) union
+    German Togoland (build_gto_1884_1920, 83,725 km2) = 594,283 km2.
+
+    Covers the 1916 row of Mitchell's combined Cameroon+Togoland cocoa series (issue 688). After
+    German Kamerun's surrender in February 1916, Neukamerun reverted to French Equatorial Africa
+    (-32.8% area shift vs GKMT-1912-1916), leaving Altkamerun under Anglo-French occupation
+    together with occupied Togoland."""
+    return _union(
+        _cshapes2_step(471, 1919, 1922),
+        _cshapes2_step(472, 1919, 1922),
+        build_gto_1884_1920(),
+    )
+
+
+def build_mmr_lwr_1885_1890() -> ogr.Geometry:
+    """Lower Burma (1885-1890) = full British Lower Burma (Arakan, Pegu, Irrawaddy, and Tenasserim
+    Divisions), constructed as Cliopatria 'Burma' @1967 (all Myanmar) minus Cliopatria 'Burma'
+    @1865 (Konbaung Upper Burma 1859-1884), filtered to lat < 22.5 N to drop 251 km2 of northern
+    Manipur/Chindwin boundary jitter slivers, minus Kayah (GADM 4.1 MMR.5_1, the tributary Karenni
+    States outside Lower Burma proper).
+
+    Measured WGS84 geodesic area: ~230,208 km2 vs the 1881 Census of British India official Lower
+    Burma area of 87,220 sq mi (225,899 km2, +1.9%). Lies 100% inside MMR-1885-2025 by construction.
+    Covers the five post-annexation Mitchell rice-area rows (1885-1889) footnoted 'Lower Burma
+    only to 1890 (1st line)' (issue 688)."""
+    full = _valid(_cliopatria_feature("Burma", 1967), "Cliopatria Burma @1967")
+    upper = _valid(_cliopatria_feature("Burma", 1865), "Cliopatria Burma @1865")
+    lower = _difference(full, upper)
+    kept = _keep_parts_within(lower, 92.0, 9.5, 100.0, 22.5)
+    if kept is None or kept.IsEmpty():
+        raise ValueError("build_mmr_lwr_1885_1890: Lower Burma envelope kept nothing")
+    kayah = _valid(_gadm_adm1("MMR.5_1"), "GADM MMR.5_1 Kayah")
+    out = _difference(kept, kayah)
+    if out is None or out.IsEmpty():
+        raise ValueError("build_mmr_lwr_1885_1890: subtracting Kayah left nothing")
+    return out
+
+
 BUILDERS = [
     (
         "CZN-1903-1979",
@@ -4135,6 +4197,30 @@ BUILDERS = [
         "Var (departement, before 1860)",
         build_fra_83_1790_1860,
         "GADM 4.1 FRA adm2 Var plus adm3 arrondissement of Grasse. Issue 686.",
+    ),
+    (
+        "GKMT-1884-1912",
+        "German Kamerun and Togoland (combined reporting unit, 1884-1912)",
+        build_gkmt_1884_1912,
+        "CShapes 2.0 gwcode 470 (1901-1912 pre-Agadir Kamerun) union GTO-1884-1920 (German Togoland). Issue 688.",
+    ),
+    (
+        "GKMT-1912-1916",
+        "German Kamerun and Togoland (combined reporting unit, 1912-1916)",
+        build_gkmt_1912_1916,
+        "CShapes 2.0 gwcode 470 (1912-1916 post-Agadir Kamerun incl. Neukamerun) union GTO-1884-1920 (German Togoland). Issue 688.",
+    ),
+    (
+        "GKMT-1916-1917",
+        "Occupied Kamerun and Togoland (combined reporting unit, 1916-1917)",
+        build_gkmt_1916_1917,
+        "CShapes 2.0 gwcode 471 (1919-1922) union 472 (1919-1922) union GTO-1884-1920 (Altkamerun ex-Neukamerun plus Togoland). Issue 688.",
+    ),
+    (
+        "MMR-LWR-1885-1890",
+        "Lower Burma (1885-1890)",
+        build_mmr_lwr_1885_1890,
+        "Cliopatria Burma @1967 minus Burma @1865 (lat < 22.5 N) minus GADM 4.1 MMR.5_1 (Kayah): Arakan, Pegu, Irrawaddy, and Tenasserim Divisions (~230,208 km2 vs 1881 Census 87,220 sq mi = 225,899 km2, +1.9%). Issue 688.",
     ),
 ]
 

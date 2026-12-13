@@ -50,10 +50,10 @@
   "cow_code",
   "wiki_status"
  ],
- "identity_sha256": "27a8a917575c577d2c01340b0b87a149293b0726898bae8fce15ff5085950b19",
+ "identity_sha256": "c3b43c9e00d06304dfe6ed91bc51fc81de4656fdd81d5e51a0ab199cfaded4d6",
  "counts": {
-  "total": 1347,
-  "live": 1301,
+  "total": 1351,
+  "live": 1305,
   "dead": 46
  },
  "dead_status": [
@@ -213,9 +213,9 @@
  },
  "label_alias_map": {
   "path": "data/final/label_alias_map.csv",
-  "sha256": "32c0be6d5075f3975a047852d8911f80f5d6d9e81ff0e9d6a07ee330212b513c",
-  "aliases": 3295,
-  "labels": 1804,
+  "sha256": "2646f57c80760e18906b0949c182a5f18b5f5b25a1d16e9be4d3bb108dae6c2b",
+  "aliases": 3300,
+  "labels": 1806,
   "sources": [
    "crops-manure-n",
    "eurostat-nuts2013",
@@ -255,9 +255,9 @@
  },
  "label_item_corrections": {
   "path": "data/final/source_label_item_corrections.csv",
-  "sha256": "2d3692f50eee159fbeeac39ccbb200f1de2e13b662d4bedcb6eab1312a152e6b",
-  "rules": 129,
-  "observed_rows": 1575,
+  "sha256": "69bd4738946a42c9ae9aadfbebd66587ab3a83db392b468ebe59f87b5e736f45",
+  "rules": 134,
+  "observed_rows": 1589,
   "scoped_rules": 27,
   "why": "Rows a source files under ANOTHER territory's label for one item. Before resolving a row's label with label_alias_map, replace it with `correct_label` when source, source_label and item match exactly and the row's year lies in [year_start, year_end] (inclusive; a period-average row with no year is corrected only when BOTH ends of its period lie in that range), AND, where the rule's `unit` or `indicator` is non-blank, the row's own unit / indicator equals it exactly (blank = any unit / indicator; a consumer that cannot supply the row's unit must not apply a unit-scoped rule). `polity_code` is where the corrected label then resolves, possibly as a `back_cast` before the polity begins. `polity_code` = `UNROUTED` means the rows belong to NO polity (a wrong territory with no right one to land on): drop them rather than resolving `correct_label`. Rules do not chain: test each against the ORIGINAL label."
  },
@@ -1481,6 +1481,9 @@
   "GIN-1958-2025",
   "GKM-1884-1912",
   "GKM-1912-1916",
+  "GKMT-1884-1912",
+  "GKMT-1912-1916",
+  "GKMT-1916-1917",
   "GLP-1816-2025",
   "GMB-1800-2025",
   "GNB-1879-1886",
@@ -1777,6 +1780,7 @@
   "MMR-1852-1885",
   "MMR-1885-2025",
   "MMR-LWR-1852-1885",
+  "MMR-LWR-1885-1890",
   "MNE-1878-1913",
   "MNE-1913-1918",
   "MNE-2006-2025",

@@ -57,7 +57,8 @@ DWI-1800-1917     #   9 rows,  768 B
 BGD-1947-1971     #   8 rows, 2035 B
 NER-1911-1922     #   8 rows,  759 B
 TNGU-1920-1949    #   6 rows, 1581 B -- flagged page_inadequate in state/suspect_wiki_pages.csv
-GKM-1912-1916     #   5 rows, 1550 B
+# GKM-1912-1916 removed 2026-12-13 (issue 688, WP-P2): its 4 Mitchell 1912-1915 cacao rows
+# moved to GKMT-1912-1916 (Kamerun + Togoland), leaving 0 layer-B rows on GKM-1912-1916.
 THA-1907-1909     #   4 rows, 1431 B
 COK-1800-2025     #   3 rows, 1834 B
 NIU-1800-2025     #   2 rows, 1549 B
