@@ -26,6 +26,16 @@ Kinds:
 
 ---
 
+## fix-nni-sni-1913-end-year
+**Date:** 2026-12-13
+**Touched:** NNI-1904-1914, SNI-1906-1914, NNI-1899-1904, SNI-1899-1906, NGA-1914-1960
+**Source:** cshapes-2.0, biger-1995, whep-normalize
+**Kind:** decision
+
+Corrected off-by-one exclusive `end_year` on Northern Nigeria (`NNI-1904-1913` -> [nni-1904-1914](polities/nni-1904-1914.md)) and Southern Nigeria (`SNI-1906-1913` -> [sni-1906-1914](polities/sni-1906-1914.md)) for [issue #706](https://github.com/eduaguilera/whep-polities/issues/706). Both protectorates lasted through `1913-12-31` in CShapes 2.0 until amalgamation into [nga-1914-1960](polities/nga-1914-1960.md) on 1 January 1914. Under half-open `[start_year, end_year)` bounds, `end_year: 1913` excluded year 1913. Recorded both renames in `data/final/polity_code_renames.csv`, updated `whep-normalize` alias `year_end` from `1912` to `1913`, and kept geometries unchanged.
+
+---
+
 ## decision-era-splices-rerouted
 **Date:** 2026-10-08
 **Touched:** SYL-1920-1944, LBN-1920-1944, SYR-1922-1946, IDN-JVM-1800-1949, IDN-1800-1945 (data routing and

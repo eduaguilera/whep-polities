@@ -131,7 +131,7 @@ REGRESSION_PAIRS = frozenset({
     ("MAR-1911-1958", "MOR-1956-1958"),
     # Northern Nigeria on Norway's feature -- the same 4,000 km error the succession
     # gate found from the other direction.
-    ("NNI-1904-1913", "NOR-1800-2025"),
+    ("NNI-1904-1914", "NOR-1800-2025"),
     # Ottoman Empire and Turkey, two prefixes for one state, on one CShapes feature.
     ("OTT-1886-1908", "TUR-1800-1913"),
     ("OTT-1908-1912", "TUR-1800-1913"),

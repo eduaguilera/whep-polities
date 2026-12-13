@@ -3241,12 +3241,12 @@ def mutate_succession_link_crosses_a_continent(root, gpd, make_valid, affinity):
     assert hit, "NWR-1900-1905 is gone -- pick another link whose polygons do not touch"
     was = hit[0]["successor"]
     assert "NNI" not in was, f"NWR already points at Northern Nigeria ({was!r}) -- the bug is back"
-    hit[0]["successor"] = "NNI-1904-1913"
+    hit[0]["successor"] = "NNI-1904-1914"
     with open(path, "w", newline="", encoding="utf-8") as fh:
         w = _csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
-    return (f"pointed NWR-1900-1905's successor from {was!r} back at NNI-1904-1913 -- Northern "
+    return (f"pointed NWR-1900-1905's successor from {was!r} back at NNI-1904-1914 -- Northern "
             f"Nigeria rather than Northern Rhodesia, ~4,000 km away and not touching")
 
 

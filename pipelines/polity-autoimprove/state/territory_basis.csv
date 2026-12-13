@@ -997,7 +997,7 @@ NLD-1800-1830,United Kingdom of the Netherlands,1800,1830,cliopatria,1820.0,assi
 NLD-1830-2025,Netherlands,1830,2025,cliopatria,1950.0,assigned,True,assumed_constant,True,False,no_reference,,single 1950 polygon held across a 195y span (1830-2025); borders may have changed,2927
 NNG-1949-1963,Netherlands New Guinea (1949-1963),1949,1963,cshapes-2.0,1955.0,assigned,True,measured,False,False,no_reference,,vintage 1955 faithful to period 1949-1963,5
 NNI-1899-1904,Northern Nigeria (1899-1904),1899,1904,cshapes-2.0,1899.0,assigned,True,measured,False,False,no_reference,,vintage 1899 faithful to period 1899-1904,0
-NNI-1904-1913,Northern Nigeria (1904-1913),1904,1913,cshapes-2.0,1905.0,assigned,True,measured,False,False,no_reference,,vintage 1905 faithful to period 1904-1913,0
+NNI-1904-1914,Northern Nigeria (1904-1914),1904,1914,cshapes-2.0,1905.0,assigned,True,measured,False,False,no_reference,,vintage 1905 faithful to period 1904-1914,0
 NOR-1800-2025,Norway,1800,2025,cshapes-2.0,1905.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.16,single 1905 polygon held across a 225y span (1800-2025); borders may have changed,1637
 NPL-1800-1816,Greater Nepal,1800,1816,cliopatria,1800.0,assigned,False,measured,False,False,no_reference,,vintage 1800 faithful to period 1800-1816,0
 NPL-1816-2025,Nepal,1816,2025,cliopatria,1929.0,assigned,True,assumed_constant,True,False,no_reference,,single 1929 polygon held across a 209y span (1816-2025); borders may have changed,38
@@ -1159,7 +1159,7 @@ SMO-1912-1956,Spanish Morocco (1912-1956),1912,1956,constructed,,assigned,True,a
 SMR-1800-2025,San Marino,1800,2025,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,4
 SNE-1800-1887,Kingdom of Sine,1800,1887,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SNI-1899-1906,Southern Nigeria (1899-1906),1899,1906,cshapes-2.0,1899.0,assigned,True,measured,False,False,no_reference,,vintage 1899 faithful to period 1899-1906,0
-SNI-1906-1913,Southern Nigeria (1906-1913),1906,1913,cshapes-2.0,1906.0,assigned,True,measured,False,False,no_reference,,vintage 1906 faithful to period 1906-1913,0
+SNI-1906-1914,Southern Nigeria (1906-1914),1906,1914,cshapes-2.0,1906.0,assigned,True,measured,False,False,no_reference,,vintage 1906 faithful to period 1906-1914,0
 SNW-1814-1905,"Sweden-Norway (Union, 1814-1905)",1814,1905,cshapes-europe,1816.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.1,single 1816 polygon held across a 91y span (1814-1905); borders may have changed,0
 SOK-1804-1903,Sokoto Caliphate,1804,1903,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SOM-1960-2025,Somalia,1960,2025,cshapes-2.0,1960.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.06,single 1960 polygon held across a 65y span (1960-2025); borders may have changed,4

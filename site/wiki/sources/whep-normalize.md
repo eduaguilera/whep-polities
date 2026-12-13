@@ -166,8 +166,8 @@ wrong).
 | `libya: cyrenaica, fezzan` | composite | 1 | 1948-1952..1948-1952 | Cyrenaica plus Fezzan: no polity |
 | `west indies federation: cayman islands, jamaica` | composite | 1 | 1960..1960 | Jamaica plus the Cayman Islands: no polity |
 | `west indies federation: jamaica, turks and caicos islands` | composite | 1 | 1960..1960 | Jamaica plus Turks and Caicos: no polity |
-| `british north nigeria` | dberror | 1 | 1913..1913 | 1913: the Northern Nigeria Protectorate lasted until amalgamation on 1 January 1914, but NNI-1904-1913's exclusive end_year stops coverage at 1912 |
-| `british south nigeria` | dberror | 1 | 1913..1913 | 1913: the Southern Nigeria Protectorate lasted until 1 January 1914, but SNI-1906-1913's exclusive end_year stops at 1912 |
+| `british north nigeria` | dberror (fixed 2026-12-13) | 1 | 1913..1913 | 1913: fixed by renaming NNI-1904-1913 to NNI-1904-1914 (exclusive end_year 1914) and extending alias year_end to 1913 |
+| `british south nigeria` | dberror (fixed 2026-12-13) | 1 | 1913..1913 | 1913: fixed by renaming SNI-1906-1913 to SNI-1906-1914 (exclusive end_year 1914) and extending alias year_end to 1913 |
 | `eritrea and ethiopia federation: eritrea` | era | 7 | 1952..1960 | Eritrea inside the federation (1952-1960): ERI-1889-1952 ends at federation; a row for Eritrea inside Ethiopia was tried and withdrawn, because the ERI and ETH families would both claim 1952-1993 (validate_period_overlaps) and ERI-1889-1952 would still win 1952 |
 | `indonesia: java, madura` | era | 7 | 1951..1957 | Java and Madura after 1951: IDN-JVM-1949-1951 ends |
 | `indonesia: other islands` | era | 7 | 1951..1957 | Outer Islands after 1951: IDN-OTH-1949-1951 ends |
@@ -619,9 +619,10 @@ Before the fix below, 3,220 resolved to the same polity as layer B and 27 did no
 
 ## Findings about the database
 
-- **NNI-1904-1913 and SNI-1906-1913 end a year early.** Northern and Southern Nigeria lasted until
-  amalgamation on 1 January 1914 (both pages say so), but an exclusive `end_year` of 1913 stops their
-  coverage at 1912; `british north nigeria` 1913 and `british south nigeria` 1913 resolve to nothing.
+- **NNI-1904-1913 and SNI-1906-1913 ended a year early (fixed 2026-12-13, #706).** Both protectorates lasted until
+  amalgamation on 1 January 1914; renamed to `NNI-1904-1914` and `SNI-1906-1914` (exclusive `end_year: 1914`)
+  and `whep-normalize` alias `year_end` extended to `1913` so `british north nigeria` 1913 and
+  `british south nigeria` 1913 resolve cleanly.
 - **Layer-B iia `malaysia` 1909-1944 (116 rows) reaches British North Borneo** (BNB-1881-1963)
   through the `MYS` iso family, where colonial rows tie and family order decides. The label is a mix
   of Straits Settlements, Malay States and Borneo raw labels (iia_label_provenance: `mixed`), so no
