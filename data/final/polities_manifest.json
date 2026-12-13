@@ -212,9 +212,9 @@
  },
  "label_alias_map": {
   "path": "data/final/label_alias_map.csv",
-  "sha256": "ad7cf60ed51fddb5c5e2a665729157c74e371b7d0a501363854fb73c15ab4a42",
-  "aliases": 3290,
-  "labels": 1800,
+  "sha256": "32c0be6d5075f3975a047852d8911f80f5d6d9e81ff0e9d6a07ee330212b513c",
+  "aliases": 3295,
+  "labels": 1804,
   "sources": [
    "crops-manure-n",
    "eurostat-nuts2013",
@@ -244,6 +244,7 @@
    "whep-lab-latam",
    "whep-lab-spain-provinces",
    "whep-lab-usa",
+   "whep-nitrogen-spain",
    "whep-normalize",
    "whep-split-2026-06-29"
   ],
