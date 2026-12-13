@@ -137,13 +137,6 @@ REGRESSION_PAIRS = frozenset({
     ("OTT-1908-1912", "TUR-1800-1913"),
 })
 
-# Coexisting pairs that share a polygon ON PURPOSE. Empty, and there is currently no
-# case for one: two live rows on one polygon double-count by construction, so an
-# entry here would have to argue that the double count is wanted. frozenset rather
-# than a bare literal because `{}` is a DICT and set arithmetic on it raises
-# TypeError -- see the note in selftest_gates.check_every_gate_runs_in_ci.
-BASELINE_SHARED = frozenset()
-
 
 def coexist(a: dict, b: dict) -> bool:
     """Spans that overlap. `end_year` is EXCLUSIVE, so a shared transition year --
@@ -303,9 +296,6 @@ def main() -> int:
     print(f"{len(live)} live polities; {len(binding)} coexisting pair(s) declaring "
           f"one polygon binding")
     for pair, key in sorted(binding.items()):
-        if pair in BASELINE_SHARED:
-            print(f"  BASELINED {pair[0]} / {pair[1]} both declare {key}")
-            continue
         problems.append(
             f"SHARED BINDING {pair[0]} / {pair[1]} both declare "
             f"polygon_source={key[0]!r} polygon_feature_id={key[1]!r} "
@@ -327,22 +317,12 @@ def main() -> int:
     print(f"{len(geometry)} coexisting pair(s) whose polygons are the same ground "
           f"(IoU >= {args.identical})")
     for pair, iou in sorted(geometry.items()):
-        if pair in BASELINE_SHARED:
-            print(f"  BASELINED {pair[0]} / {pair[1]} IoU {iou:.6f}")
-            continue
         problems.append(
             f"SHARED POLYGON {pair[0]} / {pair[1]} occupy the same ground "
             f"(IoU {iou:.6f}) while their spans overlap — {describe(pair, reach)}"
         )
 
-    # Bidirectional arm: a baselined pair that no longer shares must be removed, or
-    # the baseline drifts into a licence nobody re-checks.
     observed = set(binding) | set(geometry)
-    for pair in sorted(BASELINE_SHARED - observed):
-        problems.append(
-            f"{pair[0]} / {pair[1]} is baselined as a deliberate shared polygon but no "
-            f"longer shares one — remove it from BASELINE_SHARED"
-        )
 
     # ---------- the regression pins ----------
     print(f"\nregression pins: {len(REGRESSION_PAIRS)} pair(s) that shared a polygon "

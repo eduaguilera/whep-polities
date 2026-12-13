@@ -171,7 +171,7 @@ CODE_RE = re.compile(r"(?<![A-Z0-9-])[A-Z][A-Z0-9]{1,9}(?:-[A-Z0-9]{1,12})?-\d{4
 # a link to another polity page, e.g. [CAN-1886-1948](can-1886-1948.md)
 PAGE_LINK_RE = re.compile(r"\]\((?!\.\.|https?:)([a-z0-9][a-z0-9_-]*\.md)(?:#[^)]*)?\)")
 CHAIN_LINE_RE = re.compile(r"^\s*[-*>]?\s*\**\s*(?:Predecessor|Successor)s?\b", re.I)
-from _common import DEAD_STATUS as DEAD_STATUSES
+from _common import DEAD_STATUS as DEAD_STATUSES, load_baseline
 
 # check 5: a period claimed inside a parenthesis, e.g. "Gambia (to 1889)"
 PAREN_RE = re.compile(r"\(([^()]*)\)")
@@ -210,23 +210,6 @@ def code_years(code):
     """The years embedded in a polity code, or None."""
     m = re.search(r"-(\d{4})-(\d{4})$", str(code or ""))
     return (int(m.group(1)), int(m.group(2))) if m else None
-
-
-def load_baseline():
-    """(page, target) pairs already known to be broken. Format: `page target`."""
-    if A.no_baseline or not os.path.exists(BASELINE):
-        return set()
-    out = set()
-    # every line read is a line that must still be matched by something, or it is
-    # a dead entry; see BASELINE_USED below.
-    for line in open(BASELINE, encoding="utf-8"):
-        line = line.split("#")[0].strip()
-        if not line:
-            continue
-        parts = line.split()
-        if len(parts) >= 2:
-            out.add((parts[0], parts[1]))
-    return out
 
 
 def as_codes(value):
@@ -282,7 +265,15 @@ with open(CSV_PATH, encoding="utf-8") as f:
 pages = [p for p in sorted(glob.glob(os.path.join(POLITIES, "*.md")))
          if not os.path.basename(p).startswith("_")]  # _template.md holds placeholders
 page_files = {os.path.basename(p) for p in glob.glob(os.path.join(POLITIES, "*.md"))}
-baseline = load_baseline()
+baseline = (
+    set()
+    if A.no_baseline
+    else {
+        (parts[0], parts[1])
+        for line in load_baseline(BASELINE)
+        if len(parts := line.split()) >= 2
+    }
+)
 BASELINE_USED = set()
 
 

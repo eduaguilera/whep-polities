@@ -38,6 +38,8 @@ import csv
 import os
 import sys
 
+from _common import load_baseline
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data/final/polities_database.csv")
 BASELINE_PATH = os.path.join(REPO, "scripts/validate_local_iso_codes_baseline.txt")
@@ -49,22 +51,6 @@ EXCEPTIONS = {
     # The same "groups by modern territory" rule that makes 59 pairs share a code.
     "FCC-1862-1887": "FID",
 }
-
-
-def load_baseline() -> set:
-    if not os.path.exists(BASELINE_PATH):
-        return set()
-    codes = set()
-    with open(BASELINE_PATH, encoding="utf-8") as fh:
-        for line in fh:
-            # Inline comments carry which values are local rather than ISO, which is the
-            # useful part of this file, so they must be stripped rather than banned. The
-            # first version of this loader only handled whole-line comments and read
-            # "AUH  # local" as a code, so every entry mismatched at once.
-            text = line.split("#", 1)[0].strip()
-            if text:
-                codes.add(text)
-    return codes
 
 
 def main() -> int:
@@ -105,7 +91,7 @@ def main() -> int:
                 f"{polity} is a baselined grouping exception but carries no iso3_code"
             )
 
-    baseline = load_baseline()
+    baseline = load_baseline(BASELINE_PATH)
     # Non-vacuous: an empty baseline would make the comparisons below assert nothing.
     if len(baseline) < 100:
         problems.append(

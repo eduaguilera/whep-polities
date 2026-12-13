@@ -75,9 +75,6 @@ PANEL = os.environ.get(
 
 NAME_FIELDS = ["unit_id", "country", "admin_name", "first_year", "last_year", "valued_rows"]
 
-# (source_label, source, unit_id) -> reason it is knowingly left in place.
-BASELINE = {}
-
 
 def norm(s: str) -> str:
     """matchlib.label_key, verbatim: the key a SOURCE label is looked up by, here and in the WHEP
@@ -220,14 +217,7 @@ def main() -> int:
             hits[key] = (r["polity_code"], r["year_start"], r["year_end"],
                          "blank source" if not src else f"{src} also carries {uid}")
 
-    stale = sorted(set(BASELINE) - set(hits))
-    if stale:
-        print(f"FAIL: {len(stale)} baseline entr(ies) no longer needed -- remove them:")
-        for key in stale:
-            print(f"  {key}: {BASELINE[key]}")
-        return 1
-
-    new = sorted(set(hits) - set(BASELINE))
+    new = sorted(hits)
     if new:
         print(f"FAIL: {len(new)} alias rule(s) route a panel unit's label to another country\n")
         for label, src, uid in new:
@@ -241,15 +231,14 @@ def main() -> int:
               "(check layer B and the source's own vocabulary) in "
               "pipelines/polity-autoimprove/state/applied_aliases.csv, or for faostat rows in "
               "pipelines/faostat-era-matching/match.R, then regenerate with "
-              "scripts/write_label_alias_map.py. Baseline it here only with a reason.")
+              "scripts/write_label_alias_map.py.")
         return 1
 
     print(f"PASS: no alias rule routes a panel unit's label to another country "
           f"({len(units)} units, {sum(len(v[1]) for v in units.values())} names, "
           f"{len(rules)} rule(s) on a unit label; {len(benign)} source-scoped rule(s) name a "
           f"unit their source does not carry, e.g. "
-          f"{', '.join(f'{b[0]!r} [{b[1]}] -> {b[3]}' for b in benign[:3]) or 'none'}; "
-          f"{len(BASELINE)} baselined)")
+          f"{', '.join(f'{b[0]!r} [{b[1]}] -> {b[3]}' for b in benign[:3]) or 'none'})")
     return 0
 
 

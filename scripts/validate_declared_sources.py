@@ -99,6 +99,8 @@ import re
 import sys
 from collections import defaultdict
 
+from _common import load_baseline
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLITIES = os.path.join(REPO, "wiki/polities")
 SOURCES = os.path.join(REPO, "wiki/sources")
@@ -111,20 +113,6 @@ CITE = re.compile(r"\]\(\.\./sources/")
 # the YAML block form, so a page written in the other style is screened rather than skipped.
 SOURCES_INLINE = re.compile(r"^sources:\s*\[(.*?)\]\s*$", re.M)
 SOURCES_BLOCK = re.compile(r"^sources:\s*$\n((?:\s*-\s*\S+\s*$\n?)+)", re.M)
-
-
-def load_baseline() -> set:
-    """Slugs accepted as unregistered today. Inline comments carry the exposure and the
-    diagnosis, which is the useful part of the file, so they are stripped not parsed."""
-    if not os.path.exists(BASELINE_PATH):
-        return set()
-    out = set()
-    with open(BASELINE_PATH, encoding="utf-8") as fh:
-        for line in fh:
-            text = line.split("#", 1)[0].strip()
-            if text:
-                out.add(text)
-    return out
 
 
 def declared_slugs(text: str) -> list:
@@ -225,7 +213,7 @@ def main() -> int:
         if code in rows_for and not slugs and not CITE.search(text):
             no_evidence[code] = (rows_for[code], len(text))
 
-    baseline = load_baseline()
+    baseline = load_baseline(BASELINE_PATH)
     affected = sum(v[0] for v in unregistered.values())
     print(f"{len(pages)} polity pages, {len(registered)} registered source records, "
           f"{len(rows_for)} data-receiving polities")

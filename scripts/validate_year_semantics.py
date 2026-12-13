@@ -158,24 +158,6 @@ ALIAS_DECLARERS = (
 )
 ALIAS_EXPECTED = True
 
-# Alias rules that can reach their target's `end_year` — a year the target does
-# NOT cover — without naming that year as their own `year_end`. There is no human
-# decision to honour in those, so the matcher must fall through to
-# year-containment in the family instead of taking the alias's word for it.
-#
-# Measured before the fix: 219 of 903 rules could reach their target's end_year;
-# 200 of them declared `year_end` equal to it (a written decision, honoured — the
-# "Libya Tripolitania ...-1951 -> TRP-1943-1951" shape) and 19 did not. Of those
-# 19, 18 already resolved to the same code by fallback because their family has no
-# period starting at the boundary, so exactly one answer moved: blanket
-# "belgian congo" at 1960, from COD-1910-1960 to COD-1960-2025. On the
-# consolidated layer-B panel (192,670 rows / 17,599 label-source-year-iso tuples)
-# ZERO tuples changed.
-#
-# Empty, and bidirectional like every baseline here: a rule that starts taking its
-# target's boundary year without declaring it fails this gate.
-BASELINE_UNDECLARED_ALIAS_WINS = frozenset()
-
 
 def _py_constant(path: str, CONSTANT: str = CONSTANT):
     """value of CONSTANT in a Python file, plus how many times the name appears."""
@@ -326,7 +308,7 @@ def check_alias_behaviour() -> tuple:
             detail[key] = (ru["code"], want_code)
 
     problems = []
-    for key in sorted(observed - BASELINE_UNDECLARED_ALIAS_WINS, key=str):
+    for key in sorted(observed, key=str):
         code, want_code = detail[key]
         problems.append(
             f"NEW: alias {key[0]!r} (source {key[1]!r}) takes year {key[2]} on "
@@ -334,15 +316,8 @@ def check_alias_behaviour() -> tuple:
             f"alias never declares {key[2]} as its year_end. Year-containment gives "
             f"{want_code}"
         )
-    for key in sorted(BASELINE_UNDECLARED_ALIAS_WINS - observed, key=str):
-        problems.append(
-            f"alias {key[0]!r} (source {key[1]!r}) @ {key[2]} is baselined as taking "
-            f"an undeclared boundary year but no longer does — remove it from the "
-            f"baseline, with a note saying what was measured"
-        )
     print(f"{ALIAS_CONSTANT}: alias rules that can reach their target's end_year: "
-          f"{reachable}; taking it without declaring it: {len(observed)} "
-          f"(baselined {len(BASELINE_UNDECLARED_ALIAS_WINS)})")
+          f"{reachable}; taking it without declaring it: {len(observed)}")
     return problems, observed
 
 

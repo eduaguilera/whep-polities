@@ -46,9 +46,6 @@ LEDGER = os.path.join(REPO, "pipelines/agent-harness/state/routing_verdicts.csv"
 ALIASES = os.path.join(REPO, "data/final/label_alias_map.csv")
 NAMES = os.path.join(REPO, "pipelines/agent-harness/state/panel_unit_names.csv")
 
-# label -> reason it is knowingly left in place.
-BASELINE = {}
-
 
 def main() -> int:
     for path in (LEDGER, NAMES):
@@ -74,14 +71,7 @@ def main() -> int:
             if label in shared:
                 hits[label].add((r["source"], r["polity_code"]))
 
-    stale = sorted(set(BASELINE) - set(hits))
-    if stale:
-        print(f"FAIL: {len(stale)} baseline entr(ies) no longer needed -- remove them:")
-        for label in stale:
-            print(f"  {label!r}: {BASELINE[label]}")
-        return 1
-
-    new = sorted(set(hits) - set(BASELINE))
+    new = sorted(hits)
     if new:
         print(f"FAIL: {len(new)} alias label(s) name reporting units in more than one country\n")
         for label in new:
@@ -97,7 +87,7 @@ def main() -> int:
         return 1
 
     print(f"PASS: no alias label names reporting units in two countries "
-          f"({len(shared)} shared unit name(s) checked, {len(BASELINE)} baselined)")
+          f"({len(shared)} shared unit name(s) checked)")
     return 0
 
 

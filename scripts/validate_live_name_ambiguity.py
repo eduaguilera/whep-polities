@@ -62,7 +62,7 @@ CSV_PATH = os.path.join(REPO, "data/final/polities_database.csv")
 # `superseded` rows as LIVE -- 728 against the repo convention's 708 -- and any
 # name it flagged where one member was superseded was an artifact of that, not an
 # ambiguity a data source could ever hit.
-from _common import DEAD_STATUS
+from _common import DEAD_STATUS, load_baseline
 BASELINE_PATH = os.path.join(
     REPO, "scripts/validate_live_name_ambiguity_baseline.txt"
 )
@@ -85,17 +85,6 @@ def norm(s: str) -> str:
     s = re.sub(r"^the\s+", "", s)
     s = re.sub(r"[^a-z0-9 ]", " ", s)
     return re.sub(r"\s+", " ", s).strip()
-
-
-def load_baseline() -> set:
-    if not os.path.exists(BASELINE_PATH):
-        return set()
-    with open(BASELINE_PATH, encoding="utf-8") as fh:
-        return {
-            line.strip()
-            for line in fh
-            if line.strip() and not line.startswith("#")
-        }
 
 
 def main() -> int:
@@ -139,7 +128,7 @@ def main() -> int:
     print(f"normalised names held by more than one: {len(shared)}")
     print(f"names whose holders overlap in years: {len(ambiguous)}")
 
-    baseline = load_baseline()
+    baseline = load_baseline(BASELINE_PATH)
     problems = []
     new = sorted(set(ambiguous) - baseline)
     for key in new:

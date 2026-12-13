@@ -212,8 +212,7 @@ for i, r in enumerate(rows, start=2):  # +2: header is line 1
 # validate_alias_year_coverage.py pins that set by identity.
 # EMPTIED 2026-09-24: the Trieste rule is now marked `back_cast` (fao1952 states its pre-war columns on
 # present boundaries, source_conventions.csv), so it is exempt by design like every other back_cast rule
-# and no longer an unexamined range. A new entry must again be a decision with its basis on the record.
-BASELINE_BEFORE_TARGET = frozenset()
+# and no longer an unexamined range.
 
 # A `back_cast` alias BEGINS BEFORE ITS TARGET BY DESIGN, and that is the whole point of the
 # disposition. The routing verdict schema has always specified it -- "the source reports these years
@@ -239,7 +238,7 @@ for r in rows:
     if int(y0) < span[0]:
         before_target.add(((r.get("source_label") or "").strip(),
                            (r.get("source") or "").strip(), target))
-for key in sorted(before_target - BASELINE_BEFORE_TARGET):
+for key in sorted(before_target):
     problems.append(
         f"alias {key[0]!r} [{key[1] or 'no source'}] begins before {key[2]} existed — those "
         f"years route to a polity that did not yet exist. Clip year_start to the target's "
@@ -363,12 +362,6 @@ for i, r in enumerate(rows, start=2):
         )
     else:
         seen_exact[exact_key] = i
-
-for key in sorted(BASELINE_BEFORE_TARGET - before_target):
-    problems.append(
-        f"alias {key[0]!r} [{key[1] or 'no source'}] -> {key[2]} is baselined as beginning "
-        f"before its target existed but no longer does — remove it from BASELINE_BEFORE_TARGET"
-    )
 
 if problems:
     print(f"FAIL: {len(problems)} alias problem(s)\n")

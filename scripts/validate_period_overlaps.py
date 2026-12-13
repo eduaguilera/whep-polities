@@ -96,21 +96,6 @@ MANIFEST = os.path.join(REPO, "data/final/polities_manifest.json")
 
 from _common import DEAD_STATUS
 
-# Each entry is the pair of codes, sorted, that may overlap. See the docstring.
-BASELINE = frozenset({
-    # BLX pair removed 2026-08-05: BLX-1921-1999 is retired (issue 40). This was the
-    # LAST same-prefix overlap -- the check now reports 0.
-    # Both PER pairs removed 2026-08-05: PER-1825-1909 is superseded by the 1884 split,
-    # so neither pair overlaps any more. Issue 62's sibling case.
-    # MNE-1913-1915 / MNE-1913-1918 removed 2026-08-05: the 1913-1915 row is retired as
-    # a duplicate, so the pair no longer overlaps. Issue 62.
-})
-# frozenset({...}) rather than a bare {...}: this baseline is now EMPTY, and a bare
-# empty literal is a DICT, so `set(observed) - BASELINE` raises TypeError -- the gate
-# would crash exactly when the data became correct. validate_spatial_containment
-# documents the same trap for the same reason; it bit here on 2026-08-05 when the last
-# entry (the BLX pair) was removed.
-
 # SIGNAL B. Every cross-family pair that overlaps today, where the database's own
 # succession edges say the two families hold one territory. Bidirectional, like BASELINE
 # above: a 54th pair fails, and a baselined pair that stops overlapping fails until its
@@ -383,7 +368,7 @@ def main() -> int:
         items.sort()
         same.update(overlaps(items, items))
     report(
-        "overlapping same-family pairs", same, BASELINE, mapped, problems,
+        "overlapping same-family pairs", same, frozenset(), mapped, problems,
         "NEW same-family overlap — a year-aware matcher cannot choose between them on "
         "history alone",
     )
