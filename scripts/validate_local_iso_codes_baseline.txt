@@ -65,6 +65,7 @@ BWI  # local
 CAF
 CAN
 CAP  # local
+CCK
 CHE
 CHL
 CHN
@@ -112,6 +113,7 @@ GAB
 GBR
 GCO  # local
 GEO
+GGY
 GHA
 GIB
 GIN
@@ -144,6 +146,7 @@ ISR
 ITA
 ITS  # local
 JAM
+JEY
 JOR
 JPN
 KAZ
@@ -254,6 +257,7 @@ SER  # local
 SGP
 SGS
 SHN
+SJM
 SLB
 SLE
 SLV

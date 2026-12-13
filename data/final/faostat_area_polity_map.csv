@@ -48,6 +48,7 @@ area_code,year_start,year_end,polity_code,source_label,iso3,match_route,confiden
 42,1888,1945,CXR-1888-1946,Christmas Island,CXR,registry,high,0
 42,1946,1957,CXR-1946-1958,Christmas Island,CXR,registry,high,0
 42,1958,2024,CXR-1958-2025,Christmas Island,CXR,registry,high,0
+43,1857,2024,CCK-1857-2025,Cocos (Keeling) Islands,CCK,registry,high,0
 44,1961,2024,COL-1922-2025,Colombia,COL,iso-equal,high,237007
 45,1961,1974,COM-1946-1975,Comoros,COM,iso-equal,high,53338
 45,1975,2024,COM-1975-2025,Comoros,COM,iso-equal,high,53338
@@ -292,6 +293,7 @@ area_code,year_start,year_end,polity_code,source_label,iso3,match_route,confiden
 255,2000,2024,BEL-1831-2025,Belgium,BEL,iso-equal,high,105315
 256,2000,2024,LUX-1839-2025,Luxembourg,LUX,iso-equal,high,96811
 258,1850,2024,AIA-1800-2025,Anguilla,AIA,registry,high,0
+260,1930,2024,SJM-1930-2025,Svalbard and Jan Mayen Islands,SJM,registry,high,0
 270,1850,2024,MYT-1800-2025,Mayotte,MYT,registry,high,0
 271,1850,2024,SGS-1800-2025,South Georgia and the South Sandwich Islands,SGS,registry,high,0
 272,2006,2007,SRB-XK-2006-2008,Serbia,SRB,manual-territory,high,71102

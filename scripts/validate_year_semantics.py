@@ -142,7 +142,8 @@ BASELINE_EXPIRED_WINS = frozenset({
     ("MAN-1932-1945", 1945),      # type guard: successor is `subnational`
     ("SER-1913-1918", 1918),      # type guard: successor is `subnational`
     ("SUD-1934-1956", 1956),      # family unreachable
-    ("VCT-1800-1833", 1833),      # family unreachable
+    # ("VCT-1800-1833", 1833) removed: VCT-1800-1833 now carries iso3: VCT matching its
+    # successor VCT-1833-2025, so the 1833 boundary resolves cleanly to VCT-1833-2025.
 })
 
 # ---- check D: the alias field, which reads the other way -------------------

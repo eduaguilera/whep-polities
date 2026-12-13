@@ -3,7 +3,6 @@ area_code,source_label,iso3,note
 30,Antarctica,ATA,registry area with no polity family (non-country/aggregate)
 31,Bouvet Island,BVT,registry area with no polity family (non-country/aggregate)
 34,Canton and Enderbury Islands,CTE,registry area with no polity family (non-country/aggregate)
-43,Cocos (Keeling) Islands,CCK,registry area with no polity family (non-country/aggregate)
 92,Heard and McDonald Islands,HMD,registry area with no polity family (non-country/aggregate)
 111,Johnston Island,JTN,registry area with no polity family (non-country/aggregate)
 139,Midway Island,MID,registry area with no polity family (non-country/aggregate)
@@ -12,4 +11,3 @@ area_code,source_label,iso3,note
 242,Wake Island,WAK,registry area with no polity family (non-country/aggregate)
 252,Unspecified,UXY,registry area with no polity family (non-country/aggregate)
 254,Others (adjustment),OXY,registry area with no polity family (non-country/aggregate)
-260,Svalbard and Jan Mayen Islands,SJM,registry area with no polity family (non-country/aggregate)
