@@ -393,8 +393,8 @@ BASELINE = {
     # unchanged and still reads 0.612x with its note; what changed is that a finer source outvotes it.
     ("JPN-1895-1945", "iia"):
         "SCOPE, AND IT CORROBORATES A CONVENTION FROM A NEW DIRECTION. IIA states 382,415 km2, "
-        "which is METROPOLITAN Japan (Japan proper is about 382,000 km2). Our polygon is 626,507 "
-        "km2, the Japanese Empire including Korea and Formosa. The convention at (\"iia\", "
+        "which is METROPOLITAN Japan (Japan proper is about 382,000 km2). Our polygon is 658,619 "
+        "km2, the Japanese Empire including Korea, Formosa, and Southern Sakhalin (Karafuto). The convention at (\"iia\", "
         "\"japan\", \"*\") already records that this source's `japan` label reports metropolitan "
         "Japan exclusive of Korea and Formosa, established from PRODUCTION arithmetic -- japan falls "
         "below south korea in 151 of 264 shared cells, which inclusion cannot produce. This is the "

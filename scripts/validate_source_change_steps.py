@@ -182,12 +182,12 @@ BASELINE = {
         "dominates; the residual is a convention difference of roughly 5,000 km2."
     ),
     "JPN-1800-1895 -> JPN-1895-1945": (
-        "EVENT: 371,147 -> 626,507 km2. The Treaty of Shimonoseki (1895) transferred Taiwan, "
-        "and the annexation of Korea (1910) falls inside the later row; the two together "
-        "account for the step."
+        "EVENT: 371,147 -> 658,619 km2. The Treaty of Shimonoseki (1895) transferred Taiwan, "
+        "the Treaty of Portsmouth (1905) added Southern Sakhalin (Karafuto), and the annexation "
+        "of Korea (1910) falls inside the later row; the three together account for the step."
     ),
     "JPN-1895-1945 -> JPN-1945-1952": (
-        "EVENT: 626,507 -> 371,147 km2, the loss of the empire in 1945 — the same step in "
+        "EVENT: 658,619 -> 371,147 km2, the loss of the empire in 1945 — the same step in "
         "reverse, back to the home islands."
     ),
     "POL-1918-1919 -> POL-1919-1920": (

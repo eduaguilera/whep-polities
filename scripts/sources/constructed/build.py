@@ -493,16 +493,19 @@ def build_deu_1949_1990() -> ogr.Geometry:
 
 
 def build_jpn_1895_1945() -> ogr.Geometry:
-    """Japanese Empire 1895-1945 = Japan metropole ∪ Taiwan ∪ Korea peninsula.
+    """Japanese Empire 1895-1945 = Japan metropole ∪ Taiwan ∪ Korea peninsula
+    ∪ Southern Sakhalin (Karafuto).
     CShapes 2.0 has no pre-1945 Korea feature, so we approximate with the
     post-1945 North Korea (gwcode 731) + South Korea (gwcode 732) polygons
-    which together cover the peninsula. Does NOT include Manchukuo (not in
-    CShapes 2.0) or southern Sakhalin."""
+    which together cover the peninsula, plus CShapes 2.0 gwcode 7351
+    (Southern Sakhalin Island, 1905-1945; issue 706). Does NOT include
+    Manchukuo (tracked separately as MAN-1932-1945)."""
     return _union(
         _cshapes2_feature(740, 1895),   # Japan metropole
         _cshapes2_feature(713, 1895),   # Taiwan
         _cshapes2_feature(731, 1945),   # North Korea (post-liberation polygon)
         _cshapes2_feature(732, 1945),   # South Korea
+        _cshapes2_feature(7351, 1920),  # Southern Sakhalin / Karafuto (1905-1945)
     )
 
 
@@ -3053,6 +3056,20 @@ def build_fra_83_1790_1860() -> ogr.Geometry:
     return _union(_gadm_country("FRA", 2, "FRA.13.5_1"), _gadm_country("FRA", 3, "FRA.13.2.1_1"))
 
 
+def build_rpm_1934_1952() -> ogr.Geometry:
+    """Ryukyus, Palau, and Northern Mariana Islands (1934-1952) =
+    GADM 4.1 adm1 Okinawa Prefecture (JPN.32_1) unioned with adm0 Palau (PLW)
+    and adm0 Northern Mariana Islands (MNP).
+    FAO 1952 phosphate-rock reporting aggregate covering Daito/Ryukyus,
+    Angaur/Palau, and Saipan/Tinian/Rota Northern Marianas mines; excludes Guam
+    (issue 684, WP-P2)."""
+    return _union(
+        _gadm_adm1("JPN.32_1"),
+        _gadm_adm0("PLW"),
+        _gadm_adm0("MNP"),
+    )
+
+
 BUILDERS = [
     (
         "CZN-1903-1979",
@@ -3303,12 +3320,11 @@ BUILDERS = [
         "JPN-1895-1945",
         "Japanese Empire",
         build_jpn_1895_1945,
-        "Partial union of CShapes 2.0 features: Japan metropole (740), "
-        "Taiwan (713, 1895-1945), and the combined Korean peninsula using "
+        "Union of CShapes 2.0 features: Japan metropole (740), "
+        "Taiwan (713, 1895-1945), the combined Korean peninsula using "
         "post-1945 North Korea (731) + South Korea (732) as a proxy for "
-        "colonial-era Chōsen. Does NOT include Manchukuo or S. Sakhalin — "
-        "neither is present in CShapes 2.0. Captures ~95% of the Empire's "
-        "population base and the bulk of its agricultural territory.",
+        "colonial-era Chōsen, and Southern Sakhalin / Karafuto (7351, "
+        "1905-1945; issue 706). Excludes Manchukuo (MAN-1932-1945).",
     ),
     (
         "KOR-1800-1945",
@@ -4135,6 +4151,12 @@ BUILDERS = [
         "Var (departement, before 1860)",
         build_fra_83_1790_1860,
         "GADM 4.1 FRA adm2 Var plus adm3 arrondissement of Grasse. Issue 686.",
+    ),
+    (
+        "RPM-1934-1952",
+        "Ryukyus, Palau, and Northern Mariana Islands (combined reporting unit)",
+        build_rpm_1934_1952,
+        "GADM 4.1 adm1 Okinawa Prefecture (JPN.32_1) unioned with adm0 Palau (PLW) and Northern Mariana Islands (MNP); excludes Guam. Issue 684.",
     ),
 ]
 

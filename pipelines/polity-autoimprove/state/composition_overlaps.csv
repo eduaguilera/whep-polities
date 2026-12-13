@@ -209,3 +209,6 @@ WIN-1833-1960,LCA-1838-2025,fao1952,1937,1951,British West Indies Windward Islan
 WIN-1833-1960,LCA-1838-2025,whep-normalize,1925,1954,british windward islands,british saint lucia,alias,alias,0,0,yes
 WIN-1833-1960,VCT-1833-2025,fao1952,1939,1951,British West Indies Windward Islands;Windward Islands;british west indies  windward islands;british west indies windward islands,Br West Indies St Vincent;British West Indies St Vincent;Jamaica St Vincent;Windward Islands  St Vincent,alias;applied_alias,alias;applied_alias,4,4,yes
 WIN-1833-1960,VCT-1833-2025,whep-normalize,1925,1954,british windward islands,british saint vincent,alias,alias,0,0,yes
+JPN-1895-1945,KAR-1905-1945,whep-normalize,1909,1939,japan,japanese karafuto,alias,alias,,,yes
+RPM-1934-1952,RYU-1937-1945,fao1952,1937,1944,Ryukyus Palau and Marianas,Ryukyu Islands,alias,alias,,,yes
+RPM-1934-1952,RYU-1945-1972,fao1952,1945,1951,Ryukyus Palau and Marianas,Ruyukyu Is;Ryukyu Is;Ryukyu Islands,alias,alias,,,yes

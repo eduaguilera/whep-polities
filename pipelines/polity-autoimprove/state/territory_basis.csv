@@ -1108,6 +1108,7 @@ ROU-1940-2025,Romania (1940-2025),1940,2025,cshapes-2.0,1940.0,assigned,True,ass
 ROU-1947-2025,Romania (1947-2025),1947,2025,cshapes-2.0,1946.0,assigned,True,back_projected,True,True,stable_where_covered,-0.01,polygon vintage 1946 is BEFORE the period starts (1947),680
 ROW-1850-2023,Rest of World,1850,2023,reporting-areas,,unassigned,True,unassigned,True,False,no_reference,,no polygon (honest gap; never a false territory),0
 ROW-1850-2025,Rest of World,1850,2025,reporting-areas,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+RPM-1934-1952,"Ryukyus, Palau, and Northern Mariana Islands (combined reporting unit)",1934,1952,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 RSFSR-1917-1991,Russian SFSR (1917-1991),1917,1991,cshapes-2.0,1991.0,unassigned,True,unassigned,True,False,changed,1.96,no polygon (honest gap; never a false territory),0
 RUS-1991-2014,Russia (1991-2014),1991,2014,cshapes-2.0,1992.0,assigned,False,measured,False,False,stable_confirmed,-0.0,vintage 1992 faithful to period 1991-2014,0
 RUS-2014-2025,Russia,2014,2025,cshapes-2.0,2014.0,assigned,False,measured,False,False,stable_where_covered,-0.0,vintage 2014 faithful to period 2014-2025,0
@@ -1133,8 +1134,9 @@ SDN-2011-2025,Sudan,2011,2025,cshapes-2.0,2011.0,assigned,False,measured,False,F
 SEN-1854-1886,Senegal (colony),1854,1886,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,no_reference,,single 1886 polygon held across a 32y span (1854-1886); borders may have changed,0
 SEN-1886-1960,Senegal (1886-1960),1886,1960,cshapes-2.0,1886.0,assigned,True,assumed_constant,False,False,stable_confirmed,0.08,"single 1886 polygon held across a 74y span (1886-1960); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.08%), so the single polygon is not an assumption",471
 SEN-1960-2025,Senegal,1960,2025,cshapes-2.0,1960.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.08,single 1960 polygon held across a 65y span (1960-2025); borders may have changed,14
-SER-1816-1878,Principality of Serbia (1816-1878),1816,1878,cliopatria,1830.0,unassigned,True,unassigned,True,False,no_reference,,no polygon (honest gap; never a false territory),0
+SER-1816-1833,Principality of Serbia (1816-1833),1816,1833,none,,unassigned,False,unassigned,True,False,no_reference,,no polygon (honest gap; never a false territory),0
 SER-1816-1913,Serbia (1816-1913),1816,1913,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,no_reference,,single 1886 polygon held across a 97y span (1816-1913); borders may have changed,0
+SER-1833-1878,Principality of Serbia (1833-1878),1833,1878,cliopatria,1860.0,proxy,True,assumed_constant,True,False,no_reference,,single 1860 polygon held across a 45y span (1833-1878); borders may have changed,0
 SER-1878-1913,Kingdom of Serbia (1878-1913),1878,1913,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,no_reference,,single 1886 polygon held across a 35y span (1878-1913); borders may have changed,369
 SER-1913-1918,Serbia (1913-1918),1913,1918,cshapes-europe,1915.0,assigned,True,measured,False,False,no_reference,,vintage 1915 faithful to period 1913-1918,3
 SER-1918-1945,Serbia within Yugoslavia (1918-1945),1918,1945,cshapes-europe,1915.0,proxy,True,back_projected,True,False,no_reference,,polygon vintage 1915 is BEFORE the period starts (1918),0

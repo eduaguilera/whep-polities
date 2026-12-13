@@ -264,7 +264,7 @@ covering 885 of the 888 intake rows these five labels carry:
 |---|---|---|---|
 | `Russia/USSR` | 1800–1938 | the eight-segment `F228` chain, Russian Empire → RSFSR → USSR | 229 |
 | `Germany/Zollverein` | 1821–1938 | `DEU-1800-1866` (Prussia) → … → `DEU-1938-1945` | 222 |
-| `Serbia/Yugoslavia` | 1830–1938 | `SER-1816-1878` → `SER-1878-1913` → `SER-1913-1918` → the `F248` chain | 199 |
+| `Serbia/Yugoslavia` | 1830–1938 | `SER-1816-1833` → `SER-1833-1878` → `SER-1878-1913` → `SER-1913-1918` → the `F248` chain | 199 |
 | `Ottoman Empire/Turkey` | 1830–1938 | the three `OTT` segments to 1911, then the `TUR` chain from 1913 | 197 |
 | `Palestine/Jordan` | 1920–1938 | `PAL-1920-1948` | 38 |
 
