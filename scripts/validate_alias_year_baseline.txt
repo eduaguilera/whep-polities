@@ -181,7 +181,7 @@ serbia		F248-1920-1947
 serbia		F248-1947-1991
 serbia		F248-1991-1992
 serbia		SCG-1992-2006
-serbia		SER-1816-1878
+# 'serbia||SER-1816-1878' cleared 2026-12-13 (issue 686): split into SER-1816-1833 (1816-1832) and SER-1833-1878 (1833-1877), both within exclusive end_year.
 serbia		SER-1913-1918
 serbia		SRB-2006-2008
 southern rhodesia		ZWE-1900-1953

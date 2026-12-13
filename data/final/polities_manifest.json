@@ -50,10 +50,10 @@
   "cow_code",
   "wiki_status"
  ],
- "identity_sha256": "c3b43c9e00d06304dfe6ed91bc51fc81de4656fdd81d5e51a0ab199cfaded4d6",
+ "identity_sha256": "6c837cc60e720034f193a9cccbc0975acce86ee212ff36a8e7c090497d2941cd",
  "counts": {
-  "total": 1351,
-  "live": 1305,
+  "total": 1353,
+  "live": 1307,
   "dead": 46
  },
  "dead_status": [
@@ -213,9 +213,9 @@
  },
  "label_alias_map": {
   "path": "data/final/label_alias_map.csv",
-  "sha256": "2646f57c80760e18906b0949c182a5f18b5f5b25a1d16e9be4d3bb108dae6c2b",
-  "aliases": 3300,
-  "labels": 1806,
+  "sha256": "4bd95cfe3e84c394905548baf890e6b8183bcc162e4f6a08978e3413fe0c9660",
+  "aliases": 3303,
+  "labels": 1807,
   "sources": [
    "crops-manure-n",
    "eurostat-nuts2013",
@@ -263,7 +263,7 @@
  },
  "iso3_successor_map": {
   "path": "data/final/iso3_successor_map.csv",
-  "sha256": "8e823ceb09695d104080f14a641e3717ac27a69c3150240a65988743530d50be",
+  "sha256": "e2e6073941e03b3473a2f07e4312d7001859a877a1f54faff40387523556d1f9",
   "relations": 5359,
   "modern_iso3": 77
  },
@@ -1951,6 +1951,7 @@
   "ROU-1940-1947",
   "ROU-1947-2025",
   "ROW-1850-2025",
+  "RPM-1934-1952",
   "RUS-1991-2014",
   "RUS-2014-2025",
   "RVN-1954-1975",
@@ -1974,7 +1975,8 @@
   "SEN-1854-1886",
   "SEN-1886-1960",
   "SEN-1960-2025",
-  "SER-1816-1878",
+  "SER-1816-1833",
+  "SER-1833-1878",
   "SER-1878-1913",
   "SER-1913-1918",
   "SER-1918-1945",

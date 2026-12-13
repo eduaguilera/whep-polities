@@ -774,7 +774,7 @@ JPN-16-1871-2025,Toyama (prefecture of Japan),1871,2025,subnational,JPN,,Asia,dr
 JPN-17-1871-2025,Ishikawa (prefecture of Japan),1871,2025,subnational,JPN,,Asia,draft,2026-09-01,gadm-4.1-adm1,JPN.15_1,,assigned,4230.35,,,,geodesic_wgs84,
 JPN-18-1871-2025,Fukui (prefecture of Japan),1871,2025,subnational,JPN,,Asia,draft,2026-09-01,gadm-4.1-adm1,JPN.6_1,,assigned,4234.35,,,,geodesic_wgs84,
 JPN-1800-1895,Japan (to 1895),1800,1895,national,JPN,,Asia,draft,2026-04-12,cshapes-2.0,740,1886,assigned,371149.03,,JPN-1895-1945,,geodesic_wgs84,
-JPN-1895-1945,Japanese Empire,1895,1945,national,JPN,,Asia,draft,2026-04-12,constructed,JPN-1895-1945,,assigned,626511.70,JPN-1800-1895,JPN-1945-1952,,geodesic_wgs84,
+JPN-1895-1945,Japanese Empire,1895,1945,national,JPN,,Asia,draft,2026-04-12,constructed,JPN-1895-1945,,assigned,658618.91,JPN-1800-1895,JPN-1945-1952,,geodesic_wgs84,
 JPN-19-1871-2025,Yamanashi (prefecture of Japan),1871,2025,subnational,JPN,,Asia,draft,2026-09-01,gadm-4.1-adm1,JPN.47_1,,assigned,4473.35,,,,geodesic_wgs84,
 JPN-1945-1952,Japan (occupied),1945,1952,national,JPN,,Asia,draft,2026-04-12,cshapes-2.0,740,1886,assigned,371149.03,JPN-1895-1945,JPN-1952-2025,,geodesic_wgs84,
 JPN-1952-2025,Japan,1952,2025,national,JPN,,Asia,draft,2026-04-12,cshapes-2.0,740,1886,assigned,371149.03,JPN-1945-1952,,,geodesic_wgs84,
@@ -1112,6 +1112,7 @@ ROU-1940-2025,Romania (1940-2025),1940,2025,national,ROU,360,Europe,superseded,2
 ROU-1947-2025,Romania (1947-2025),1947,2025,national,ROU,360,Europe,reviewed,2026-07-01,cshapes-2.0,360,1946,assigned,237351.81,ROU-1940-1947,,,geodesic_wgs84,238000
 ROW-1850-2023,Rest of World,1850,2023,aggregate,ROW,,World,retired,2026-06-11,reporting-areas,ROW-1850-2023,,unassigned,,,,,,
 ROW-1850-2025,Rest of World,1850,2025,aggregate,ROW,,World,draft,2026-08-05,reporting-areas,ROW-1850-2025,,assigned,2570936.89,,,,geodesic_wgs84,
+RPM-1934-1952,"Ryukyus, Palau, and Northern Mariana Islands (combined reporting unit)",1934,1952,aggregate,,,Asia,draft,2026-12-13,constructed,RPM-1934-1952,,proxy,3320.26,,,,geodesic_wgs84,
 RSFSR-1917-1991,Russian SFSR (1917-1991),1917,1991,national,RUS,365,Europe,retired,2026-06-24,cshapes-2.0,365,1991,unassigned,21824153.35,F228-1914-1917,RUS-1991-2014,,geodesic_wgs84,
 RUS-1991-2014,Russia (1991-2014),1991,2014,national,RUS,365,Europe,draft,2026-04-12,cshapes-2.0,365,1992,assigned,16882043.54,F228-1945-1991,RUS-2014-2025,,geodesic_wgs84,
 RUS-2014-2025,Russia,2014,2025,national,RUS,365,Europe,draft,2026-04-12,cshapes-2.0,365,2014,assigned,16907932.05,RUS-1991-2014,,,geodesic_wgs84,
@@ -1137,9 +1138,10 @@ SDN-2011-2025,Sudan,2011,2025,national,SDN,625,Africa,draft,2026-04-12,cshapes-2
 SEN-1854-1886,Senegal (colony),1854,1886,national,SEN,,Africa,draft,2026-04-16,cshapes-2.0,433,1886,assigned,196144.82,,SEN-1886-1960,,geodesic_wgs84,
 SEN-1886-1960,Senegal (1886-1960),1886,1960,national,SEN,433,Africa,draft,2026-04-13,cshapes-2.0,433,1886,assigned,196144.82,CAY-1800-1886; BND-1800-1887; FTT-1800-1862; WLO-1800-1855; SNE-1800-1887; JOL-1800-1890; SLM-1800-1887,SEN-1960-2025,,geodesic_wgs84,
 SEN-1960-2025,Senegal,1960,2025,national,SEN,433,Africa,draft,2026-04-12,cshapes-2.0,433,1960,assigned,196144.82,CAY-1800-1886; SEN-1886-1960,,,geodesic_wgs84,
-SER-1816-1878,Principality of Serbia (1816-1878),1816,1878,national,SER,,Europe,draft,2026-07-01,cliopatria,Serbia,1830,unassigned,,OTT-1800-1886,SER-1878-1913,,,
+SER-1816-1833,Principality of Serbia (1816-1833),1816,1833,national,SER,,Europe,draft,2026-12-13,none,,,unassigned,,OTT-1800-1886,SER-1833-1878,,,24440
 SER-1816-1913,Serbia (1816-1913),1816,1913,national,SER,,Europe,retired,2026-04-12,cshapes-2.0,340,1886,assigned,52539.11,OTT-1800-1886,SER-1913-1918,,geodesic_wgs84,
-SER-1878-1913,Kingdom of Serbia (1878-1913),1878,1913,national,SER,345,Europe,draft,2026-07-01,cshapes-2.0,340,1886,assigned,52539.11,SER-1816-1878,SER-1913-1918,,geodesic_wgs84,
+SER-1833-1878,Principality of Serbia (1833-1878),1833,1878,national,SER,,Europe,draft,2026-12-13,cliopatria,Serbs,1860,proxy,41366.68,SER-1816-1833,SER-1878-1913,,geodesic_wgs84,37511
+SER-1878-1913,Kingdom of Serbia (1878-1913),1878,1913,national,SER,345,Europe,draft,2026-07-01,cshapes-2.0,340,1886,assigned,52539.11,SER-1833-1878,SER-1913-1918,,geodesic_wgs84,
 SER-1913-1918,Serbia (1913-1918),1913,1918,national,SER,,Europe,draft,2026-04-12,cshapes-europe,340,1915,assigned,90539.37,SER-1878-1913,F248-1918-1919,,geodesic_wgs84,
 SER-1918-1945,Serbia within Yugoslavia (1918-1945),1918,1945,subnational,SER,,Europe,draft,2026-07-01,cshapes-europe,340,1915,proxy,90539.37,SER-1913-1918,SER-1945-2006,,geodesic_wgs84,
 SER-1945-2006,Serbia within Yugoslavia (1945-2006),1945,2006,subnational,SER,,Europe,draft,2026-10-07,cshapes-2.0,340,2007,assigned,87992.60,SER-1918-1945,SRB-2006-2008,,geodesic_wgs84,

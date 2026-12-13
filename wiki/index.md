@@ -14,17 +14,17 @@ double the real polity total.)
 
 | Metric | Value |
 |---|---|
-| Polities in the database | 1351 |
-| Polity pages | 1351 |
-| Sources ingested | 45 |
-| `status: draft` | 1246 |
+| Polities in the database | 1353 |
+| Polity pages | 1353 |
+| Sources ingested | 46 |
+| `status: draft` | 1248 |
 | `status: reviewed` | 59 |
 | `status: superseded` / `retired` | 23 / 23 |
-| Pages with no source citation | 631 |
-| Pages citing biger-1995 | 420 |
-| Open questions (`### oq-`) | 2007 |
+| Pages with no source citation | 630 |
+| Pages citing biger-1995 | 422 |
+| Open questions (`### oq-`) | 2010 |
 
-**By continent:** Europe 399 · Africa 294 · Asia 267 · North America 164 · South America 162 · Oceania 62 · World 2
+**By continent:** Europe 400 · Africa 294 · Asia 268 · North America 164 · South America 162 · Oceania 62 · World 2
 
 Regenerate with `python3 scripts/update_wiki_index.py`. The authoritative
 catalog is `data/final/polities_database.csv`; the per-continent notes below
@@ -115,8 +115,10 @@ are a **curated selection**, not a complete listing.
 - [Sweden](polities/swe-1905-2025.md) —
   `SWE-1905-2025`, draft, 1 OQ. Modern Sweden post-1905
   dissolution. ~450K km². Chain complete 1800-2025.
-- [Principality of Serbia (1816-1878)](polities/ser-1816-1878.md) —
-  `SER-1816-1878`, draft. Ottoman autonomous principality, ~38,000 km². polygon_status=unassigned (Cliopatria).
+- [Principality of Serbia (1816-1833)](polities/ser-1816-1833.md) —
+  `SER-1816-1833`, draft. Ottoman autonomous principality (12 nahiyas), 24,440 km² stated. polygon_status=unassigned.
+- [Principality of Serbia (1833-1878)](polities/ser-1833-1878.md) —
+  `SER-1833-1878`, draft. Enlarged autonomous principality (18 nahiyas), 37,511 km² stated. Cliopatria `Serbs` proxy.
 - [Kingdom of Serbia (1878-1913)](polities/ser-1878-1913.md) —
   `SER-1878-1913`, draft. Independent kingdom post-Berlin Congress, ~48,000 km². CShapes feature 340.
 - [Norway](polities/nor-1800-2025.md) —

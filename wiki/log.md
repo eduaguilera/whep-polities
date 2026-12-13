@@ -26,6 +26,21 @@ Kinds:
 
 ---
 
+## decision-wp-p2-on-demand-684-706-686
+**Date:** 2026-12-13
+**Touched:** RPM-1934-1952, RYU-1937-1945, RYU-1945-1972, SSM-1914-1945, JPN-1895-1945, KAR-1905-1945, STS-1826-1946, GBM-1895-1946, SGP-1824-1946, SER-1816-1833, SER-1833-1878, SER-1878-1913
+**Source:** gadm-4.1, cshapes-2.0, cliopatria-v0.1.3, wikipedia-ryukyu-2026-06-24, wikipedia-nanyo-2026-08-13, wikipedia-serbia-1833-2026-12-13
+**Kind:** decision
+
+Resolved four standing WP-P2/WP-P3 territorial registry defects across [issue #684](https://github.com/eduaguilera/whep-polities/issues/684), [issue #706](https://github.com/eduaguilera/whep-polities/issues/706), and [issue #686](https://github.com/eduaguilera/whep-polities/issues/686):
+
+1. **#684 (`Ryukyus Palau and Marianas`).** Created [rpm-1934-1952](polities/rpm-1934-1952.md) (`type: aggregate`, `constructed` union of GADM 4.1 `JPN.32_1` + `PLW` + `MNP`, 3,320.26 km² WGS84 geodesic, `polygon_status: proxy`, excluding Guam) covering 1934–1951 inclusive as one continuous aggregate without splitting across the 1945 status change (WP-P2). Added WP-P3 union containment edges from [ryu-1937-1945](polities/ryu-1937-1945.md) and [ryu-1945-1972](polities/ryu-1945-1972.md) to `RPM-1934-1952` and routed all 5 `fao1952` `Ryukyus Palau and Marianas` phosphate-rock rows (2 pre-war 1934–1938, 3 post-war 1949–1951) to `RPM-1934-1952`.
+2. **#706 (`JPN-1895-1945` missing Karafuto).** Added CShapes 2.0 feature `7351` (Southern Sakhalin Island, 1905–1945, 32,107.21 km²) to `build_jpn_1895_1945()` in `scripts/sources/constructed/build.py`, bringing [jpn-1895-1945](polities/jpn-1895-1945.md) from 626,511.70 km² to 658,618.91 km² (+5.12%, matching its documented ~658,000 km² peak extent) and raising [kar-1905-1945](polities/kar-1905-1945.md) spatial containment inside `JPN-1895-1945` from 0.0% to 100.0%.
+3. **#706 (`iia` `singapore` and residual `iia` `malaysia`).** Re-routed `iia` `singapore` (1895–1945, 11 observed rows, 100% fingerprinted to raw `british straits settlements`) from [gbm-1895-1946](polities/gbm-1895-1946.md) (132,021.90 km²) to [sts-1826-1946](polities/sts-1826-1946.md) (3,569.34 km²), removing a 37.0× overstatement. Kept the three existing item-scoped `iia` `malaysia` rules (60/116 rows to `FMS-1909-1946` and `GBM-1895-1946`); residual rows mix raw `british borneo` tobacco and low-count rubber and require upstream IIA un-collapsing in `whep`, so no base alias is fabricated.
+4. **#686 (`SER-1816-1878` 1833 expansion).** Split `SER-1816-1878` at 1833 (+53.5% expansion from 24,440 km² to 37,511 km² under Palairet 2002, spanned by `federico_tena` `Serbia/Yugoslavia` 1830–1877) into [ser-1816-1833](polities/ser-1816-1833.md) (`polygon_status: unassigned`, no fetched pre-1833 12-nahiya geometry) and [ser-1833-1878](polities/ser-1833-1878.md) (`cliopatria` `"Serbs"` 1860 step, `polygon_status: proxy`, 41,366.68 km² geodesic, +10.28% vs 37,511 km² stated, 0.0 km² overlap with `OTT-1800-1886`). Re-spanned `serbia` and `federico_tena` `Serbia/Yugoslavia` aliases with inclusive `year_end` (1832 / 1877), clearing `serbia -> SER-1816-1878` from `validate_alias_year_baseline.txt`.
+
+---
+
 ## fix-nni-sni-1913-end-year
 **Date:** 2026-12-13
 **Touched:** NNI-1904-1914, SNI-1906-1914, NNI-1899-1904, SNI-1899-1906, NGA-1914-1960
