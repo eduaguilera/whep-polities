@@ -3657,6 +3657,45 @@ def mutate_name_label_shared_across_countries(root, gpd, make_valid, affinity):
             f"units in {len(by_name[name])} countries carry that name")
 
 
+def mutate_registered_union_part_edged_beside_union(root, gpd, make_valid, affinity):
+    """Put Chile's Biobio region back directly under Chile, beside its registered union CHL-BINB.
+
+    Reproduces issue #740: CHL-BI-1976-2025 and CHL-BINB-1976-2025 are registered as a partition
+    pair in polity_composition.csv, so the old polity_composition.csv exemption in
+    validate_containment_sibling_overlaps.py silently let all 10 Chilean union/part pairs
+    (59.55 Mha overlap) sit side by side under CHL-1902-2025 while the ITA-21/ITA-PVA case (not in
+    polity_composition.csv) stayed green. Under WP-P3, union parts must edge member -> union ->
+    container even when registered in polity_composition.csv.
+    """
+    import csv as _csv
+
+    path = os.path.join(root, "data/final/polity_containment.csv")
+    with open(path, newline="", encoding="utf-8") as fh:
+        rows = list(_csv.DictReader(fh))
+    hit = [
+        r
+        for r in rows
+        if r["member_code"] == "CHL-BI-1976-2025"
+        and r["container_code"] == "CHL-BINB-1976-2025"
+    ]
+    if len(hit) != 1:
+        raise AssertionError(
+            "CHL-BI-1976-2025 -> CHL-BINB-1976-2025 edge not found once; the mutation would do "
+            "nothing"
+        )
+    hit[0]["container_code"] = "CHL-1902-2025"
+    tmp = path + ".tmp"
+    with open(tmp, "w", newline="", encoding="utf-8") as fh:
+        w = _csv.DictWriter(fh, fieldnames=list(rows[0].keys()), lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    os.replace(tmp, path)
+    return (
+        "re-edged CHL-BI-1976-2025 onto CHL-1902-2025, beside its registered union "
+        "CHL-BINB-1976-2025 (#740)"
+    )
+
+
 CASES = (
     (
         "validate_composition_sums.py",
@@ -4462,6 +4501,14 @@ CASES = (
         mutate_duplicate_alias_row,
         "duplicate alias row",
         "an exact duplicate row in applied_aliases.csv republished twice in label_alias_map.csv",
+    ),
+    (
+        "validate_containment_sibling_overlaps.py",
+        mutate_registered_union_part_edged_beside_union,
+        "CHL-BI-1976-2025 and CHL-BINB-1976-2025",
+        "a union member registered in polity_composition.csv declared directly under the country "
+        "beside its own reporting union (#740 / WP-P3), which the old polity_composition.csv "
+        "exemption silently passed while leaving non-registered pairs like ITA-21/ITA-PVA caught",
     ),
 )
 

@@ -32,13 +32,18 @@ beside the Hyderabad edge. Hyderabad now sits inside INU for 1937-1947.
 THE CHECK. For every container, every pair of distinct members whose EDGE intervals overlap
 (`end_year` exclusive, as everywhere in this repo: the edges [1861,1866) and [1866,1870) share no
 year) is intersected, and the intersection is normalised by the SMALLER member's area. A pair above
---max-share fails unless it is
+--max-share fails unless it is listed in BASELINE below with the measured share and the reason.
 
-  * registered as whole/part in pipelines/polity-autoimprove/state/polity_composition.csv, which is
-    the place for a relation an edge cannot state faithfully -- a unit that straddles its would-be
-    aggregate's boundary, so neither is inside the other -- and which carries its own double-count
-    accounting (`overlap_sources`, `disposition`); or
-  * listed in BASELINE below with the measured share and the reason.
+WHY `polity_composition.csv` DOES NOT EXEMPT SIBLINGS (issue #740 / WP-P3). Earlier versions of
+this gate exempted any pair registered in `pipelines/polity-autoimprove/state/polity_composition.csv`
+on the mistaken assumption that the registry held non-nested straddlers. In fact every row in
+`polity_composition.csv` is `partition` or `nested` (enforced >= 95% contained by
+`validate_composition_sums.py`), so that exemption silently bypassed every registered union/part
+pair in the database -- letting all 10 Chilean constituent regions sit directly under CHL-1902-2025
+beside CHL-BINB, CHL-LLLR, and CHL-OTR (59.55 Mha overlap, fixed in #754). Under WP-P3, union parts
+must form a directed `member_code -> union_code -> container_code` hierarchy regardless of
+composition registration; only genuine non-nested straddlers (where neither polygon contains the
+other, such as SCG-XK / SER) belong in BASELINE.
 
 BASELINE is BIDIRECTIONAL: an entry whose pair no longer overlaps above the threshold fails too, so
 the list stays a record of live decisions rather than of past ones.
@@ -71,7 +76,6 @@ from collections import defaultdict
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EDGES = os.path.join(REPO, "data/final/polity_containment.csv")
 GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
-REGISTRY = os.path.join(REPO, "pipelines/polity-autoimprove/state/polity_composition.csv")
 EQUAL_AREA = "ESRI:54034"
 
 # Minimum number of measured sibling pairs. The live table yields 24,034 pairs whose intervals
@@ -104,28 +108,29 @@ def main() -> int:
     except ImportError as exc:
         print(f"FAIL: geopandas unavailable ({exc})")
         return 2
-    for path in (EDGES, GPKG, REGISTRY):
+    for path in (EDGES, GPKG):
         if not os.path.exists(path):
             print(f"FAIL: {os.path.relpath(path, REPO)} missing")
             return 2
 
     with open(EDGES, newline="", encoding="utf-8") as fh:
         edges = list(csv.DictReader(fh))
-    with open(REGISTRY, newline="", encoding="utf-8") as fh:
-        registered = set()
-        for r in csv.DictReader(fh):
-            w, p = (r.get("whole_code") or "").strip(), (r.get("part_code") or "").strip()
-            if w and p:
-                registered.add(frozenset((w, p)))
-
-    g = gpd.read_file(GPKG)
-    g = g[g.geometry.notna() & ~g.geometry.is_empty].to_crs(EQUAL_AREA)
-    geo = dict(zip(g.polity_code, g.geometry.buffer(0)))
 
     by_container: dict[str, list[tuple[str, int, int]]] = defaultdict(list)
+    member_codes: set[str] = set()
     for e in edges:
+        member = e["member_code"].strip()
+        member_codes.add(member)
         by_container[e["container_code"].strip()].append(
-            (e["member_code"].strip(), int(e["start_year"]), int(e["end_year"])))
+            (member, int(e["start_year"]), int(e["end_year"])))
+
+    g = gpd.read_file(GPKG)
+    g = g[
+        g.polity_code.isin(member_codes)
+        & g.geometry.notna()
+        & ~g.geometry.is_empty
+    ].to_crs(EQUAL_AREA)
+    geo = dict(zip(g.polity_code, g.geometry.buffer(0)))
 
     measured, no_geometry = 0, 0
     over: dict[tuple[str, str, str], tuple[float, float, int, int]] = {}
@@ -169,20 +174,17 @@ def main() -> int:
             f"LIVE: only {measured} sibling pair(s) were measured (expected >= "
             f"{MIN_PAIRS_MEASURED}); the gate cannot pass by having nothing to compare")
 
-    exempt_registered = []
     for key, (share, km2, s, t) in sorted(over.items()):
         container, a, b = key
-        if frozenset((a, b)) in registered:
-            exempt_registered.append(key)
-            continue
         if key in BASELINE:
             continue
         problems.append(
             f"OVERLAP: {a} and {b} are both declared inside {container} for {s}-{t} and share "
             f"{km2:,.0f} km2, {share:.2%} of the smaller -- summing {container}'s members counts "
             f"that ground twice. If one contains the other, re-edge the part onto the whole for "
-            f"those years (container: block on its wiki page); if neither contains the other, "
-            f"register the pair in polity_composition.csv.")
+            f"those years (container: block on its wiki page; WP-P3); if neither contains the "
+            f"other (a non-nested straddle), pin the pair in BASELINE with its measured share "
+            f"and reason.")
     for key, why in sorted(BASELINE.items()):
         if key not in over:
             problems.append(
@@ -193,11 +195,7 @@ def main() -> int:
           f"{measured} sibling pair(s) with overlapping years measured, {no_geometry} without "
           f"geometry on one side")
     print(f"  above {args.max_share:.0%} of the smaller member: {len(over)} "
-          f"({len(exempt_registered)} registered in polity_composition.csv, "
-          f"{len(set(over) & set(BASELINE))} baselined)")
-    for key in exempt_registered:
-        share, km2, s, t = over[key]
-        print(f"    registered  {key[1]} / {key[2]} in {key[0]} {s}-{t}: {share:.2%}")
+          f"({len(set(over) & set(BASELINE))} baselined)")
     top = sorted(below, reverse=True)[: (20 if args.list else 3)]
     if top:
         print("  largest pairs below the threshold (outline resolution along a shared border):")
