@@ -63,7 +63,7 @@ import yaml
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data/final/polities_database.csv")
 SOURCES = os.path.join(REPO, "scripts/sources.yaml")
-DEAD = ("retired", "superseded")
+from _common import DEAD_STATUS as DEAD
 
 # Bindings known to be order-dependent and deliberately left so, each with the reason.
 # Bidirectional: a new one fails, and one that becomes deterministic must be removed.

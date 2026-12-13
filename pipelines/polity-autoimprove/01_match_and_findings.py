@@ -12,19 +12,18 @@ Stage 2  triage+report    (rank; coverage% before/after; findings.json + report.
 import pandas as pd, numpy as np, json, re, unicodedata, csv, os, hashlib
 from collections import defaultdict
 
-# --- config (repo-relative; external inputs overridable via env) ---
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extdata
+
+# --- config (repo-relative; external inputs overridable via env via extdata.py) ---
 REPO  = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT   = os.path.join(REPO, "pipelines/polity-autoimprove/state")
 POLDB = os.path.join(REPO, "data/final/polities_database.csv")          # in repo
-# the consolidated layer-B dataset and alias table live in personal Nextcloud (not redistributable)
-# ONE PANEL, EITHER SPELLING (issue 629), and no hardcoded home directory: this default was
-# an absolute /home/usuario path while the other 17 tools used ~/, so stage 01 was the one
-# stage another user could not run without discovering that its variable is spelled
-# differently from the one everything downstream reads.
-LB           = (os.environ.get("WHEP_LAYER_B") or os.environ.get("WHEP_LAYERB")
-                or os.path.expanduser("~/Nextcloud/whep/layer_b/consolidated_layer_b.parquet"))
-COMMON_NAMES = os.environ.get("WHEP_COMMON_NAMES",
-    "/home/usuario/Nextcloud/WHEP_ERC 2025/Sources/datasets/unclassified_datasets/Other polities/data/whep-source/common_names.csv")
+# External datasets (consolidated layer-B parquet and common_names.csv) resolve via extdata.py.
+LAYER_B      = extdata.LAYER_B
+LB           = LAYER_B
+COMMON_NAMES = extdata.COMMON_NAMES
 os.makedirs(OUT, exist_ok=True)
 # ledger gating: never re-surface units a prior run already resolved (status correct/fixed)
 # — but ONLY while the unit's observable evidence is unchanged (see Stage 2:
@@ -39,16 +38,12 @@ if os.path.exists(LEDGER):
 # ---------- matching core (shared): see matchlib.py ----------
 # The deterministic pass only proposes CANDIDATES (alias/iso/name routing +
 # year containment); assertion-level verification is agent work downstream.
-import sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from matchlib import Matcher, norm, toks, eff_year as _eff_year, covers as _year_covers
 from matchlib import load_label_item_corrections, apply_label_item_corrections
 from matchlib import (load_value_scale_corrections, value_scale_divisors, value_precision,
                       load_value_precision, VERDICT_GRID)
-from matchlib import load_value_scale_corrections, value_scale_divisors
 from matchlib import load_item_withholds, item_withheld
 from matchlib import load_value_null_corrections, value_null_mask
-import extdata
 from atomic import write_csv_atomic
 
 PA = os.path.join(OUT, "applied_aliases.csv")   # aliases confirmed by prior runs

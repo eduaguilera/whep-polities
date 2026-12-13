@@ -35,7 +35,9 @@ Usage:
   python3 reconcile_quarantine.py [--dry-run]
 """
 import json, csv, os, sys, datetime
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from atomic import write_csv_atomic
+import extdata
 
 H = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state")
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -47,9 +49,7 @@ LEDGER = os.path.join(H, "review_ledger.csv")
 ALIASES = os.path.join(H, "applied_aliases.csv")
 # same env override as 00_intake.py / 01_match_and_findings.py (spelling aliases
 # live outside the repo); optional here — absent, labels resolve without them
-COMMON = os.environ.get("WHEP_COMMON_NAMES",
-    "/home/usuario/Nextcloud/WHEP_ERC 2025/Sources/datasets/unclassified_datasets/"
-    "Other polities/data/whep-source/common_names.csv")
+COMMON = extdata.COMMON_NAMES
 TODAY = datetime.date.today().isoformat()
 DRY = "--dry-run" in sys.argv[1:]
 

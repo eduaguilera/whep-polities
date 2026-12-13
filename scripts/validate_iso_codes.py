@@ -40,7 +40,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLITIES = os.path.join(REPO, "data/final/polities_database.csv")
 
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 # Polities with no ISO 3166-1 alpha-3 available, or where the value is defensible.
 #

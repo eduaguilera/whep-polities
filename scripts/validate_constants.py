@@ -1,89 +1,134 @@
 #!/usr/bin/env python3
 """Check that constants duplicated across this repo still agree.
 
-Several load-bearing constants are defined more than once, because the scripts and
-the matcher are independent programs with no shared module. That is a reasonable
-structure, but it means a one-file edit can make two programs disagree about
-something they must not disagree about — and nothing would notice.
+`scripts/_common.py` holds the canonical `DEAD_STATUS` and `CLAIMS_POLYGON`
+for `scripts/`, while standalone pipeline modules (such as
+`pipelines/polity-autoimprove/matchlib.py` and `extdata.py`) carry their own
+copies so they remain runnable independently. This gate scans ALL Python files
+under `scripts/` and `pipelines/` by AST so no copy anywhere can drift:
 
-The two that matter:
+  DEAD_STATUS   which wiki_status values mean "this row must never receive data"
+                (checked across every literal `DEAD_STATUS`, `DEAD_STATUSES`,
+                `DEAD_WIKI_STATUS`, or `DEAD` definition in `scripts/*.py` and
+                `pipelines/**/*.py`). If the matcher's copy drifted from
+                `_common.py`, the matcher would route data to a row the
+                published contract calls dead.
 
-  DEAD_STATUS   which wiki_status values mean "this row must never receive data".
-                Defined SIX times: write_manifest, validate_polygons,
-                validate_aliases, validate_spatial_containment,
-                validate_shared_polygons and matchlib.Matcher. The sixth was added
-                here in the same commit as the gate that holds it, which is the point
-                — the README already warned that "a consumer hardcoding a sixth is how
-                it drifts". If the matcher's copy drifted from the
-                manifest's, the matcher would route data to a row the published
-                contract calls dead — the exact failure the contract exists to
-                prevent, arriving through the back door.
-
-  CLAIMS_POLYGON must be the polygon-status vocabulary minus `unassigned`. It is
-                defined in write_manifest.py while the vocabulary is enforced in
-                build_database.py, with nothing linking them. That gap has already
-                cost something: four legacy statuses (`derived`, `approximate`,
-                `missing`, `excluded`) sat outside CLAIMS_POLYGON while 11 rows
-                carrying them HAD geometry, so consumers were told those rows do
-                not claim a polygon. Migrating the statuses fixed the data; this
-                check keeps the two definitions from parting again.
+  CLAIMS_POLYGON must equal the polygon-status vocabulary enforced in
+                `scripts/build_database.py` minus `unassigned`. Checked across
+                `scripts/_common.py` and any other literal `CLAIMS_POLYGON`
+                under `scripts/` or `pipelines/`.
 
 Constants are read by parsing each file's AST rather than importing it, so this
-works regardless of import side effects, and by matching literals rather than
-regexes, so formatting changes do not break it.
+works regardless of import side effects, and by matching literals (including
+`frozenset(...)`) rather than regexes, so formatting changes do not break it.
 
 Usage:
   python3 scripts/validate_constants.py
 """
 import ast
-import re
+import glob
 import os
+import re
 import sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from _common import REPO
+
+DEAD_NAMES = ("DEAD_STATUS", "DEAD_STATUSES", "DEAD_WIKI_STATUS", "DEAD")
+REQUIRED_DEAD_FILES = (
+    "scripts/_common.py",
+    "pipelines/polity-autoimprove/matchlib.py",
+)
 
 
-def literal_assignments(path: str, name: str) -> list:
-    """Every literal assigned to `name` anywhere in the file, including inside
-    functions. Returns a list because a name may legitimately be assigned once per
-    scope, and disagreement between those is itself worth reporting."""
+def _eval_literal(node):
+    """Evaluate a literal AST node, including `frozenset(<literal>)`."""
+    try:
+        return ast.literal_eval(node)
+    except ValueError:
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "frozenset"
+            and len(node.args) == 1
+        ):
+            return ast.literal_eval(node.args[0])
+        raise
+
+
+def literal_assignments(path: str, names) -> list:
+    """Every literal assigned to any name in `names` anywhere in the file,
+    including inside functions. Returns a list because a name may legitimately
+    be assigned once per scope, and disagreement between those is worth
+    reporting."""
+    if isinstance(names, str):
+        names = (names,)
     with open(path, encoding="utf-8") as fh:
         tree = ast.parse(fh.read(), filename=path)
     found = []
     for node in ast.walk(tree):
-        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        else:
             continue
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
         for t in targets:
-            if isinstance(t, ast.Name) and t.id == name:
+            if isinstance(t, ast.Name) and t.id in names:
                 try:
-                    found.append(ast.literal_eval(node.value))
+                    found.append(_eval_literal(value))
                 except ValueError:
                     pass  # not a literal (e.g. a call); nothing to compare
     return found
 
 
-problems: list[str] = []
+def _iter_python_files() -> list[str]:
+    """Repo-relative paths of all `.py` files under `scripts/` and `pipelines/`."""
+    paths = sorted(glob.glob(os.path.join(REPO, "scripts", "*.py"))) + sorted(
+        glob.glob(os.path.join(REPO, "pipelines", "**", "*.py"), recursive=True)
+    )
+    out = []
+    for p in paths:
+        rel = os.path.relpath(p, REPO)
+        if rel == "scripts/selftest_gates.py":
+            continue
+        out.append(rel)
+    return out
 
-# ---------- DEAD_STATUS agreement ----------
-dead_sources = {
-    "scripts/write_manifest.py": None,
-    "scripts/validate_polygons.py": None,
-    "scripts/validate_aliases.py": None,
-    "scripts/validate_spatial_containment.py": None,
-    "scripts/validate_shared_polygons.py": None,
-    "pipelines/polity-autoimprove/matchlib.py": None,
-}
-for rel in list(dead_sources):
+
+problems: list[str] = []
+all_py = _iter_python_files()
+
+# ---------- DEAD_STATUS agreement (full repo scan) ----------
+dead_sources: dict[str, tuple | None] = {}
+for rel in REQUIRED_DEAD_FILES:
     path = os.path.join(REPO, rel)
     if not os.path.exists(path):
         problems.append(f"{rel}: file missing, cannot compare DEAD_STATUS")
         continue
-    vals = literal_assignments(path, "DEAD_STATUS")
+    vals = literal_assignments(path, DEAD_NAMES)
     if not vals:
         problems.append(f"{rel}: no literal DEAD_STATUS found")
         continue
     dead_sources[rel] = tuple(sorted(vals[0]))
+
+for rel in all_py:
+    path = os.path.join(REPO, rel)
+    try:
+        vals = literal_assignments(path, DEAD_NAMES)
+    except SyntaxError:
+        continue
+    if not vals:
+        continue
+    norm_vals = [tuple(sorted(v)) for v in vals if isinstance(v, (tuple, list, set, frozenset))]
+    if not norm_vals:
+        continue
+    if len(set(norm_vals)) > 1:
+        problems.append(
+            f"{rel}: multiple conflicting DEAD_STATUS definitions in one file: "
+            f"{sorted(set(norm_vals))}"
+        )
+    dead_sources[rel] = norm_vals[0]
 
 defined = {k: v for k, v in dead_sources.items() if v is not None}
 distinct = set(defined.values())
@@ -97,35 +142,52 @@ if len(distinct) > 1:
     )
 
 # ---------- CLAIMS_POLYGON vs the enforced vocabulary ----------
-claims = literal_assignments(os.path.join(REPO, "scripts/write_manifest.py"), "CLAIMS_POLYGON")
 vocab = literal_assignments(
     os.path.join(REPO, "scripts/build_database.py"), "POLYGON_STATUS_VOCABULARY"
 )
-if not claims:
-    problems.append("scripts/write_manifest.py: no literal CLAIMS_POLYGON found")
-elif not vocab:
+claims_sources: dict[str, set] = {}
+common_claims = literal_assignments(os.path.join(REPO, "scripts/_common.py"), "CLAIMS_POLYGON")
+if not common_claims:
+    problems.append("scripts/_common.py: no literal CLAIMS_POLYGON found")
+else:
+    claims_sources["scripts/_common.py"] = set(common_claims[0])
+
+for rel in all_py:
+    if rel == "scripts/_common.py":
+        continue
+    try:
+        vals = literal_assignments(os.path.join(REPO, rel), "CLAIMS_POLYGON")
+    except SyntaxError:
+        continue
+    if vals:
+        claims_sources[rel] = set(vals[0])
+
+if not vocab:
     problems.append(
         "scripts/build_database.py: no literal POLYGON_STATUS_VOCABULARY found"
     )
-else:
-    claims_set, vocab_set = set(claims[0]), set(vocab[0])
-    print(f"\nCLAIMS_POLYGON:            {sorted(claims_set)}")
-    print(f"POLYGON_STATUS_VOCABULARY: {sorted(vocab_set)}")
-    # `unassigned` is the one vocabulary value that asserts NO polygon, so it is the
-    # only one that may be outside CLAIMS_POLYGON.
+elif claims_sources:
+    vocab_set = set(vocab[0])
     expected = vocab_set - {"unassigned"}
-    if claims_set != expected:
-        missing = sorted(expected - claims_set)
-        extra = sorted(claims_set - vocab_set)
-        detail = []
-        if missing:
-            detail.append(
-                f"in the vocabulary but NOT claiming a polygon: {missing} — a consumer "
-                f"would be told rows with these statuses do not claim one"
+    print(f"\nCLAIMS_POLYGON definitions found: {len(claims_sources)}")
+    for rel, claims_set in sorted(claims_sources.items()):
+        print(f"   {rel:<52}{sorted(claims_set)}")
+        if claims_set != expected:
+            missing = sorted(expected - claims_set)
+            extra = sorted(claims_set - vocab_set)
+            detail = []
+            if missing:
+                detail.append(
+                    f"in the vocabulary but NOT claiming a polygon: {missing} — a consumer "
+                    f"would be told rows with these statuses do not claim one"
+                )
+            if extra:
+                detail.append(f"claiming a polygon but not in the vocabulary: {extra}")
+            problems.append(
+                f"{rel}: CLAIMS_POLYGON is not the vocabulary minus 'unassigned'; "
+                + "; ".join(detail)
             )
-        if extra:
-            detail.append(f"claiming a polygon but not in the vocabulary: {extra}")
-        problems.append("CLAIMS_POLYGON is not the vocabulary minus 'unassigned'; " + "; ".join(detail))
+    print(f"POLYGON_STATUS_VOCABULARY: {sorted(vocab_set)}")
 
 # ---------- the FAOSTAT aggregate constants vs match.R ----------
 # write_manifest.py publishes group_code_min and deliberate_area_codes so the consumer stops

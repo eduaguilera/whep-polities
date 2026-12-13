@@ -60,7 +60,7 @@ POLITIES_CSV = os.path.join(REPO, "data/final/polities_database.csv")
 POLITIES_GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
 FAOSTAT_MAP = os.path.join(REPO, "data/final/faostat_area_polity_map.csv")
 
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 CODE_RE = re.compile(r"^(.*)-(\d{4})-(\d{4})$")
 

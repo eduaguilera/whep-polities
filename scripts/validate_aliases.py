@@ -60,7 +60,7 @@ ALIASES = os.path.join(
 )
 POLITIES = os.path.join(REPO, "data/final/polities_database.csv")
 
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 CONFIDENCE_VALUES = frozenset({"high", "medium", "low", ""})
 CODE_RE = re.compile(r"^[A-Za-z0-9]+(-[A-Za-z0-9]+)*-[0-9]{4}-[0-9]{4}$")
 # A source is a slug naming where the label came from (`faostat`, `fao1952`,

@@ -35,12 +35,12 @@ from collections import Counter, defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from matchlib import Matcher, norm, label_key, eff_year
 from protocol import protocol_version, ledger_protocol_version
+import extdata
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT_DIR = os.path.join(REPO, "pipelines/polity-autoimprove/state")
 POLDB = os.path.join(REPO, "data/final/polities_database.csv")
-COMMON_NAMES = os.environ.get("WHEP_COMMON_NAMES",
-    "/home/usuario/Nextcloud/WHEP_ERC 2025/Sources/datasets/unclassified_datasets/Other polities/data/whep-source/common_names.csv")
+COMMON_NAMES = extdata.COMMON_NAMES
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--input", required=True)

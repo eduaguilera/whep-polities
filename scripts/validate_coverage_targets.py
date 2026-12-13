@@ -58,7 +58,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join(REPO, "pipelines/agent-harness/state/routing_verdicts.csv")
 POLDB = os.path.join(REPO, "data/final/polities_database.csv")
 
-DEAD = ("retired", "superseded")
+from _common import DEAD_STATUS as DEAD
 
 # Segments knowingly naming no polity, or one absent from the table, each with the reason.
 # Bidirectional: a new one fails, and a resolved one must be removed or this fails too.

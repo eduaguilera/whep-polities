@@ -69,7 +69,7 @@ OVERLAP_TABLE = os.path.join(
     REPO, "pipelines/polity-autoimprove/state/composition_overlaps.csv"
 )
 
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 RELATIONS = ("partition", "nested")
 DISPOSITIONS = ("none", "separate_series", "sum_risk")
 

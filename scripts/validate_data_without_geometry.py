@@ -152,7 +152,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
 CSV = os.path.join(REPO, "data/final/polities_database.csv")
 BASIS = os.path.join(REPO, "pipelines/polity-autoimprove/state/territory_basis.csv")
-DEAD = ("retired", "superseded")
+from _common import DEAD_STATUS as DEAD
 
 # Polities judged to receive data with no polygon, with the reason each one has none.
 # Every entry below was checked against the actual sources in data/geodata rather than

@@ -58,13 +58,11 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "state")
 OUT = os.path.join(STATE, "source_value_precision.csv")
-PANEL_DEFAULT = os.path.expanduser(
-    os.environ.get("WHEP_LAYER_B") or os.environ.get("WHEP_LAYERB")
-    # ONE PANEL, EITHER SPELLING (issue 629). Two names were in use -- WHEP_LAYERB in
-    # 01_match_and_findings.py and extdata.py, WHEP_LAYER_B in the other 17 tools -- so
-    # neither redirected the whole pipeline and setting one left stage 01 matching against
-    # a different panel than the analysis stages measured.
-    or "~/Nextcloud/whep/layer_b/consolidated_layer_b.parquet")
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extdata
+
+PANEL_DEFAULT = extdata.LAYER_B
 
 MIN_ROWS = 500          # below this a share is not a measurement of a convention
 ERA_SPLIT = {"iia": 1934}   # the only source whose era boundary is independently registered (#445)

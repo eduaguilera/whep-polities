@@ -41,7 +41,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join(REPO, "pipelines/polity-autoimprove/state/review_ledger.csv")
 DB = os.path.join(REPO, "data/final/polities_database.csv")
-DEAD = ("retired", "superseded")
+from _common import DEAD_STATUS as DEAD
 
 # Rows recorded before this check existed and not yet re-derived. BIDIRECTIONAL: repair one and
 # this gate fails until its entry is deleted, so the list can only shrink.

@@ -78,9 +78,11 @@ OUT = os.path.join(STATE, "era_segments.csv")
 EQUIV = os.path.join(STATE, "item_equivalences.csv")
 MATCHED = os.path.join(STATE, "matched_rows.parquet")
 CORRECTIONS = os.path.join(REPO, "data/final/source_label_item_corrections.csv")
-PANEL_DEFAULT = os.path.expanduser(
-    os.environ.get("WHEP_LAYER_B") or os.environ.get("WHEP_LAYERB")
-    or "~/Nextcloud/whep/layer_b/consolidated_layer_b.parquet")
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extdata
+
+PANEL_DEFAULT = extdata.LAYER_B
 RAW_DEFAULT = os.path.expanduser(os.environ.get(
     "WHEP_IIA_RAW",
     "~/3itkt6h41pb7jdan/2025-10-06_iia-dataframe/outputs/processed data/harmonized_data.xlsx"))

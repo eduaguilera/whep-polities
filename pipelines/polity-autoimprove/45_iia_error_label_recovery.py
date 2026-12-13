@@ -59,13 +59,12 @@ ALIASES = os.path.join(HERE, "state/applied_aliases.csv")
 DEFAULT_RAW = os.path.expanduser(os.environ.get(
     "WHEP_IIA_RAW",
     "~/3itkt6h41pb7jdan/2025-10-06_iia-dataframe/outputs/processed data/harmonized_data.xlsx"))
-DEFAULT_PANEL = os.path.expanduser(
-    os.environ.get("WHEP_LAYER_B") or os.environ.get("WHEP_LAYERB")
-    or "~/Nextcloud/whep/layer_b/consolidated_layer_b.parquet")
-COMMON_NAMES = os.environ.get(
-    "WHEP_COMMON_NAMES",
-    os.path.expanduser("~/Nextcloud/WHEP_ERC 2025/Sources/datasets/unclassified_datasets/"
-                       "Other polities/data/whep-source/common_names.csv"))
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extdata
+
+DEFAULT_PANEL = extdata.LAYER_B
+COMMON_NAMES = extdata.COMMON_NAMES
 
 # The same production-side set 15_label_provenance.py uses; everything else is trade.
 PRODUCTION_VARIABLES = frozenset({

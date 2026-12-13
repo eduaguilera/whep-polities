@@ -58,7 +58,7 @@ const PROTOCOL_VERSION = 1
 // the ledger/aliases here — apply_verdicts.py (deterministic) does that, so a
 // human can eyeball verdicts before they take effect.
 const A = (typeof args === 'string') ? JSON.parse(args) : (args || {})
-const repo = A.repo || '/home/usuario/whep-polities'
+const repo = A.repo || (typeof process !== 'undefined' && process.env && process.env.WHEP_POLITIES_REPO) || (typeof __dirname !== 'undefined' ? `${__dirname}/../..` : '.')
 const keys = Array.isArray(A.keys) ? A.keys : []
 const reviewSample = Number(A.review_sample) || 5   // spot-review every Nth confident confirm; 1 = review everything
 // distinct out file per run so concurrent runs don't clobber each other

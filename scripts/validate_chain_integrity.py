@@ -129,7 +129,7 @@ CSV_PATH = os.path.join(REPO, "data/final/polities_database.csv")
 WIKI_DIR = os.path.join(REPO, "wiki/polities")
 
 CEILING = 2025
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 # --- A: targets that name no row in the database -----------------------------------------
 # Every one of these names a real historical entity that simply has no row yet. They are NOT

@@ -27,19 +27,10 @@ exiting 1 on drift, for CI.
 """
 import argparse, csv, hashlib, json, os, sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from _common import CLAIMS_POLYGON, DEAD_STATUS, REPO, load_baseline
+
 CSV_PATH = os.path.join(REPO, "data/final/polities_database.csv")
 MANIFEST = os.path.join(REPO, "data/final/polities_manifest.json")
-
-# Statuses that ASSERT a polygon exists. A row carrying one of these while the
-# build attached no geometry is a known gap, published so consumers can assert
-# that no NEW gap appears rather than against an invariant we do not yet meet.
-CLAIMS_POLYGON = ("assigned", "proxy", "estimate", "polygon_vintage_drift")
-
-# Statuses whose rows must NEVER receive data. Kept in the database for
-# provenance; consumers must exclude them from resolution. Mirrors
-# pipelines/polity-autoimprove/matchlib.py, Matcher.DEAD_STATUS.
-DEAD_STATUS = ("retired", "superseded")
 
 # Fields a consumer resolves against. Deliberately excludes polygon_* — a
 # re-measured area must not invalidate every downstream copy.
@@ -113,12 +104,7 @@ dead = [r for r in rows if r.get("wiki_status") in DEAD_STATUS]
 # record of the tracked backlog (see scripts/validate_polygons_baseline.txt and
 # issue #3), so the manifest cannot disagree with the gate.
 BASELINE = os.path.join(REPO, "scripts/validate_polygons_baseline.txt")
-polygon_gaps = []
-if os.path.exists(BASELINE):
-    polygon_gaps = sorted(
-        l.split("#")[0].strip() for l in open(BASELINE, encoding="utf-8")
-        if l.split("#")[0].strip()
-    )
+polygon_gaps = sorted(load_baseline(BASELINE))
 
 payload = [[r.get(f, "") for f in IDENTITY_FIELDS]
            for r in sorted(rows, key=lambda r: r["polity_code"])]

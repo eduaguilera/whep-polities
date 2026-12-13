@@ -71,7 +71,7 @@ ap.add_argument("--min-km2", type=float, default=200.0,
 ap.add_argument("--strict", action="store_true", help="also fail on identity mismatches")
 A = ap.parse_args()
 
-DEAD_STATUS = ("retired", "superseded")
+from _common import DEAD_STATUS
 
 # The five documented values (wiki/README.md). Ported from PR #38, whose data half --
 # consolidating nine values down to these five -- already landed on main while the GUARD
@@ -371,19 +371,16 @@ a2_fail = (
 # summary line, so a page can claim an exact polygon while carrying none —
 # e.g. an id written as prose ("composed-union: cowcode=452 UNION cowcode=462")
 # instead of a resolvable value. That is a direct contradiction, not a gap.
-CLAIMS_POLYGON = frozenset({"assigned", "proxy", "estimate", "polygon_vintage_drift"})
+from _common import CLAIMS_POLYGON, load_baseline
 missing = g[g.geometry.isna() | g.geometry.is_empty].copy()
 missing["st"] = missing.get("polygon_status").astype(str)
 claim_no_geom = missing[missing.st.isin(CLAIMS_POLYGON)]
 # Baseline: polities already known to claim a polygon they don't have. It is EMPTY as of
 # 2026-08-13 — the issue #3 backlog is cleared — so every occurrence is now a failure.
-# The file is kept as the ratchet: if a page ever has to claim a polygon it cannot carry,
-# it needs a line there with the blocker named (each such row needs a real builder in
-# scripts/sources/constructed/build.py or an honest downgrade to unassigned).
+# If a page ever has to claim a polygon it cannot carry, add a line to
+# scripts/validate_polygons_baseline.txt naming the blocker; an absent file means empty.
 BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "validate_polygons_baseline.txt")
-baseline = set()
-if os.path.exists(BASELINE):
-    baseline = {l.split("#")[0].strip() for l in open(BASELINE) if l.split("#")[0].strip()}
+baseline = load_baseline(BASELINE)
 new_claim_no_geom = claim_no_geom[~claim_no_geom.polity_code.isin(baseline)]
 # Bidirectional, like every other baseline in this repo. Without the second
 # direction a baselined row that has since been FIXED keeps its licence forever, so

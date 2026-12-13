@@ -70,7 +70,7 @@ MATCHER = os.path.join(REPO, "pipelines/polity-autoimprove/01_match_and_findings
 MATCHED = os.path.join(STATE, "matched_rows.parquet")
 SNAPSHOT = os.path.join(STATE, "structural_snapshot.json")   # gitignored per-run artefact
 POLDB = os.path.join(REPO, "data/final/polities_database.csv")
-DEAD = ("retired", "superseded")
+from _common import DEAD_STATUS as DEAD
 
 ap = argparse.ArgumentParser()
 g = ap.add_mutually_exclusive_group(required=True)

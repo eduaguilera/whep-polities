@@ -59,7 +59,7 @@ SITE_CSV = os.path.join(REPO, "site/polities.csv")
 SITE_GEOJSON = os.path.join(REPO, "site/polities.geojson")
 SITE_PRE1961 = os.path.join(REPO, "site/pre1961")
 
-DEAD = ("retired", "superseded")
+from _common import DEAD_STATUS as DEAD
 REBUILD = "  rebuild: bash site/build_wiki.sh"
 
 
