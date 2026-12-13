@@ -619,6 +619,9 @@ GIN-1958-2025,1958,2025,438,national,cshapes-2.0,245067,stable_where_covered,1,1
 GKM-1884-1912,1884,1912,470,colonial,cshapes-2.0,510433,stable_where_covered,1,1886-1911,2,510512,510512,,,0.998,-0.02
 GKM-1884-1916,1884,1916,470,colonial,cshapes-2.0,799945,changed,2,1886-1915,2,510512,799953,1.567,1912,0.638,56.69
 GKM-1912-1916,1912,1916,470,colonial,cshapes-2.0,799945,stable_confirmed,1,1912-1915,0,799953,799953,,,0.999,-0.0
+GKMT-1884-1912,1884,1912,,aggregate,constructed,594115,no_reference,0,,0,,,,,,
+GKMT-1912-1916,1912,1916,,aggregate,constructed,883627,no_reference,0,,0,,,,,,
+GKMT-1916-1917,1916,1917,,aggregate,constructed,594115,no_reference,0,,0,,,,,,
 GLP-1816-2025,1816,2025,65,national,cshapes-2.0,1650,stable_where_covered,1,1886-2019,0,1652,1652,,,0.999,-0.11
 GMB-1800-2025,1800,2025,420,national,cshapes-2.0,10628,stable_where_covered,1,1889-2019,1,10723,10723,,,0.975,-0.89
 GNB-1879-1886,1879,1886,,national,cshapes-2.0,33185,no_reference,0,,0,,,,,,
@@ -925,6 +928,7 @@ MMR-1826-1852,1826,1852,,national,cliopatria,552405,no_reference,0,,0,,,,,,
 MMR-1852-1885,1852,1885,,national,cliopatria,436997,no_reference,0,,0,,,,,,
 MMR-1885-2025,1885,2025,,national,cliopatria,675971,no_reference,0,,0,,,,,,
 MMR-LWR-1852-1885,1852,1885,,colonial,constructed,115667,no_reference,0,,0,,,,,,
+MMR-LWR-1885-1890,1885,1890,,subnational,constructed,230170,no_reference,0,,0,,,,,,
 MNE-1878-1913,1878,1913,341,national,cshapes-europe,9944,stable_where_covered,1,1886-1912,0,9950,9950,,,0.982,-0.06
 MNE-1913-1915,1913,1915,341,national,cshapes-2.0,9941,stable_confirmed,1,1913-1914,0,15907,15907,,,0.623,-37.5
 MNE-1913-1918,1913,1918,341,national,cshapes-2.0,15922,stable_confirmed,1,1913-1917,1,15907,15907,,,0.994,0.09

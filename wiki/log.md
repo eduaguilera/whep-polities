@@ -5867,3 +5867,18 @@ has no detected overlap for these pairs. No new tolerance or geographic
 priority rule is introduced. These source-period corrections do not certify a
 complete global native partition or publish a WHEP snapshot/support pin.
 Refs upstream issue 143 and eduaguilera/whep PR 1434.
+
+## decision-wp-p2-issue-688-resolution
+
+**Date:** 2026-12-13
+**Touched:** `GKMT-1884-1912`, `GKMT-1912-1916`, `GKMT-1916-1917`, `MMR-LWR-1885-1890` (created); `MMR-LWR-1852-1885`, `RVN-1954-1975`, `VNM-1887-1954`, `GHA-1957-2025`, `FCM-1916-1920` (notes/links updated).
+**Sources:** CShapes 2.0, Cliopatria v0.1.3, GADM 4.1, Biger 1995, Mitchell *International Historical Statistics: Africa, Asia and Oceania*.
+**Kind:** decision
+
+Resolves the four remaining open items from [issue 688](https://github.com/eduaguilera/whep-polities/issues/688) (36 Mitchell Layer-B rows) under standing policies WP-P2 (on-demand historical polities and >=5% border-split materiality) and WP-P5 (modern-border `back_cast` aliases without inventing anachronistic polities):
+
+1. **Kamerun + Togoland 1900–1916 (17 rows, Mitchell C5 fn 2):** created three contiguous `aggregate` polities in new family `GKMT`: `GKMT-1884-1912` (594,149.48 km², pre-Agadir Kamerun + Togoland, 12 rows 1900–1911), `GKMT-1912-1916` (883,664.24 km², +48.7% post-Agadir Neukamerun expansion, 4 rows 1912–1915), and `GKMT-1916-1917` (594,153.39 km², −32.8% post-surrender Altkamerun + Togoland, 1 row 1916, replacing the interim `BCM-1916-1961` pin).
+2. **Lower Burma 1885–1889 (5 rows, Mitchell C1 fn):** created `MMR-LWR-1885-1890` (`subnational` inside `MMR-1885-2025`, 230,188.09 km² constructed from Cliopatria `Burma @1967 − @1865` south of 22.5°N minus GADM `MMR.5_1` Kayah, +1.90% vs the 1881 Census of British India Lower Burma area of 87,220 sq mi = 225,899 km²). Routes `myanmar [mitchell] 1885-1889` here.
+3. **South Vietnam pre-1954 (10 rows, Mitchell C4 groundnuts 1948–1953 and rubber 1950–1953):** under WP-P5, no pre-1954 South Vietnam polity is invented; South Vietnam (south of the 17th parallel) did not exist before the July 1954 Geneva partition, and both series continue smoothly across 1953→1954 into `RVN-1954-1975` (168,503.26 km²). Routed via two rules in `source_label_item_corrections.csv` and a `back_cast` alias to `RVN-1954-1975`.
+4. **Ghana 1956 (4 rows, Mitchell C1/C2 cassava, maize, millet and sorghum):** `GCT-1919-1956` ends at exclusive 1956, and creating a 1-year `GCT-1956-1957` polity with an identical 239k km² polygon would violate WP-P2's rule against splitting unchanged polygons. Routed via three 1956 item-scoped rules and a `back_cast` alias to `GHA-1957-2025` (238,989.91 km², identical to CShapes 452's post-plebiscite `1956-03-06` polygon).
+

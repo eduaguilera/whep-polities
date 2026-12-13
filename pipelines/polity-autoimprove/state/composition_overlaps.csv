@@ -149,6 +149,8 @@ GCT-1919-1956,BTL-1920-1957,mitchell,1920,1955,Gold Coast and British Togoland;g
 GCT-1919-1956,BTL-1920-1957,whep-normalize,1934,1954,british gold coast; british togoland,British Togoland,alias,alias,0,0,yes
 GCT-1919-1956,GHA-1898-1957,fao1952,1919,1956,Gold Coast & Br Togoland;Gold Coast and Br Tog;Gold Coast and Br Togoland;Gold Coast and British Togoland,Gold Coast;gold coast,alias;applied_alias,alias;applied_alias,4,0,yes
 GCT-1919-1956,GHA-1898-1957,whep-normalize,1934,1954,british gold coast; british togoland,british gold coast,alias,alias,0,0,yes
+GKMT-1884-1912,GKM-1884-1912,mitchell,1900,1911,cameroon,cameroon,alias,alias,0,0,yes
+GKMT-1912-1916,GKM-1912-1916,mitchell,1912,1915,cameroon,cameroon,alias,alias,0,0,yes
 IDN-1800-1945,IDN-JVM-1800-1949,whep-normalize,1900,1944,dutch east indies;dutch east indies; dutch new guinea,dutch java; dutch madura,alias,alias,0,0,yes
 IDN-1800-1945,IDN-OUT-1800-1949,whep-normalize,1909,1944,dutch east indies;dutch east indies; dutch new guinea,dutch east indies: other islands,alias,alias,0,0,yes
 IDN-1949-1963,IDN-BLB-1949-1951,whep-normalize,1949,1950,dutch east indies,dutch bali; dutch lombok;indonesia: bali and lombok,alias,alias,0,0,yes
@@ -172,6 +174,7 @@ MASG-1946-1963,MYS-1946-1957,fao1952,1946,1957,Malaya Federation of and Singapor
 MASG-1946-1963,MYS-1946-1957,whep-normalize,1946,1956,british malaya;british malaya federation; british singapore;british malaya; british singapore,british malaya federation;malaya federation,alias,alias,0,0,yes
 MASG-1946-1963,SGP-1946-1963,fao1952,1946,1951,Malaya Federation of and Singapore;malaya federation of and singapore,Singapore including Christmas and Cocos Islands;singapore;singapore including christmas and cocos islands,alias;applied_alias,alias;applied_alias;name,1,2,yes
 MASG-1946-1963,SGP-1946-1963,whep-normalize,1946,1960,british malaya;british malaya federation; british singapore;british malaya; british singapore;british singapore; malaya federation,british singapore,alias,alias,0,0,yes
+MMR-1885-2025,MMR-LWR-1885-1890,mitchell,1885,1889,burma,myanmar,alias,alias,0,0,yes
 MYS-1963-1965,SGP-1963-1965,faostat,1963,1964,Malaysia,Singapore,alias,alias,0,0,yes
 MYS-1963-1965,SGP-1963-1965,lassaletta-grassland-share,1963,1964,Malaysia,Singapore,alias,alias,0,0,yes
 NGA-1914-1960,NGA-N-1914-1961,whep-normalize,1914,1959,british nigeria;british nigeria: north; british nigeria: south;nigeria federation,british nigeria: north,alias,alias,0,0,yes
