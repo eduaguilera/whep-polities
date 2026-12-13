@@ -1095,72 +1095,81 @@ def mutate_partial_territory_claimed_twice(root, gpd, make_valid, affinity):
 
 
 def mutate_site_readme_copy_drifts(root, gpd, make_valid, affinity):
-    """Let the site's copy of the schema README fall behind the wiki's.
+    """Make site/build_wiki.sh emit a drifted site/wiki/README.md copy.
 
-    `site/build_wiki.sh` copies `wiki/README.md` alongside the two page directories, but the
-    comparison arm walked only `polities/` and `sources/`. On 2026-08-25 a PR edited
-    `wiki/README.md` to state which area convention the repo means (issue 569), every gate stayed
-    green, and the published copy kept serving the old text -- the same failure the page-copy arm
-    exists for, one directory up, and it surfaced only when an unrelated rebuild showed the file
-    changing.
-
-    This is the README that documents the schema every polity page is written against, so a stale
-    copy misdescribes all of them at once. Nothing else can see it: no polity page changes, no count
-    moves, and the geojson and CSV arms never look at markdown.
+    `site/build_wiki.sh` copies `wiki/README.md` alongside the two page directories when
+    Pages CI builds the site, and `validate_site_outputs.py` runs `build_wiki.sh` into a
+    scratch directory to assert that every generated wiki copy matches `wiki/` verbatim.
+    This proves arm D catches a drifted top-level `README.md` copy (issue 569).
     """
-    path = os.path.join(root, "wiki/README.md")
+    path = os.path.join(root, "site/build_wiki.sh")
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
-    marker = "\n\n<!-- selftest: the site copy no longer matches this file -->\n"
-    assert marker not in text, "marker already present"
+    needle = '[ -f "$PROJ_ROOT/wiki/README.md" ] && cp "$PROJ_ROOT/wiki/README.md" "$SITE_DIR/wiki/"'
+    assert needle in text, "README copy line missing from site/build_wiki.sh"
+    mutated = (
+        needle
+        + '\nprintf "\\n<!-- selftest: drifted README copy -->\\n" >> "$SITE_DIR/wiki/README.md"'
+    )
     with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text + marker)
-    return ("appended a line to wiki/README.md without rebuilding, so site/wiki/README.md now "
-            "serves a different schema description from the one the pages are written against")
+        fh.write(text.replace(needle, mutated, 1))
+    return ("mutated site/build_wiki.sh so generated site/wiki/README.md appends an extra line "
+            "and no longer matches wiki/README.md")
 
 
 def mutate_site_page_copy_drifts(root, gpd, make_valid, affinity):
-    """Edit a published page copy so it no longer matches the wiki page it was copied from.
+    """Make site/build_wiki.sh alter a generated polity page copy so it diverges from wiki/.
 
-    `site/build_wiki.sh` `cp`s `wiki/polities/*.md` into `site/wiki/polities/` and `pages.yml`
-    publishes `site/**`, so the copies ARE published output. Arms A-C compared the CSV and the geojson
-    and nothing looked at the pages -- which is how 45 of them served text from before 9dc37c0
-    (2026-08-18) for six days while every gate stayed green.
-
-    The mutation appends a comment rather than changing anything semantic, deliberately: the page still
-    parses, still has valid frontmatter, and still passes `validate_citations`. Only a byte comparison
-    against its source can see it, which is exactly the arm under test.
+    `site/build_wiki.sh` `cp`s `wiki/polities/*.md` into the built `wiki/polities/` tree
+    deployed by `pages.yml`. Appending a comment leaves the page parseable and citation-valid,
+    so only arm D's verbatim comparison catches the drift (issue 554).
     """
-    src = os.path.join(root, "site/wiki/polities/atg-1800-2025.md")
-    assert os.path.exists(src), "the staged site page copy is missing -- check WRITABLE"
-    with open(src, "a", encoding="utf-8") as fh:
-        fh.write("\n<!-- selftest: published copy edited without rebuilding -->\n")
-    return ("appended a comment to site/wiki/polities/atg-1800-2025.md so the published copy no "
-            "longer matches wiki/polities/atg-1800-2025.md")
+    path = os.path.join(root, "site/build_wiki.sh")
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    needle = 'cp "$WIKI_DIR"/*.md "$SITE_DIR/wiki/polities/" 2>/dev/null || true'
+    assert needle in text, "polities copy line missing from site/build_wiki.sh"
+    mutated = (
+        needle
+        + '\nprintf "\\n<!-- selftest: drifted page copy -->\\n" >> "$SITE_DIR/wiki/polities/atg-1800-2025.md"'
+    )
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text.replace(needle, mutated, 1))
+    return ("mutated site/build_wiki.sh so generated site/wiki/polities/atg-1800-2025.md "
+            "no longer matches wiki/polities/atg-1800-2025.md")
 
 
 def mutate_site_shows_withdrawn(root, gpd, make_valid, affinity):
-    """Put a retired polity back into site/polities.geojson, which is how the site
+    """Drop the retired/superseded filter in site/build_wiki.sh, which is how the site
     drew Argentina twice.
 
     THE DATABASE IS UNTOUCHED HERE, and that is the point. Both the CSV and the
     GeoPackage were correct the whole time this defect shipped -- the master carries
     geometry for dead rows on purpose -- and the defect was in what the site converter
-    chose to keep. A reader checking either authoritative file would find nothing
-    wrong, and `site/` was covered by exactly one workflow: the one that deploys it.
+    chose to keep (issue 146).
     """
-    import json
-
-    path = os.path.join(root, "site/polities.geojson")
+    path = os.path.join(root, "site/build_wiki.sh")
     with open(path, encoding="utf-8") as fh:
-        geo = json.load(fh)
-    ghost = json.loads(json.dumps(geo["features"][0]))
-    ghost["properties"]["polity_code"] = "ARG-1800-2025"
-    ghost["properties"]["wiki_status"] = "superseded"
-    geo["features"].append(ghost)
+        text = fh.read()
+    needle = "DEAD = ('retired', 'superseded')"
+    assert needle in text, "DEAD filter line missing from site/build_wiki.sh"
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump(geo, fh)
-    return "added superseded ARG-1800-2025 back into site/polities.geojson"
+        fh.write(text.replace(needle, "DEAD = ()", 1))
+    return "emptied DEAD filter in site/build_wiki.sh so superseded ARG-1800-2025 is drawn"
+
+
+def mutate_site_tracks_generated_output(root, gpd, make_valid, affinity):
+    """Stage a generated site output back into git, violating WP-P6.
+
+    `site/polities.csv`, `site/polities.geojson`, and `site/wiki/` are gitignored and built
+    on deploy by `.github/workflows/pages.yml`. `git add -f` bypasses `.gitignore`, so arm 0
+    queries `git ls-files` directly.
+    """
+    subprocess.run(["git", "-C", root, "init", "-q"], check=True)
+    dst = os.path.join(root, "site/polities.csv")
+    shutil.copy(os.path.join(root, "data/final/polities_database.csv"), dst)
+    subprocess.run(["git", "-C", root, "add", "-f", "site/polities.csv"], check=True)
+    return "staged generated site/polities.csv into git via `git add -f`"
 
 
 def mutate_self_replacing_page(root, gpd, make_valid, affinity):
@@ -4228,21 +4237,27 @@ CASES = (
         "validate_site_outputs.py",
         mutate_site_readme_copy_drifts,
         "site/wiki/README.md differs",
-        "the published copy of the schema README falling behind the wiki's — it documents what every "
-        "polity page means, and no page, count or geometry changes when it goes stale",
+        "the built copy of the schema README diverging from wiki/README.md — it documents what every "
+        "polity page means, and no page, count or geometry changes when it drifts",
     ),
     (
         "validate_site_outputs.py",
         mutate_site_page_copy_drifts,
         "differ from",
-        "a published wiki page copy that no longer matches its source — the page still parses and "
+        "a built wiki page copy that no longer matches its source — the page still parses and "
         "still passes the citation gate, so only a byte comparison against the repository sees it",
     ),
     (
         "validate_site_outputs.py",
         mutate_site_shows_withdrawn,
         "ARG-1800-2025",
-        "a withdrawn polity drawn on the published map, over the rows that replaced it",
+        "a withdrawn polity drawn on the built map when site/build_wiki.sh drops its DEAD filter",
+    ),
+    (
+        "validate_site_outputs.py",
+        mutate_site_tracks_generated_output,
+        "tracked in git, e.g. site/polities.csv",
+        "a generated site output force-added back into git in violation of WP-P6",
     ),
     (
         "validate_chain_integrity.py",
@@ -4884,34 +4899,19 @@ WRITABLE = {
         "polities_database.csv",
         "polities_manifest.json",
     ),
-    # Needs the GeoPackage (to know which rows are live AND polygonal) and both site files,
-    # writable because the case mutates the geojson. The master CSV must be a real copy too,
-    # not stage()'s symlink: signal A compares it against site/polities.csv byte for byte, and
-    # a mutation writing through the symlink would rewrite the committed database.
-    # ("validate_review_ledger.py") was listed a SECOND time here with the same value until
-    # 2026-08-20. A duplicate key in a dict literal is legal Python and the later one silently wins,
-    # so the two agreeing was luck: adding a file to either entry would have had no effect. The
-    # duplicate-key self-check below now makes that impossible. Its declaration lives above, beside
-    # the case that needs it.
+    # validate_site_outputs.py builds site outputs into a temp dir via site/build_wiki.sh,
+    # checks arms A-D against the master database + wiki, checks arm 0 against git tracking,
+    # and checks arm E against tracked site/pre1961/. All mutated files (build_wiki.sh,
+    # site/pre1961) and inputs read by build_wiki.sh + the gate must be staged as real copies.
     "validate_site_outputs.py": (
-        # arm D byte-compares the published page copies against their sources, so BOTH trees
-        # must be staged -- the site copy to mutate, the wiki page to compare it against.
-        "wiki/polities",
-        "site/wiki/polities",
+        "site/build_wiki.sh",
         "polities_database.csv",
         "polities_database.gpkg",
-        "site/polities.csv",
-        "site/polities.geojson",
-        # site/pre1961 is a DIRECTORY and must be a real copy: the case rewrites the deployed
-        # summary, and through stage()'s symlink that write would land in the committed site.
-        "site/pre1961",
-        # The README arm compares these two directly. Without both staged, the mutation would edit a
-        # file the gate never reads and the case would pass vacuously -- the arm's own os.path.exists
-        # guard would simply skip it.
+        "wiki/polities",
+        "wiki/sources",
         "wiki/README.md",
-        "site/wiki/README.md",
         "wiki/log.md",
-        "site/wiki/log.md",
+        "site/pre1961",
     ),
     "validate_order_decided_families.py": (
         "polities_database.csv",

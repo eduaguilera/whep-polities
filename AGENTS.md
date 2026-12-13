@@ -60,7 +60,7 @@ Never invent anachronistic historical polities for tables that back-cast modern 
 
 ### WP-P6. Lean repository and deterministic geodesic `polygon_area_km2`
 
-Do not commit large generated `site/` outputs such as `site/whep/` or future web-map exports to git. Build generated site artifacts in GitHub Pages CI (`.github/workflows/pages.yml`) rather than tracking derived assets on `main`.
+Do not commit generated `site/` outputs (`site/polities.csv`, `site/polities.geojson`, `site/wiki/`, `site/whep/`, or future web-map exports) to git. Build generated site artifacts in GitHub Pages CI (`.github/workflows/pages.yml` via `bash site/build_wiki.sh`) rather than tracking derived assets on `main`; only hand-authored assets, vendored libraries, and the local-R `site/pre1961/` export remain tracked.
 
 Compute `polygon_area_km2` deterministically as geodesic square kilometers from `data/final/polities_database.gpkg` on build, and keep independent published reference areas strictly in `data/final/source_stated_areas.csv` (`#600`).
 

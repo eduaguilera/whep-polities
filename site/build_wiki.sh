@@ -3,13 +3,16 @@
 # for in-browser rendering. The master database (data/final/polities_database.gpkg)
 # is authoritative; this script only trims and simplifies for web display.
 #
-# Run from the project root: bash site/build_wiki.sh
+# Run from the project root: bash site/build_wiki.sh [output_dir]
+#   output_dir defaults to site/ under the repository root.
 # Requires: ogr2ogr (GDAL), python3.
 
 set -euo pipefail
 
 PROJ_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SITE_DIR="$PROJ_ROOT/site"
+OUT_DIR="${1:-$PROJ_ROOT/site}"
+mkdir -p "$OUT_DIR"
+SITE_DIR="$(cd "$OUT_DIR" && pwd)"
 WIKI_DIR="$PROJ_ROOT/wiki/polities"
 GPKG="$PROJ_ROOT/data/final/polities_database.gpkg"
 DB_CSV="$PROJ_ROOT/data/final/polities_database.csv"
@@ -139,7 +142,7 @@ if [ -d "$PROJ_ROOT/data/compiled/pre1961" ]; then
   cp "$PROJ_ROOT/data/compiled/pre1961/summary_by_polity.json" "$SITE_DIR/pre1961/" 2>/dev/null || true
   cp "$PROJ_ROOT/data/compiled/pre1961/by_item_index.json" "$SITE_DIR/pre1961/" 2>/dev/null || true
   cp "$PROJ_ROOT/data/compiled/pre1961/by_item/"*.json "$SITE_DIR/pre1961/by_item/" 2>/dev/null || true
-  echo "  pre1961 crosslink data copied ($(ls $SITE_DIR/pre1961/by_item/ 2>/dev/null | wc -l) items)"
+  echo "  pre1961 crosslink data copied ($(ls "$SITE_DIR/pre1961/by_item/" 2>/dev/null | wc -l) items)"
 fi
 
 # 4) Copy wiki markdown so the site can render pages in-browser.
