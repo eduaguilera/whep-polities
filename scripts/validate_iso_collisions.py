@@ -63,10 +63,8 @@ BASELINE = frozenset({
     ("IND", "IND-1800-1886", "FRIN-1816-1954"),
     # Re-coded 2026-09-17 from -1900 to -1901: the Commonwealth was proclaimed on 1 January
     # 1901, so these colonies existed through all of 1900 and their exclusive end_year is 1901.
-    # The collision is unchanged in kind -- the aggregate AUS row and its colonial members all
-    # carry iso3 AUS by design, which is what the containment edges are for.
-    ("AUS", "AUS-1800-1901", "AUSA-1836-1901"),
-    ("AUS", "AUS-1800-1901", "AUWA-1829-1901"),
+    # AUS-1800-1901 / AUSA-1836-1901 and AUS-1800-1901 / AUWA-1829-1901 removed 2026-12-14 (WP-P7):
+    # both colonial rows now declare AUS-1800-1901 as their container in polity_containment.csv.
     ("AUS", "AUWA-1829-1901", "AUSA-1836-1901"),
     # BEL pair removed 2026-08-05: BLX-1921-1999 is retired as a duplicate of the
     # BLX-1850-1999 reporting row (issue 40). Its iso3 was BEL, which is what put a
@@ -82,32 +80,15 @@ BASELINE = frozenset({
     # every other source to the colony.
     ("CMR", "BCM-1916-1961", "CMR-1960-1961"),
     ("CMR", "BCM-1916-1961", "FCM-1920-1960"),
-    # Four pairs joined on 2026-09-24 (issues 687, 688), all the GCT class: a combined reporting
-    # unit or an occupation segment sharing its parts' code. BFCM and NGBC are `aggregate` beside
-    # `national` FCM/NGA and `colonial` BCM, so polity_type resolves them, and every label that
-    # reaches them does so through an alias or an item-scoped correction. KRS-1945-1948 is
-    # `colonial` beside the `national` peninsula row, the KRS-1910-1945 pair's shape. FCM-1916-1920
-    # and BCM are both `colonial`; that one is order-decided and pinned by alias in
-    # validate_order_decided_families.py.
-    ("CMR", "BCM-1916-1961", "BFCM-1920-1960"),
-    ("CMR", "BFCM-1920-1960", "FCM-1920-1960"),
+    # FCM-1916-1920 and BCM-1916-1961 are both `colonial`; that pair is order-decided and pinned
+    # by alias in validate_order_decided_families.py. BFCM/BCM, BFCM/FCM, KOR/KRS, NGA/NGBC,
+    # COD/CODRU, EGY/EGYSUD, GCT/BTL, and GHA/GCT removed 2026-12-14 (WP-P7): each now declares
+    # its container edge in data/final/polity_containment.csv.
     ("CMR", "FCM-1916-1920", "BCM-1916-1961"),
-    ("KOR", "KOR-1945-1948", "KRS-1945-1948"),
-    ("NGA", "NGA-1914-1960", "NGBC-1916-1960"),
-    ("COD", "COD-1910-1960", "CODRU-1922-1960"),
-    ("EGY", "EGY-1925-1967", "EGYSUD-1934-1956"),
-    ("GHA", "GCT-1919-1956", "BTL-1920-1957"),
-    # Both GHA pairs renamed 2026-08-17 (issue 252): GHA-1898-1956 -> GHA-1898-1957, when the
-    # row's exclusive end_year moved 1956 -> 1957 to cover the year that had fallen between it
-    # and GHA-1957-2025. Re-measured after the rename: the same two pairs still overlap on GHA
-    # (BTL 1920-1956 and GCT 1919-1955 against this row's 1898-1956), one year longer than
-    # before, and both are still resolved by polity_type -- this row is `national`, BTL is
-    # colonial and GCT is an aggregate. Nothing new collides.
+    # GHA-1898-1957 / BTL-1920-1957 remains: BTL sits beside GHA inside GCT-1919-1956 (siblings).
     ("GHA", "GHA-1898-1957", "BTL-1920-1957"),
-    ("GHA", "GHA-1898-1957", "GCT-1919-1956"),
     ("IDN", "IDN-1949-1963", "NNG-1949-1963"),
     ("JOR", "JOR-1946-2025", "WBK-1950-1967"),
-    ("KOR", "KOR-1800-1945", "KRS-1910-1945"),
     # Fezzan joined the LBY family on 2026-08-10 (issue 156), completing the 1943-1951
     # partition. Same class as the TRP and CYR entries beside it: iso3 LBY carries the whole
     # AND its three occupation territories, because there was no Libyan state to make them
@@ -122,9 +103,7 @@ BASELINE = frozenset({
     ("LBY", "CYR-1943-1949", "LBY-1943-1949"),
     ("LBY", "CYR-1943-1949", "TRP-1943-1951"),
     ("LBY", "FEZ-1943-1951", "CYR-1949-1951"),
-    ("LBY", "FEZ-1943-1951", "LBY-1949-1951"),
     ("LBY", "FEZ-1943-1951", "TRP-1943-1951"),
-    ("LBY", "LBY-1943-1949", "FEZ-1943-1951"),
     ("LBY", "CYR-1949-1951", "LBY-1949-1951"),
     ("LBY", "LBY-1943-1949", "TRP-1943-1951"),
     ("LBY", "TRP-1943-1951", "CYR-1949-1951"),
@@ -139,19 +118,12 @@ BASELINE = frozenset({
     ("MYS", "BSW-1841-1963", "BNB-1881-1963"),
     ("MYS", "BSW-1841-1963", "GBM-1895-1946"),
     ("MYS", "BSW-1841-1963", "MASG-1946-1963"),
-    # PAPNG-1920-1949 over its two constituents, added 2026-08-05. Same shape as the MASG and
-    # CODRU entries above: a combined reporting unit necessarily shares its iso3 with the
-    # polities it combines. An iso3+year lookup for PNG in 1920-1948 does have three answers,
-    # and that is why every observed label is pinned by an explicit alias instead of left to
-    # resolution order -- see validate_order_decided_families.
-    ("PNG", "PAPNG-1920-1949", "TNGU-1920-1949"),
-    ("PNG", "TPAP-1906-1949", "PAPNG-1920-1949"),
+    # PAPNG-1920-1949 / TNGU-1920-1949, TPAP-1906-1949 / PAPNG-1920-1949, MASG / MYS-1946-1957,
+    # MASG / MYS-1957-1963, and CZN-1903-1979 / PAN-1903-1979 removed 2026-12-14 (WP-P7): each
+    # pair is now explained by a declared containment edge in data/final/polity_containment.csv.
     ("MYS", "BSW-1841-1963", "MYS-1946-1957"),
     ("MYS", "BSW-1841-1963", "MYS-1957-1963"),
-    ("MYS", "MASG-1946-1963", "MYS-1957-1963"),
-    ("MYS", "MYS-1946-1957", "MASG-1946-1963"),
     ("NGA", "NUP-1800-1897", "NGA-1886-1914"),
-    ("PAN", "CZN-1903-1979", "PAN-1903-1979"),
     # PER pairs removed 2026-08-05: PER-1825-1909 is superseded by the finer
     # PER-1825-1884 / PER-1884-1909 split (issue 49).
 
