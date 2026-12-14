@@ -935,6 +935,7 @@ MAR-1956-1958,Morocco (1956-1958),1956,1958,cshapes-2.0,1957.0,assigned,True,mea
 MAR-1958-1975,Morocco (1958-1975),1958,1975,cshapes-2.0,1958.0,assigned,True,measured,False,False,stable_confirmed,-0.03,vintage 1958 faithful to period 1958-1975,40
 MAR-1975-1979,Morocco (1975-1979),1975,1979,cshapes-2.0,1975.0,assigned,False,measured,False,False,stable_confirmed,-0.01,vintage 1975 faithful to period 1975-1979,0
 MAR-1979-2025,Morocco,1979,2025,cshapes-2.0,1979.0,assigned,False,assumed_constant,True,False,stable_where_covered,0.01,single 1979 polygon held across a 46y span (1979-2025); borders may have changed,0
+MAR-XESH-1975-2025,Morocco excluding Western Sahara (1975-2025),1975,2025,constructed,,assigned,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 MASG-1946-1963,Malaya and Singapore,1946,1963,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,3
 MCO-1800-2025,Monaco,1800,2025,gadm-4.1-adm0,1861.0,assigned,True,assumed_constant,True,True,no_reference,,single 1861 polygon held across a 225y span (1800-2025); borders may have changed,5
 MDA-1991-2025,Moldova,1991,2025,cshapes-2.0,1991.0,assigned,False,assumed_constant,True,False,stable_where_covered,0.01,single 1991 polygon held across a 34y span (1991-2025); borders may have changed,0

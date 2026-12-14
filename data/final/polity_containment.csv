@@ -401,6 +401,7 @@ ECU-W-1832-2025,ECU-1942-2025,1942,2025,Same archipelago inside Ecuador after th
 EGY-1925-1967,EGYSYR-1925-1961,1925,1961,Egypt inside the Egypt-Syria / United Arab Republic reporting union (WP-P7).
 EGY-1925-1967,EGYSUD-1934-1956,1934,1956,Egypt inside the combined Egypt and Anglo-Egyptian Sudan reporting union (WP-P7).
 ERI-1889-1952,AOI-1936-1941,1936,1941,Italian Eritrea as a constituent territory of Italian East Africa (WP-P7).
+ESH-1975-2025,MAR-1979-2025,1979,2025,"Geographically inside the published MAR-1979-2025 CShapes 2.0 polygon (99.8% overlap, 267,078 km2); records polygon nesting under WP-P8 so the gross polygon relates to both parts (MAR-XESH-1975-2025 and ESH-1975-2025), without making any sovereignty claim."
 ESP-01-1833-2025,ESP-1800-2025,1833,2025,"Araba/Álava is a province of the Kingdom/Republic/State of Spain throughout its existence as an administrative unit; ESP-1800-2025 is the national row spanning the whole period, so one edge covers the full 1833-2025 span with no gap, matching the treatment already used for ESP-15-1833-2025 and ESP-28-1833-2025."
 ESP-02-1833-2025,ESP-1800-2025,1833,2025,"Albacete is a province of the Kingdom/Republic/State of Spain throughout its existence as an administrative unit; ESP-1800-2025 is the national row spanning the whole period, so one edge covers the full 1833-2025 span with no gap, matching the treatment already used for ESP-15-1833-2025, ESP-27-1833-2025, and ESP-28-1833-2025."
 ESP-03-1833-2025,ESP-1800-2025,1833,2025,"Alicante/Alacant is a province of the Kingdom/Republic/State of Spain throughout its existence as an administrative unit; ESP-1800-2025 is the national row spanning the whole period, so one edge covers the full 1833-2025 span with no gap, matching the treatment already used for the other seven ESP subnational provinces (ESP-AS, ESP-CA, ESP-CO, ESP-LU, ESP-MD, ESP-OR, ESP-PO)."
@@ -822,6 +823,7 @@ FRA-ALS-1919-2025,FRA-1919-2025,1919,2025,Alsace (Bas-Rhin and Haut-Rhin) sits i
 FRA-SSO-1860-2025,FRA-1860-1871,1860,1871,"Seine-et-Oise and the suburban arrondissements of Seine (Saint-Denis, Sceaux) were metropolitan French départements around Paris throughout; the edge starts in 1860 because this entry's extent assumes Paris at its post-1860 limits."
 FRA-SSO-1860-2025,FRA-1871-1919,1871,1919,The Paris region was untouched by the 1871 cession of Alsace-Lorraine and stayed inside France without the ceded provinces.
 FRA-SSO-1860-2025,FRA-1919-2025,1919,2025,"Inside reunified metropolitan France from 1919; the 1968 break-up of Seine and Seine-et-Oise into six départements happened inside this ground and did not move its outer limit against Seine-et-Marne, Oise, Eure, Eure-et-Loir or Loiret."
+FRIN-1816-1954,IND-1949-2025,1949,1954,"Geographically inside the published IND-1949-2025 CShapes 2.0 terminal-extent polygon (95.2% overlap, 520 km2); records polygon nesting under WP-P8 for the 1949-1954 pre-transfer enclave overlap (issue 197), without claiming Indian sovereignty prior to October 1954."
 FSM-1978-2025,TTPI-1947-1994,1978,1994,Geographically inside the published four-component TTPI aggregate footprint; this is not a claim that trusteeship or US administration continued unchanged throughout the interval.
 GAB-1839-1912,AEF-1910-1960,1910,1912,Gabon as a constituent colony of French Equatorial Africa (WP-P7).
 GAB-1912-1919,GABCOG-1912-1919,1912,1919,Gabon as a component of the Gabon and Middle Congo reporting union (GABCOG-1912-1919; WP-P3/WP-P7).
@@ -1219,6 +1221,8 @@ MAN-1945-1950,CHN-1945-1947,1945,1947,"the Manchuria region inside the Republic 
 MAN-1945-1950,CHN-1947-1949,1947,1949,"same territory, the ROC's 1947 constitutional period"
 MAN-1945-1950,CHN-1949-1950,1949,1950,"same territory, the PRC's first months"
 MAN-1950-1955,CHN-1950-2025,1950,1955,"the Manchuria region inside the People's Republic, until the Northeast administrative tier was abolished in 1954"
+MAR-XESH-1975-2025,MAR-1975-1979,1975,1979,"Morocco's territory net of Western Sahara, the reporting area of FAOSTAT area 143 inside MAR-1975-1979 (which includes northern Western Sahara)"
+MAR-XESH-1975-2025,MAR-1979-2025,1979,2025,"Morocco's territory net of Western Sahara, the reporting area of FAOSTAT area 143 inside MAR-1979-2025 (which includes all of Western Sahara)"
 MDG-1882-2025,MDGCOM-1886-1960,1886,1960,Madagascar inside the Madagascar and Comoros reporting aggregate MDGCOM-1886-1960 (WP-P7).
 MEX-AGU-1857-2025,MEX-1848-2025,1857,2025,"Aguascalientes has been one of the federal entities of the United Mexican States continuously since its admission as a full state in 1857, and MEX-1848-2025 (the modern national row, dating from the Treaty of Guadalupe Hidalgo) spans this entire period without a break in the polity table."
 MEX-BCN-1952-2025,MEX-1848-2025,1952,2025,"Baja California is a constituent state of the United Mexican States for its entire span as a state; Mexico's own polity row (MEX-1848-2025) already covers 1848-2025 without a break, so a single container edge tiles the whole 1952-2025 span."
@@ -1377,7 +1381,10 @@ PRT-PT15-1986-2025,PRT-1800-2025,1986,2025,"NUTS II region of Portugal, introduc
 PRT-PT16-1986-2025,PRT-1800-2025,1986,2025,"NUTS II region of Portugal, introduced with the 1986 accession to the European Communities and a direct subunit of the Portuguese state for its whole span. Geometry is the Eurostat GISCO NUTS 2021 level-2 feature PT16."
 PRT-PT17-1986-2025,PRT-1800-2025,1986,2025,"NUTS II region of Portugal, introduced with the 1986 accession to the European Communities and a direct subunit of the Portuguese state for its whole span. Geometry is the Eurostat GISCO NUTS 2021 level-2 feature PT17."
 PRT-PT18-1986-2025,PRT-1800-2025,1986,2025,"NUTS II region of Portugal, introduced with the 1986 accession to the European Communities and a direct subunit of the Portuguese state for its whole span. Geometry is the Eurostat GISCO NUTS 2021 level-2 feature PT18."
+PSE-1948-2025,ISR-1967-1979,1967,1979,"Geographically inside the published ISR-1967-1979 CShapes 2.0 polygon (99.1% overlap, 6,154 km2); records polygon nesting under WP-P8 so the gross polygon relates to both parts (ISR-RA-1967-2025 and PSE-1948-2025), without making any sovereignty claim."
+PSE-1948-2025,ISR-1979-2025,1979,2025,"Geographically inside the published ISR-1979-2025 CShapes 2.0 polygon (99.1% overlap, 6,150 km2); records polygon nesting under WP-P8 so the gross polygon relates to both parts (ISR-RA-1967-2025 and PSE-1948-2025), without making any sovereignty claim."
 PSE-GZ-1948-2025,PSE-1948-2025,1948,2025,Gaza Strip is one of the two territories comprising PSE-1948-2025.
+PTIND-1816-1961,IND-1949-2025,1949,1961,"Geographically inside the published IND-1949-2025 CShapes 2.0 terminal-extent polygon (98.4% overlap, 3,719 km2); records polygon nesting under WP-P8 for the 1949-1961 pre-annexation enclave overlap (issue 197), without claiming Indian sovereignty prior to December 1961."
 PYF-MAK-1880-2025,PYF-1800-2025,1880,2025,Makatea is part of the Tuamotu Archipelago within French Polynesia (PYF-1800-2025).
 QUE-1859-1901,AUS-1800-1901,1859,1901,Queensland inside pre-federation Australia AUS-1800-1901 (WP-P7).
 RVN-1954-1975,F237-1954-1975,1954,1975,South Vietnam inside the combined Vietnam reporting aggregate F237-1954-1975 (WP-P7).
@@ -1432,6 +1439,7 @@ TCDCAF-1906-1912,AEF-1910-1960,1910,1912,Ubangi-Shari-Chad as a constituent unit
 TCDCAF-1912-1919,AEF-1910-1960,1912,1919,Ubangi-Shari-Chad inside French Equatorial Africa (WP-P3/WP-P7).
 TCDCAF-1919-1960,AEFXG-1919-1960,1919,1960,Ubangi-Shari-Chad inside French Equatorial Africa excluding Gabon (AEFXG-1919-1960; WP-P3/WP-P7).
 TDC-1816-2025,SHN-RA-1938-2025,1938,2025,"Constituent territory of the composite Saint Helena, Ascension and Tristan da Cunha grouping."
+TLS-1800-2025,IDN-1976-2002,1976,2002,"Geographically inside the published IDN-1976-2002 CShapes 2.0 polygon (99.8% overlap, 14,951 km2); records polygon nesting under WP-P8 so the gross polygon relates to both parts (IDN-XTL-1976-2002 and TLS-1800-2025), without making any sovereignty claim."
 TNGU-1920-1949,PAPNG-1920-1949,1920,1949,Territory of New Guinea inside the Papua and New Guinea reporting union (WP-P7).
 TNGU-1949-1975,PNG-1949-1975,1949,1975,"the Trust Territory of New Guinea inside the Papua and New Guinea administrative union, from the Papua and New Guinea Act 1949 (in force 1 July 1949) until independence on 16 September 1975"
 TPAP-1906-1949,PAPNG-1920-1949,1920,1949,Territory of Papua inside the Papua and New Guinea reporting union (WP-P7).

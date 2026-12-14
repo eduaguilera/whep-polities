@@ -935,6 +935,7 @@ MAR-1956-1958,1956,1958,600,national,cshapes-2.0,374453,stable_confirmed,1,1956-
 MAR-1958-1975,1958,1975,600,national,cshapes-2.0,403106,stable_confirmed,1,1958-1974,0,403235,403235,,,0.998,-0.03
 MAR-1975-1979,1975,1979,600,national,cshapes-2.0,574398,stable_confirmed,1,1975-1978,0,574429,574429,,,0.998,-0.01
 MAR-1979-2025,1979,2025,600,national,cshapes-2.0,672283,stable_where_covered,1,1979-2019,0,672203,672203,,,0.998,0.01
+MAR-XESH-1975-2025,1975,2025,,subnational,constructed,402887,no_reference,0,,0,,,,,,
 MASG-1946-1963,1946,1963,,aggregate,constructed,132001,no_reference,0,,0,,,,,,
 MCO-1800-2025,1800,2025,,national,gadm-4.1-adm0,2,no_reference,0,,0,,,,,,
 MDA-1991-2025,1991,2025,359,national,cshapes-2.0,33685,stable_where_covered,1,1991-2019,0,33682,33682,,,0.995,0.01

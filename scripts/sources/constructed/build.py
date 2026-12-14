@@ -1266,6 +1266,19 @@ def build_srb_xk_2006_2008() -> ogr.Geometry:
     return _difference(_cshapes2_feature(340, 2007), _cshapes2_feature(347, 2010))
 
 
+def build_mar_xesh_1975_2025() -> ogr.Geometry:
+    """Morocco net of Western Sahara, 1975-2025 = CShapes 600's 1958-1975 step MINUS GADM 4.1's
+    Western Sahara (ESH).
+
+    Starting from CShapes 600's 1958-1975 step (403,128 km2, 100.00% inside both MAR-1975-1979 and
+    MAR-1979-2025) rather than the 1979-2019 step avoids 215 disconnected CShapes-vs-GADM slivers
+    totalling 2,570 km2 south of 27.66N, while subtracting GADM ESH removes the 402 km2 rim along
+    the 27d40'N parallel so the result (402,726 km2 geodesic) has 0.00 km2 overlap with
+    ESH-1975-2025.
+    """
+    return _difference(_cshapes2_feature(600, 1970), _gadm_adm0("ESH"))
+
+
 def build_f215_1961_1964() -> ogr.Geometry:
     """Tanganyika and Zanzibar as one reporting unit, 1961-1964 = CShapes 510's 1961-1964 step
     (Tanganyika, the feature TZA-1961-1964 binds) UNION CShapes 511's 1895-1963 step (Zanzibar,
@@ -4117,6 +4130,15 @@ BUILDERS = [
         build_srb_xk_2006_2008,
         "CShapes 340's 2006-2008 step MINUS CShapes 347 (Kosovo) = 77,183 km2 (ESRI:54034), "
         "identical to CShapes 340's 2008 step (SRB-2008-2025).",
+    ),
+    (
+        "MAR-XESH-1975-2025",
+        "Morocco excluding Western Sahara (1975-2025)",
+        build_mar_xesh_1975_2025,
+        "CShapes 600's 1958-1975 step MINUS GADM 4.1 Western Sahara (ESH) = 402,726 km2 geodesic "
+        "against official 446,550 (-9.8%, inherited from CShapes 600). 100.00% inside both "
+        "MAR-1975-1979 and MAR-1979-2025, 0.00 km2 overlap with ESH-1975-2025, and zero slivers "
+        "south of 27.66N. FAOSTAT area 143 Morocco 1975-2024 (WP-P8, issue 143).",
     ),
     (
         "F215-1961-1964",

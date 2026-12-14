@@ -935,6 +935,7 @@ MAR-1956-1958,Morocco (1956-1958),1956,1958,national,MAR,600,Africa,draft,2026-1
 MAR-1958-1975,Morocco (1958-1975),1958,1975,national,MAR,600,Africa,draft,2026-04-12,cshapes-2.0,600,1958,assigned,403115.63,MAR-1956-1958,MAR-1975-1979,,geodesic_wgs84,
 MAR-1975-1979,Morocco (1975-1979),1975,1979,national,MAR,600,Africa,reviewed,2026-04-12,cshapes-2.0,600,1975,assigned,574409.26,MAR-1958-1975,MAR-1979-2025,,geodesic_wgs84,
 MAR-1979-2025,Morocco,1979,2025,national,MAR,600,Africa,draft,2026-04-12,cshapes-2.0,600,1979,assigned,672284.35,MAR-1975-1979,,,geodesic_wgs84,
+MAR-XESH-1975-2025,Morocco excluding Western Sahara (1975-2025),1975,2025,subnational,MAR,,Africa,draft,2026-12-14,constructed,MAR-XESH-1975-2025,,assigned,402897.05,MAR-1958-1975,,,geodesic_wgs84,446550
 MASG-1946-1963,Malaya and Singapore,1946,1963,aggregate,MYS,,Asia,draft,2026-06-25,constructed,MASG-1946-1963,,assigned,132001.29,,,,geodesic_wgs84,
 MCO-1800-2025,Monaco,1800,2025,national,MCO,,Europe,reviewed,2026-04-12,gadm-4.1-adm0,MCO,1861,assigned,2.38,,,,geodesic_wgs84,2.35
 MDA-1991-2025,Moldova,1991,2025,national,MDA,359,Europe,reviewed,2026-04-12,cshapes-2.0,359,1991,assigned,33684.12,F228-1945-1991,,,geodesic_wgs84,

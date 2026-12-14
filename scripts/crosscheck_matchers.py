@@ -180,6 +180,7 @@ BASELINE_DIFFERENT = frozenset({
     (50, 1975), (50, 1999), (50, 2024),
     (101, 1976), (101, 1988), (101, 2001),
     (105, 1995), (105, 2024),
+    (143, 1975), (143, 1999), (143, 2024),
     (165, 1961), (165, 1965), (165, 1970),
     (186, 1999), (186, 2002), (186, 2005),
     (215, 1961), (215, 1962), (215, 1963),
@@ -271,6 +272,9 @@ FIXTURE = (
     ("Serbia", "SRB", "faostat", 2007, "SRB-XK-2006-2008"),
     ("United Republic of Tanzania", "TZA", "faostat", 1963, "F215-1961-1964"),
     ("United Republic of Tanzania", "TZA", "faostat", 1964, "TZA-1964-2025"),
+    ("Morocco", "MAR", "faostat", 1974, "MAR-1958-1975"),
+    ("Morocco", "MAR", "faostat", 1975, "MAR-XESH-1975-2025"),
+    ("Morocco", "MAR", "faostat", 1990, "MAR-XESH-1975-2025"),
 )
 
 # Every YEAR a whep-normalize label WITH A BRACKETED QUALIFIER occurs in, pinned to its

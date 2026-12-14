@@ -88,8 +88,9 @@ Requires an accessible WHEP checkout (pins cache + area registry); set
    area 16), 101 Indonesia 1976-2001 -> `IDN-XTL-1976-2002` (East Timor reports as 176),
    105 Israel 1967-2024 -> `ISR-RA-1967-2025`, 50 Cyprus 1975-2024 -> `CYP-RA-1975-2025`,
    186 Serbia and Montenegro 1999-2005 -> `SCG-XK-1999-2006`, 272 Serbia 2006-2007 ->
-   `SRB-XK-2006-2008` (both net of Kosovo), and 215 Tanzania 1961-1963 -> `F215-1961-1964`
-   (Tanganyika plus Zanzibar). Each basis is the series break or separately-reported sibling
+   `SRB-XK-2006-2008` (both net of Kosovo), 215 Tanzania 1961-1963 -> `F215-1961-1964`
+   (Tanganyika plus Zanzibar), and 143 Morocco 1975-2024 -> `MAR-XESH-1975-2025`
+   (Morocco net of Western Sahara; WP-P8, issue 143). Each basis is the series break or separately-reported sibling
    that shows the territory; the evidence is on the target's wiki page. Routes carry
    `match_route = manual-territory`, and the function refuses a stale route or one whose
    target does not cover its years. The registry branch (no-data areas) ranks polity types
