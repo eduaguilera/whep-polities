@@ -241,7 +241,10 @@ BASELINE_ASYMMETRY = {
     # F206/SUD and BFA/AOF rule above: state-level successor sets must stay exact for downstream
     # conservation checks (.bucket_is_predecessor) and live ceiling rows (CYP-1879-2025) cannot
     # declare a successor. All forward successor edges added for issue 740 are symmetric.
-    "predecessor_only": 76,
+    # RAISED 76 -> 77 on 2026-12-14 (WP-P8, issue 143): MAR-XESH-1975-2025 <- MAR-1958-1975
+    # follows the exact same reporting-area rule; MAR-1958-1975 keeps state-level successor
+    # [MAR-1975-1979].
+    "predecessor_only": 77,
 }
 
 BASELINE_LINKS = {

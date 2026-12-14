@@ -696,6 +696,14 @@ manual_territory_routes <- tibble::tribble(
     "FAOSTAT United Republic of Tanzania 1961-1963 includes Zanzibar before the",
     "1964 union: cloves, grown almost only on Zanzibar and Pemba, are 9,500 t in",
     "1961 and 13,000 t in 1963, with no step at 1964 (10,000 t)"
+  ),
+  143L, 1975L, 2024L, "MAR-XESH-1975-2025",
+  paste(
+    "FAOSTAT Morocco reports 446,550 km2 excluding Western Sahara (area 205",
+    "Western Sahara is maintained separately at 266,000 km2) and shows no step",
+    "at 1975 or 1979 (harvested area 5.79 Mha in 1974, 5.41 Mha in 1975,",
+    "5.85 Mha in 1978, 5.69 Mha in 1979): 1975-2024 is Morocco net of Western",
+    "Sahara (WP-P8, issue 143)"
   )
 )
 

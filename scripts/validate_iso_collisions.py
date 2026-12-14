@@ -59,7 +59,8 @@ BASELINE = frozenset({
     ("IND", "FRIN-1816-1954", "IND-1914-1937"),
     ("IND", "FRIN-1816-1954", "IND-1937-1947"),
     ("IND", "FRIN-1816-1954", "IND-1947-1949"),
-    ("IND", "FRIN-1816-1954", "IND-1949-2025"),
+    # ("IND", "FRIN-1816-1954", "IND-1949-2025") removed 2026-12-14 (WP-P8, issue 197): now
+    # explained by FRIN-1816-1954 -> IND-1949-2025 [1949, 1954) in polity_containment.csv.
     ("IND", "IND-1800-1886", "FRIN-1816-1954"),
     # Re-coded 2026-09-17 from -1900 to -1901: the Commonwealth was proclaimed on 1 January
     # 1901, so these colonies existed through all of 1900 and their exclusive end_year is 1901.

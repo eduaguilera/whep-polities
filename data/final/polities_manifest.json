@@ -50,10 +50,10 @@
   "cow_code",
   "wiki_status"
  ],
- "identity_sha256": "80db6a0cccabb442a0b995b3af9eac1a9497f79761cabc60c30e56af9c2c01be",
+ "identity_sha256": "c961dfa19506ad90b6bc1c786e2da0ddbb74cc8bcc8219624ac86302ba47089b",
  "counts": {
-  "total": 1442,
-  "live": 1392,
+  "total": 1443,
+  "live": 1393,
   "dead": 50
  },
  "dead_status": [
@@ -199,8 +199,8 @@
  },
  "faostat_area_map": {
   "path": "data/final/faostat_area_polity_map.csv",
-  "sha256": "f5d750040a9ae77aa57524d02b8f865477cc58b77c55a402947f4e7f8178dcb9",
-  "mappings": 305,
+  "sha256": "5e9b877b4a3ae97985f2f81d991f6e177a085d36a7d1f3cb5243ecf8243e4328",
+  "mappings": 304,
   "areas": 246,
   "coverage": {
    "reporting_era_first_year": 1961,
@@ -217,8 +217,8 @@
  },
  "label_alias_map": {
   "path": "data/final/label_alias_map.csv",
-  "sha256": "1e5415b075eee41b3c64002348156c81237596de1013d3ea76f6a0e61c72d74f",
-  "aliases": 3399,
+  "sha256": "7c4c7e38719efb01d629b7c23aa4ce97850bc961e78d1e47e1594826a020d761",
+  "aliases": 3398,
   "labels": 1877,
   "sources": [
    "crops-manure-n",
@@ -1790,6 +1790,7 @@
   "MAR-1958-1975",
   "MAR-1975-1979",
   "MAR-1979-2025",
+  "MAR-XESH-1975-2025",
   "MASG-1946-1963",
   "MCO-1800-2025",
   "MDA-1991-2025",
