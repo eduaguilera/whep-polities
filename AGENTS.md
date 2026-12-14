@@ -6,7 +6,7 @@ Read this file and `wiki/README.md` before changing data, scripts, or schema.
 
 ## Standing methodological policies
 
-The maintainer locked six standing policies on 2026-12-13. Follow them across all polity additions, geometry updates, containment edits, and issue triage without reopening settled policy forks.
+The maintainer locked eight standing policies (WP-P1 through WP-P6 on 2026-12-13; WP-P7 and WP-P8 on 2026-12-14). Follow them across all polity additions, geometry updates, containment edits, and issue triage without reopening settled policy forks.
 
 ### WP-P1. Repo scope
 
@@ -64,6 +64,18 @@ Do not commit generated `site/` outputs (`site/polities.csv`, `site/polities.geo
 
 Compute `polygon_area_km2` deterministically as geodesic square kilometers from `data/final/polities_database.gpkg` on build, and keep independent published reference areas strictly in `data/final/source_stated_areas.csv` (`#600`).
 
+### WP-P7. Graph-driven nesting; `polity_type` descriptive only
+
+Territorial nesting is declared exclusively in `data/final/polity_containment.csv` as a multi-hop directed acyclic graph (`member_code -> container_code` with exclusive `[start_year, end_year)` edge intervals, authored via `container:` blocks in `wiki/polities/*.md`).
+
+`polity_type` (`national`, `subnational`, `aggregate`, `colonial`, `territory`, `city-territory`, `disputed`) is descriptive metadata only and must not be relied upon to decide nesting or spatial partition membership. Every overlapping federation, union, empire, or reporting umbrella (including historical rows typed `national` such as `DEU-1949-1990`, `FRN-1953-1964`, `AOF-1895-1960`, `AEF-1910-1960`, `AUS-1800-1901`, `SNW-1814-1905`, `PAK-1949-1971`, `F228-1945-1991`, `FID-1887-1954`, `OTT-*`, and `AUH-*`) declares its constituent members through `polity_containment.csv` edges.
+
+### WP-P8. Dedicated polities for disputed and enclave exclusions
+
+Whenever a data source reports a country excluding a disputed territory or enclave (for example FAOSTAT Morocco excluding Western Sahara, Israel excluding Palestine, or India excluding Goa and Pondicherry), `whep-polities` carries a dedicated polity with the exact polygon for that reported territory rather than routing the series onto a gross polygon.
+
+Any gross territory row relates to both parts (the exclusion polity and the excluded territory) via `data/final/polity_containment.csv` edges so consumers can traverse and reconcile both levels without double counting.
+
 ## Schema and data conventions
 
 Author territorial metadata in `wiki/polities/*.md` and source notes in `wiki/sources/*.md`. See `wiki/README.md` for frontmatter fields, slug rules, and citation formatting. Regenerate all derived tables with `bash scripts/rebuild.sh` after any wiki or alias edit.
@@ -97,6 +109,6 @@ Before starting work on an issue, search recent PRs and re-measure the premise d
 Classify every PR in its description:
 
 - **Mechanical.** Objectively correct fixes with no defensible alternative, such as an off-by-one exclusive `end_year`, a broken join, a stale baseline, or a CI workflow fix.
-- **Science decision.** Changes where defensible alternatives exist and territorial assignments or areas differ, such as a historical border split, a reporting-unit scope choice, or a conflicting source claim not already settled by WP-P1 through WP-P6. State the alternatives and the affected rows explicitly.
+- **Science decision.** Changes where defensible alternatives exist and territorial assignments or areas differ, such as a historical border split, a reporting-unit scope choice, or a conflicting source claim not already settled by WP-P1 through WP-P8. State the alternatives and the affected rows explicitly.
 
 Never guess or invent historical border dates, areas, references, or polygon bindings. Verify each claim against primary or published sources and cite it on the polity page.

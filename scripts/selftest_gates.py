@@ -3040,7 +3040,19 @@ def mutate_containment_edge_dropped(root, gpd, make_valid, affinity):
     if not rows:
         raise AssertionError("polity_containment.csv is empty, so this mutation would trip the "
                              "liveness arm instead of the coverage arm")
-    victim = rows[0]["member_code"]
+    db_path = os.path.join(root, "data/final/polities_database.csv")
+    with open(db_path, newline="", encoding="utf-8") as fh:
+        subnational = {
+            r["polity_code"]
+            for r in _csv.DictReader(fh)
+            if r.get("polity_type") == "subnational"
+        }
+    victim = next(
+        (r["member_code"] for r in rows if r["member_code"] in subnational),
+        None,
+    )
+    if victim is None:
+        raise AssertionError("no subnational member found in polity_containment.csv")
     kept = [r for r in rows if r["member_code"] != victim]
     if len(kept) == len(rows):
         raise AssertionError("no row matched the victim member; the mutation would do nothing")
