@@ -131,8 +131,8 @@ BLZ-1886-1970,British Honduras,1886,1970,colonial,BLZ,80,North America,draft,202
 BLZ-1970-1981,Belize (pre-independence),1970,1981,colonial,BLZ,80,North America,draft,2026-04-13,cshapes-2.0,80,1886,assigned,22077.31,BLZ-1886-1970,BLZ-1981-2025,,geodesic_wgs84,
 BLZ-1981-2025,Belize,1981,2025,national,BLZ,80,North America,draft,2026-04-13,cshapes-2.0,80,1886,assigned,22077.31,BLZ-1970-1981,,,geodesic_wgs84,
 BMB-1800-1899,Bemba Kingdom,1800,1899,national,,,Africa,draft,2026-04-13,paine-2024,Bemba,,assigned,65952.48,,ZMB-1964-2025,,geodesic_wgs84,
-BMU-1684-1968,British Crown Colony of Bermuda,1684,1968,national,BMU,,North America,draft,2026-06-26,gadm-4.1-adm0,BMU,,proxy,67.83,,BMU-1968-2025,,geodesic_wgs84,54
-BMU-1968-2025,Bermuda,1968,2025,territory,BMU,,North America,draft,2026-07-02,gadm-4.1-adm0,BMU,,proxy,67.83,BMU-1684-1968,,,geodesic_wgs84,54
+BMU-1684-1968,British Crown Colony of Bermuda,1684,1968,national,BMU,,North America,draft,2026-06-26,geoboundaries-6.0-adm0,BMU,,proxy,51.68,,BMU-1968-2025,,geodesic_wgs84,54
+BMU-1968-2025,Bermuda,1968,2025,territory,BMU,,North America,draft,2026-07-02,geoboundaries-6.0-adm0,BMU,,proxy,51.68,BMU-1684-1968,,,geodesic_wgs84,54
 BNB-1881-1963,British North Borneo,1881,1963,colonial,MYS,823,Asia,draft,2026-06-24,cshapes-2.0,823,1889,assigned,72557.12,,MYS-1963-1965,,geodesic_wgs84,
 BND-1800-1887,Kingdom of Bundu,1800,1887,national,,,Africa,draft,2026-04-13,paine-2024,Bundu,,assigned,10523.60,,SEN-1960-2025,,geodesic_wgs84,
 BNU-1800-1893,Bornu Empire,1800,1893,national,,,Africa,draft,2026-04-15,paine-2024,Borno,,assigned,85020.21,,NNI-1899-1904,,geodesic_wgs84,
@@ -904,7 +904,7 @@ LBY-CF-1943-1963,Libya: Cyrenaica and Fezzan (combined reporting unit),1943,1963
 LBY-CT-1934-1963,Libya: Cyrenaica and Tripolitania (combined reporting unit),1934,1963,subnational,,,Africa,draft,2026-12-13,constructed,LBY-CT-1934-1963,,proxy,1152510.47,,,,geodesic_wgs84,
 LCA-1800-1838,Saint Lucia (to 1838),1800,1838,national,LCA,,North America,draft,2026-04-15,gadm-4.1-adm0,LCA,,assigned,612.90,,LCA-1838-2025,,geodesic_wgs84,
 LCA-1838-2025,Saint Lucia,1838,2025,national,LCA,56,North America,draft,2026-04-13,gadm-4.1-adm0,LCA,,assigned,612.90,LCA-1800-1838,,,geodesic_wgs84,
-LIE-1800-2025,Liechtenstein,1800,2025,national,LIE,,Europe,draft,2026-04-13,cshapes-europe,223,1806,assigned,177.10,,,,geodesic_wgs84,160
+LIE-1800-2025,Liechtenstein,1800,2025,national,LIE,,Europe,draft,2026-04-13,eurostat-gisco-countries,LIE,,assigned,161.04,,,,geodesic_wgs84,160
 LKA-1800-2025,Sri Lanka,1800,2025,national,LKA,780,Asia,draft,2026-04-13,cshapes-2.0,780,1948,assigned,65954.43,,,,geodesic_wgs84,
 LND-1800-1887,Lunda Empire,1800,1887,national,,,Africa,draft,2026-04-15,paine-2024,Lunda,,assigned,67687.43,,COD-1960-2025; COD-1885-1891,,geodesic_wgs84,
 LSO-1868-1886,Basutoland,1868,1886,national,LSO,,Africa,draft,2026-04-16,cshapes-2.0,570,1886,assigned,30503.03,LST-1822-1868,LSO-1886-1966,,geodesic_wgs84,
@@ -1076,7 +1076,7 @@ NPL-1800-1816,Greater Nepal,1800,1816,national,NPL,,Asia,draft,2026-04-13,cliopa
 NPL-1816-2025,Nepal,1816,2025,national,NPL,,Asia,draft,2026-04-12,cliopatria,Nepal,1929,assigned,148403.75,NPL-1800-1816,,,geodesic_wgs84,
 NRH-1911-1953,Northern Rhodesia (1911-1953),1911,1953,colonial,ZMB,,,draft,,cshapes-2.0,551,1911,assigned,752071.57,NWR-1900-1905,FRN-1953-1964,,geodesic_wgs84,751924
 NRH-1953-1964,Northern Rhodesia within Federation of Rhodesia and Nyasaland (1953-1964),1953,1964,national,ZMB,551,Africa,draft,2026-07-02,cshapes-2.0,551,1953,assigned,752071.57,NRH-1911-1953,ZMB-1964-2025,,geodesic_wgs84,
-NRU-1888-2025,Nauru,1888,2025,national,NRU,970,Oceania,draft,2026-04-13,gadm-4.1-adm0,NRU,,assigned,22.02,,,,geodesic_wgs84,21
+NRU-1888-2025,Nauru,1888,2025,national,NRU,970,Oceania,draft,2026-04-13,eurostat-gisco-countries,NRU,,assigned,20.93,,,,geodesic_wgs84,21
 NRUBAN-1900-1952,"Nauru and Ocean Island (Phosphate Islands, combined reporting unit)",1900,1952,aggregate,,,Oceania,draft,2026-12-13,constructed,NRUBAN-1900-1952,,assigned,28.74,,,,geodesic_wgs84,
 NSW-1800-1901,New South Wales (to 1900),1800,1901,national,NSW,,Oceania,draft,2026-04-15,cshapes-2.0,901,1886,assigned,799522.13,,AUS-1901-2025,,geodesic_wgs84,
 NUP-1800-1897,Nupe Kingdom (Bida Emirate),1800,1897,national,NGA,,Africa,draft,2026-04-15,none,,,unassigned,,,NNI-1899-1904,,,
@@ -1274,7 +1274,7 @@ SWE-1905-2025,Sweden,1905,2025,national,SWE,380,Europe,draft,2026-04-13,cshapes-
 SWK-1800-1894,Swazi Kingdom,1800,1894,national,,,Africa,draft,2026-04-15,paine-2024,Swazi,,assigned,22365.42,,SWZ-1894-2025,,geodesic_wgs84,
 SWZ-1894-2025,Eswatini,1894,2025,national,SWZ,572,Africa,draft,2026-04-13,cshapes-2.0,572,1902,assigned,17103.18,,,,geodesic_wgs84,
 SXM-2010-2025,Sint Maarten,2010,2025,territory,SXM,,North America,draft,2026-08-24,gadm-4.1-adm0,SXM,,estimate,37.97,ANT-1961-2010,,,geodesic_wgs84,
-SYC-1903-2025,Seychelles,1903,2025,national,SYC,591,Africa,draft,2026-04-13,gadm-4.1-adm0,SYC,,assigned,488.31,MUS-1800-2025,,,geodesic_wgs84,455
+SYC-1903-2025,Seychelles,1903,2025,national,SYC,591,Africa,draft,2026-04-13,eurostat-gisco-countries,SYC,,assigned,463.05,MUS-1800-2025,,,geodesic_wgs84,455
 SYL-1920-1944,"Syria and Lebanon (French Mandate, combined reporting unit)",1920,1944,aggregate,,,Asia,draft,2026-09-24,constructed,SYL-1920-1944,1930,assigned,198278.76,,SYL-1944-1953,,geodesic_wgs84,203000
 SYL-1944-1953,Syria and Lebanon (combined statistical unit),1944,1953,aggregate,,,Asia,draft,2026-07-01,constructed,SYL-1944-1953,1949,assigned,198278.76,SYL-1920-1944,SYR-1946-1967; LBN-1944-2025,,geodesic_wgs84,
 SYL-1953-1967,"Syria and Lebanon (combined reporting unit, 1953-1967)",1953,1967,aggregate,,,Asia,draft,2026-12-13,constructed,SYL-1944-1953,,assigned,198278.76,,,,geodesic_wgs84,
@@ -1410,7 +1410,7 @@ VAT-1929-2025,Holy See (Vatican City State),1929,2025,national,VAT,,Europe,draft
 VCT-1800-1833,Saint Vincent (to 1833),1800,1833,national,VCT,,North America,draft,2026-04-15,gadm-4.1-adm0,VCT,,assigned,390.93,,VCT-1833-2025,,geodesic_wgs84,
 VCT-1833-2025,Saint Vincent and the Grenadines,1833,2025,national,VCT,57,North America,draft,2026-04-13,gadm-4.1-adm0,VCT,,assigned,390.93,VCT-1800-1833,,,geodesic_wgs84,
 VEN-1830-2025,Venezuela,1830,2025,national,VEN,101,South America,draft,2026-04-12,cshapes-2.0,101,1886,assigned,910637.72,COL-1800-1830,,,geodesic_wgs84,
-VGB-1800-2025,British Virgin Islands,1800,2025,national,VGB,,North America,draft,2026-06-26,gadm-4.1-adm0,VGB,,assigned,167.94,,,,geodesic_wgs84,153
+VGB-1800-2025,British Virgin Islands,1800,2025,national,VGB,,North America,draft,2026-06-26,eurostat-gisco-countries,VGB,,assigned,153.75,,,,geodesic_wgs84,153
 VIC-1851-1901,Victoria (to 1900),1851,1901,national,VIC,,Oceania,draft,2026-04-15,cshapes-2.0,904,1886,assigned,238296.89,NSW-1800-1901,AUS-VIC-1901-2025,,geodesic_wgs84,
 VIR-1917-2025,United States Virgin Islands,1917,2025,colonial,VIR,,North America,draft,2026-06-26,gadm-4.1-adm0,VIR,2023,assigned,366.69,DWI-1800-1917,,,geodesic_wgs84,346
 VNM-1887-1954,Vietnam (French Indochina),1887,1954,national,VNM,815,Asia,draft,2026-06-24,cshapes-2.0,815,1894,assigned,324094.61,FCC-1862-1887,DRV-1954-1975; RVN-1954-1975,,geodesic_wgs84,

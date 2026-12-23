@@ -131,8 +131,8 @@ BLZ-1886-1970,British Honduras,1886,1970,cshapes-2.0,1886.0,assigned,True,assume
 BLZ-1970-1981,Belize (pre-independence),1970,1981,cshapes-2.0,1886.0,assigned,False,back_projected,False,False,stable_confirmed,-0.07,"polygon vintage 1886 is BEFORE the period starts (1970); border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.07%), so the single polygon is not an assumption",0
 BLZ-1981-2025,Belize,1981,2025,cshapes-2.0,1886.0,assigned,False,back_projected,True,False,stable_where_covered,-0.07,polygon vintage 1886 is BEFORE the period starts (1981),0
 BMB-1800-1899,Bemba Kingdom,1800,1899,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
-BMU-1684-1968,British Crown Colony of Bermuda,1684,1968,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,58
-BMU-1968-2025,Bermuda,1968,2025,gadm-4.1-adm0,,proxy,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+BMU-1684-1968,British Crown Colony of Bermuda,1684,1968,geoboundaries-6.0-adm0,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,58
+BMU-1968-2025,Bermuda,1968,2025,geoboundaries-6.0-adm0,,proxy,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 BNB-1881-1963,British North Borneo,1881,1963,cshapes-2.0,1889.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.09,single 1889 polygon held across a 82y span (1881-1963); borders may have changed,129
 BND-1800-1887,Kingdom of Bundu,1800,1887,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 BNU-1800-1893,Bornu Empire,1800,1893,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -904,7 +904,7 @@ LBY-CF-1943-1963,Libya: Cyrenaica and Fezzan (combined reporting unit),1943,1963
 LBY-CT-1934-1963,Libya: Cyrenaica and Tripolitania (combined reporting unit),1934,1963,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 LCA-1800-1838,Saint Lucia (to 1838),1800,1838,gadm-4.1-adm0,,assigned,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 LCA-1838-2025,Saint Lucia,1838,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,166
-LIE-1800-2025,Liechtenstein,1800,2025,cshapes-europe,1806.0,assigned,True,assumed_constant,True,True,no_reference,,single 1806 polygon held across a 225y span (1800-2025); borders may have changed,43
+LIE-1800-2025,Liechtenstein,1800,2025,eurostat-gisco-countries,,assigned,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,43
 LKA-1800-2025,Sri Lanka,1800,2025,cshapes-2.0,1948.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.04,single 1948 polygon held across a 225y span (1800-2025); borders may have changed,1078
 LND-1800-1887,Lunda Empire,1800,1887,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 LSO-1868-1886,Basutoland,1868,1886,cshapes-2.0,1886.0,assigned,True,measured,False,False,no_reference,,vintage 1886 faithful to period 1868-1886,4
@@ -1076,7 +1076,7 @@ NPL-1800-1816,Greater Nepal,1800,1816,cliopatria,1800.0,assigned,False,measured,
 NPL-1816-2025,Nepal,1816,2025,cliopatria,1929.0,assigned,True,assumed_constant,True,False,no_reference,,single 1929 polygon held across a 209y span (1816-2025); borders may have changed,38
 NRH-1911-1953,Northern Rhodesia (1911-1953),1911,1953,cshapes-2.0,1911.0,assigned,True,assumed_constant,True,True,no_reference,,single 1911 polygon held across a 42y span (1911-1953); borders may have changed,246
 NRH-1953-1964,Northern Rhodesia within Federation of Rhodesia and Nyasaland (1953-1964),1953,1964,cshapes-2.0,1953.0,assigned,True,measured,False,False,no_reference,,vintage 1953 faithful to period 1953-1964,8
-NRU-1888-2025,Nauru,1888,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,29
+NRU-1888-2025,Nauru,1888,2025,eurostat-gisco-countries,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,29
 NRUBAN-1900-1952,"Nauru and Ocean Island (Phosphate Islands, combined reporting unit)",1900,1952,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 NSW-1800-1901,New South Wales (to 1900),1800,1901,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,no_reference,,single 1886 polygon held across a 101y span (1800-1901); borders may have changed,195
 NUP-1800-1897,Nupe Kingdom (Bida Emirate),1800,1897,none,,unassigned,True,unassigned,True,False,no_reference,,no polygon (honest gap; never a false territory),0
@@ -1274,7 +1274,7 @@ SWE-1905-2025,Sweden,1905,2025,cshapes-2.0,1905.0,assigned,True,assumed_constant
 SWK-1800-1894,Swazi Kingdom,1800,1894,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SWZ-1894-2025,Eswatini,1894,2025,cshapes-2.0,1902.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.04,single 1902 polygon held across a 131y span (1894-2025); borders may have changed,155
 SXM-2010-2025,Sint Maarten,2010,2025,gadm-4.1-adm0,,estimate,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
-SYC-1903-2025,Seychelles,1903,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,35
+SYC-1903-2025,Seychelles,1903,2025,eurostat-gisco-countries,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,35
 SYL-1920-1944,"Syria and Lebanon (French Mandate, combined reporting unit)",1920,1944,constructed,1930.0,assigned,True,measured,False,False,no_reference,,vintage 1930 faithful to period 1920-1944,278
 SYL-1944-1953,Syria and Lebanon (combined statistical unit),1944,1953,constructed,1949.0,assigned,True,measured,False,False,no_reference,,vintage 1949 faithful to period 1944-1953,13
 SYL-1953-1967,"Syria and Lebanon (combined reporting unit, 1953-1967)",1953,1967,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -1410,7 +1410,7 @@ VAT-1929-2025,Holy See (Vatican City State),1929,2025,gadm-4.1-adm0,,estimate,Tr
 VCT-1800-1833,Saint Vincent (to 1833),1800,1833,gadm-4.1-adm0,,assigned,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 VCT-1833-2025,Saint Vincent and the Grenadines,1833,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,265
 VEN-1830-2025,Venezuela,1830,2025,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.02,single 1886 polygon held across a 195y span (1830-2025); borders may have changed,1050
-VGB-1800-2025,British Virgin Islands,1800,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,38
+VGB-1800-2025,British Virgin Islands,1800,2025,eurostat-gisco-countries,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,38
 VIC-1851-1901,Victoria (to 1900),1851,1901,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,no_reference,,single 1886 polygon held across a 50y span (1851-1901); borders may have changed,195
 VIR-1917-2025,United States Virgin Islands,1917,2025,gadm-4.1-adm0,2023.0,assigned,True,assumed_constant,True,True,no_reference,,single 2023 polygon held across a 108y span (1917-2025); borders may have changed,65
 VNM-1887-1954,Vietnam (French Indochina),1887,1954,cshapes-2.0,1894.0,assigned,True,assumed_constant,True,True,changed,-14.68,single 1894 polygon held across a 67y span (1887-1954); borders may have changed,232

@@ -131,8 +131,8 @@ BLZ-1886-1970,1886,1970,80,colonial,cshapes-2.0,22076,stable_confirmed,1,1886-19
 BLZ-1970-1981,1970,1981,80,colonial,cshapes-2.0,22076,stable_confirmed,1,1970-1980,0,22092,22092,,,0.994,-0.07
 BLZ-1981-2025,1981,2025,80,national,cshapes-2.0,22076,stable_where_covered,1,1981-2019,0,22092,22092,,,0.994,-0.07
 BMB-1800-1899,1800,1899,,national,paine-2024,65953,no_reference,0,,0,,,,,,
-BMU-1684-1968,1684,1968,,national,gadm-4.1-adm0,68,no_reference,0,,0,,,,,,
-BMU-1968-2025,1968,2025,,territory,gadm-4.1-adm0,68,no_reference,0,,0,,,,,,
+BMU-1684-1968,1684,1968,,national,geoboundaries-6.0-adm0,52,no_reference,0,,0,,,,,,
+BMU-1968-2025,1968,2025,,territory,geoboundaries-6.0-adm0,52,no_reference,0,,0,,,,,,
 BNB-1881-1963,1881,1963,823,colonial,cshapes-2.0,72557,stable_where_covered,1,1888-1962,2,72620,72620,,,0.995,-0.09
 BND-1800-1887,1800,1887,,national,paine-2024,10524,no_reference,0,,0,,,,,,
 BNU-1800-1893,1800,1893,,national,paine-2024,85033,no_reference,0,,0,,,,,,
@@ -904,7 +904,7 @@ LBY-CF-1943-1963,1943,1963,,aggregate,constructed,1301639,no_reference,0,,0,,,,,
 LBY-CT-1934-1963,1934,1963,,subnational,constructed,1152556,no_reference,0,,0,,,,,,
 LCA-1800-1838,1800,1838,,national,gadm-4.1-adm0,613,no_reference,0,,0,,,,,,
 LCA-1838-2025,1838,2025,56,national,gadm-4.1-adm0,613,no_reference,0,,0,,,,,,
-LIE-1800-2025,1800,2025,,national,cshapes-europe,177,no_reference,0,,0,,,,,,
+LIE-1800-2025,1800,2025,,national,eurostat-gisco-countries,161,no_reference,0,,0,,,,,,
 LKA-1800-2025,1800,2025,780,national,cshapes-2.0,65955,stable_where_covered,1,1886-2019,1,65983,65983,,,0.994,-0.04
 LND-1800-1887,1800,1887,,national,paine-2024,67687,no_reference,0,,0,,,,,,
 LSO-1868-1886,1868,1886,,national,cshapes-2.0,30503,no_reference,0,,0,,,,,,
@@ -1076,7 +1076,7 @@ NPL-1800-1816,1800,1816,,national,cliopatria,179823,no_reference,0,,0,,,,,,
 NPL-1816-2025,1816,2025,,national,cliopatria,148391,no_reference,0,,0,,,,,,
 NRH-1911-1953,1911,1953,,colonial,cshapes-2.0,752073,no_reference,0,,0,,,,,,
 NRH-1953-1964,1953,1964,551,national,cshapes-2.0,752073,no_reference,0,,0,,,,,,
-NRU-1888-2025,1888,2025,970,national,gadm-4.1-adm0,22,no_reference,0,,0,,,,,,
+NRU-1888-2025,1888,2025,970,national,eurostat-gisco-countries,21,no_reference,0,,0,,,,,,
 NRUBAN-1900-1952,1900,1952,,aggregate,constructed,29,no_reference,0,,0,,,,,,
 NSW-1800-1901,1800,1901,,national,cshapes-2.0,799589,no_reference,0,,0,,,,,,
 NUP-1800-1897,1800,1897,,national,none,,no_reference,0,,0,,,,,,
@@ -1274,7 +1274,7 @@ SWE-1905-2025,1905,2025,380,national,cshapes-2.0,445909,stable_where_covered,1,1
 SWK-1800-1894,1800,1894,,national,paine-2024,22366,no_reference,0,,0,,,,,,
 SWZ-1894-2025,1894,2025,572,national,cshapes-2.0,17103,stable_where_covered,1,1895-2019,2,17111,17111,,,0.997,-0.04
 SXM-2010-2025,2010,2025,,territory,gadm-4.1-adm0,38,no_reference,0,,0,,,,,,
-SYC-1903-2025,1903,2025,591,national,gadm-4.1-adm0,488,no_reference,0,,0,,,,,,
+SYC-1903-2025,1903,2025,591,national,eurostat-gisco-countries,463,no_reference,0,,0,,,,,,
 SYL-1920-1944,1920,1944,,aggregate,constructed,198309,no_reference,0,,0,,,,,,
 SYL-1944-1953,1944,1953,,aggregate,constructed,198309,no_reference,0,,0,,,,,,
 SYL-1953-1967,1953,1967,,aggregate,constructed,198309,no_reference,0,,0,,,,,,
@@ -1410,7 +1410,7 @@ VAT-1929-2025,1929,2025,,national,gadm-4.1-adm0,1,no_reference,0,,0,,,,,,
 VCT-1800-1833,1800,1833,,national,gadm-4.1-adm0,391,no_reference,0,,0,,,,,,
 VCT-1833-2025,1833,2025,57,national,gadm-4.1-adm0,391,no_reference,0,,0,,,,,,
 VEN-1830-2025,1830,2025,101,national,cshapes-2.0,910634,stable_where_covered,1,1886-2019,0,910834,910834,,,0.998,-0.02
-VGB-1800-2025,1800,2025,,national,gadm-4.1-adm0,168,no_reference,0,,0,,,,,,
+VGB-1800-2025,1800,2025,,national,eurostat-gisco-countries,154,no_reference,0,,0,,,,,,
 VIC-1851-1901,1851,1901,,national,cshapes-2.0,238319,no_reference,0,,0,,,,,,
 VIR-1917-2025,1917,2025,,colonial,gadm-4.1-adm0,367,no_reference,0,,0,,,,,,
 VNM-1887-1954,1887,1954,815,national,cshapes-2.0,324094,changed,2,1887-1953,0,379848,324216,1.172,1893,0.851,-14.68
