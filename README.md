@@ -477,6 +477,8 @@ Declared in `scripts/sources.yaml`:
 | `gadm-3.6` | GADM 3.6 (legacy subnational) | `GID_1` | Placeholder; no current wiki citations |
 | `gadm-4.1-adm2` | [GADM 4.1](https://gadm.org/) | `GID_2` | Second-level units where a country reports below admin-1 (`IDN`, `FRA`, `ITA`) |
 | `eurostat-gisco-nuts2` | [Eurostat GISCO](https://gisco-services.ec.europa.eu/distribution/v2/nuts/) NUTS 2021 level 2 | `NUTS_ID` | Portugal's five mainland NUTS II regions; a region cannot be unioned from whole districts (Alentejo falls 24.9% short) |
+| `eurostat-gisco-countries` | [Eurostat GISCO](https://gisco-services.ec.europa.eu/distribution/v2/countries/) Countries 2024 (1:1M) | `ISO3_CODE` | Small-territory outlines (`LIE`, `VGB`, `SYC`, `NRU`) where CShapes-Europe or GADM 4.1 adm0 overstate land area (#570) |
+| `geoboundaries-6.0-adm0` | [geoBoundaries](https://www.geoboundaries.org/) gbOpen v6.0.0 ADM0 | `shapeGroup` | Land-only island outline for Bermuda (`BMU`), removing enclosed marine sounds filled by GADM 4.1 and GISCO 01M (#570) |
 | `paine-2024` | [Paine, Qiu & Ricart-Huguet (APSR 2024)](https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/9QJVJ1) | `PCS` | Pre-colonial African states |
 | `cliopatria` | [Seshat Global History Databank](https://github.com/Seshat-Global-History-Databank/cliopatria) | `Name` + year | Broad historical coverage |
 | `histogis-1860-habsburg` | [HistoGIS ACDH-CH](https://histogis.acdh.oeaw.ac.at/) (dissolved crownlands) | `polity_code` | Derived source (has `build.py`) |

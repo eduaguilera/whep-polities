@@ -16,11 +16,11 @@ double the real polity total.)
 |---|---|
 | Polities in the database | 1443 |
 | Polity pages | 1443 |
-| Sources ingested | 47 |
+| Sources ingested | 49 |
 | `status: draft` | 1334 |
 | `status: reviewed` | 59 |
 | `status: superseded` / `retired` | 27 / 23 |
-| Pages with no source citation | 630 |
+| Pages with no source citation | 627 |
 | Pages citing biger-1995 | 429 |
 | Open questions (`### oq-`) | 2011 |
 
