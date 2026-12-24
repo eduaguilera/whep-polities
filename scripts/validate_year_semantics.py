@@ -139,6 +139,16 @@ BASELINE_EXPIRED_WINS = frozenset({
     ("CYR-1934-1943", 1943),
     ("KORP-1948-1953", 1953),
     ("TRP-1912-1943", 1943),
+    # Added 2026-12-24 (whep-normalize batch 3, issue #706), same family-unreachable mechanism:
+    # CAR-1945-1978, MNP-1899-1986, and PLW-1914-1953 carry iso3: NA and disambiguated names
+    # ("Caroline Islands Trust District", "Northern Mariana Islands Colony and Trust", "Palau
+    # Islands") so bare ISO/name lookups (including FishStat "Palau" 1952 -> None pinned in
+    # crosscheck_matchers.py) never land on them while their successors carry iso3 MNP/PLW or
+    # bare names. Explicit whep-normalize aliases route every boundary year cleanly (1946-1952
+    # -> PLW-1914-1953, 1953-1960 -> PLW-1953-2025).
+    ("CAR-1920-1945", 1945),
+    ("MNP-1899-1986", 1986),
+    ("PLW-1914-1953", 1953),
     ("F228-1856-1905", 1905),     # family unreachable
     ("F228-1914-1917", 1917),     # family unreachable
     ("F228-1917-1918", 1918),     # family unreachable

@@ -3497,6 +3497,461 @@ def build_dza_tsd_1902_1957() -> ogr.Geometry:
     )
 
 
+# ---------- whep-normalize batch 3 (issue #706, 2026-12-24) ----------
+# Sub-colonial polygons from 10 newly added GADM 4.1 FETCH_ONLY per-country files
+# (NGA, GNQ, SLV, TLS, MOZ, SEN, MLT, MUS, TWN, SYR) plus exact unions/differences
+# from local GADM 4.1, CShapes 2.0, and Cliopatria geometries.
+
+
+def _gadm_country_union(iso: str, level: int, gids: tuple[str, ...]) -> ogr.Geometry:
+    """Union multiple GID_<level> features from a single per-country gadm41_<iso>.gpkg."""
+    path = GADM41_DIR / f"gadm41_{iso}.gpkg"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} missing - run scripts/sources/gadm-4.1/fetch.sh first.")
+    ds = ogr.Open(str(path))
+    lyr = ds.GetLayerByName(f"ADM_ADM_{level}")
+    if lyr is None:
+        raise LookupError(f"{path.name} has no ADM_ADM_{level} layer")
+    wanted = set(gids)
+    found: dict[str, ogr.Geometry] = {}
+    for f in lyr:
+        gid = f.GetField(f"GID_{level}")
+        if gid in wanted:
+            found[gid] = f.GetGeometryRef().Clone()
+    missing = wanted - set(found)
+    if missing:
+        raise LookupError(f"{path.name} ADM_ADM_{level} missing GIDs: {sorted(missing)}")
+    return _union(*(found[g] for g in gids))
+
+
+_NGA_EAST_GID1 = (
+    "NGA.1_1",   # Abia
+    "NGA.3_1",   # Akwa Ibom
+    "NGA.4_1",   # Anambra
+    "NGA.6_1",   # Bayelsa
+    "NGA.9_1",   # Cross River
+    "NGA.11_1",  # Ebonyi
+    "NGA.14_1",  # Enugu
+    "NGA.17_1",  # Imo
+    "NGA.33_1",  # Rivers
+)
+
+_NGA_WEST_GID1 = (
+    "NGA.10_1",  # Delta
+    "NGA.12_1",  # Edo
+    "NGA.13_1",  # Ekiti
+    "NGA.28_1",  # Ogun
+    "NGA.29_1",  # Ondo
+    "NGA.30_1",  # Osun
+    "NGA.31_1",  # Oyo
+)
+
+# Colony Province hinterland LGAs transferred to Western Region under the 1954 constitution
+# (all of Lagos State except the 4 Federal Territory municipal LGAs: Apapa, Lagos Island,
+# Mainland, Surulere).
+_NGA_WEST_LAGOS_COLONY_GID2 = (
+    "NGA.25.1_1",   # Agege
+    "NGA.25.2_1",   # Ajeromi/Ifelodun
+    "NGA.25.3_1",   # Alimosho
+    "NGA.25.4_1",   # Amuwo Odofin
+    "NGA.25.6_1",   # Badagry
+    "NGA.25.7_1",   # Epe
+    "NGA.25.8_1",   # Eti-Osa
+    "NGA.25.9_1",   # Ibeju-Lekki
+    "NGA.25.10_1",  # Ifako/Ijaye
+    "NGA.25.11_1",  # Ikeja
+    "NGA.25.12_1",  # Ikorodu
+    "NGA.25.13_1",  # Kosofe
+    "NGA.25.16_1",  # Mushin
+    "NGA.25.17_1",  # Ojo
+    "NGA.25.18_1",  # Oshodi/Isolo
+    "NGA.25.19_1",  # Shomolu
+)
+
+_VNM_ANNAM_GID1 = (
+    "VNM.8_1",   # Binh Dinh
+    "VNM.11_1",  # Binh Thuan
+    "VNM.15_1",  # Dak Lak
+    "VNM.16_1",  # Dak Nong
+    "VNM.19_1",  # Da Nang
+    "VNM.21_1",  # Gia Lai
+    "VNM.29_1",  # Ha Tinh
+    "VNM.32_1",  # Khanh Hoa
+    "VNM.34_1",  # Kon Tum
+    "VNM.37_1",  # Lam Dong
+    "VNM.41_1",  # Nghe An
+    "VNM.43_1",  # Ninh Thuan
+    "VNM.45_1",  # Phu Yen
+    "VNM.46_1",  # Quang Binh
+    "VNM.47_1",  # Quang Nam
+    "VNM.48_1",  # Quang Ngai
+    "VNM.50_1",  # Quang Tri
+    "VNM.54_1",  # Thua Thien Hue
+    "VNM.57_1",  # Thanh Hoa
+)
+
+_VNM_COCHINCHINA_GID1 = (
+    "VNM.1_1",   # An Giang
+    "VNM.2_1",   # Bac Lieu
+    "VNM.6_1",   # Ben Tre
+    "VNM.7_1",   # Ba Ria - Vung Tau
+    "VNM.9_1",   # Binh Duong
+    "VNM.10_1",  # Binh Phuoc
+    "VNM.12_1",  # Can Tho
+    "VNM.13_1",  # Ca Mau
+    "VNM.17_1",  # Dong Nai
+    "VNM.18_1",  # Dong Thap
+    "VNM.24_1",  # Hau Giang
+    "VNM.25_1",  # Ho Chi Minh
+    "VNM.33_1",  # Kien Giang
+    "VNM.39_1",  # Long An
+    "VNM.51_1",  # Soc Trang
+    "VNM.53_1",  # Tay Ninh
+    "VNM.58_1",  # Tien Giang
+    "VNM.59_1",  # Tra Vinh
+    "VNM.61_1",  # Vinh Long
+)
+
+_MOZ_COL_PRE29_GID1 = (
+    "MOZ.2_1",   # Gaza
+    "MOZ.3_1",   # Inhambane
+    "MOZ.5_1",   # Maputo City
+    "MOZ.6_1",   # Maputo
+    "MOZ.7_1",   # Nampula
+    "MOZ.10_1",  # Tete
+    "MOZ.11_1",  # Zambezia
+)
+
+# East Coast of Sumatra Residency (Oostkust van Sumatra, 1873-1942): the 15 eastern North
+# Sumatra regencies/cities (Langkat, Deli-Serdang, Karo, Simalungun, Asahan, Labuhanbatu)
+# plus the 9 Riau regencies of Afdeling Bengkalis (Bengkalis, Siak, Rokan, Kampar, Pelalawan,
+# Dumai, Meranti, Pekanbaru). Measures 94,997 km2 vs 1930 census 94,583 km2 (+0.4%).
+_IDN_SUME_GID2 = (
+    "IDN.32.1_1", "IDN.32.2_1", "IDN.32.4_1", "IDN.32.7_1", "IDN.32.8_1", "IDN.32.9_1",
+    "IDN.32.10_1", "IDN.32.11_1", "IDN.32.12_1", "IDN.32.13_1", "IDN.32.15_1",
+    "IDN.32.25_1", "IDN.32.27_1", "IDN.32.29_1", "IDN.32.33_1",
+    "IDN.24.1_1", "IDN.24.2_1", "IDN.24.5_1", "IDN.24.6_1", "IDN.24.8_1", "IDN.24.9_1",
+    "IDN.24.10_1", "IDN.24.11_1", "IDN.24.12_1",
+)
+
+# Spanish Ifni (1934-1969): the 8 Ait Baamrane communes of Cercle d'Ifni plus Sidi Ifni
+# south of Oued Bou Sedra (excluding French-zone Mirleft MAR.12.6.2.4_1). Measures
+# ~1,600 km2 vs official 1,502 km2 (+6.5%).
+_MAR_IFNI_GID4 = (
+    "MAR.12.6.2.1_1",  # Arbaa Ait Abdallah
+    "MAR.12.6.2.2_1",  # Imi N'Fast
+    "MAR.12.6.2.3_1",  # Mesti
+    "MAR.12.6.2.5_1",  # Sbouya
+    "MAR.12.6.2.6_1",  # Tangarfa
+    "MAR.12.6.2.7_1",  # Tioughza
+    "MAR.12.6.2.8_1",  # Tnine Amellou
+    "MAR.12.6.5.1_1",  # Sidi Ifni
+)
+
+
+def _only_polygons(geom: ogr.Geometry) -> ogr.Geometry:
+    """Extract only polygonal components from a GeometryCollection / Polygon / MultiPolygon."""
+    out = ogr.Geometry(ogr.wkbMultiPolygon)
+
+    def _collect(g: ogr.Geometry) -> None:
+        t = ogr.GT_Flatten(g.GetGeometryType())
+        if t == ogr.wkbPolygon:
+            out.AddGeometry(g)
+        elif t in (ogr.wkbMultiPolygon, ogr.wkbGeometryCollection):
+            for i in range(g.GetGeometryCount()):
+                _collect(g.GetGeometryRef(i))
+
+    _collect(geom)
+    return out
+
+
+def build_bcm_n_1916_1961() -> ogr.Geometry:
+    """Northern Cameroons (1916-1961): CShapes 472 (British Cameroons) intersected with CShapes 475 (post-1961 Nigeria)."""
+    return _only_polygons(
+        _valid(_cshapes2_step(472, 1922, 1961), "BCM").Intersection(
+            _valid(_cshapes2_step(475, 1961, 2019), "NGA 1961")
+        )
+    )
+
+
+def build_bcm_s_1916_1961() -> ogr.Geometry:
+    """Southern Cameroons (1916-1961): CShapes 472 (British Cameroons) intersected with CShapes 471 (post-1961 Cameroon)."""
+    return _only_polygons(
+        _valid(_cshapes2_step(472, 1922, 1961), "BCM").Intersection(
+            _valid(_cshapes2_step(471, 1961, 2019), "CMR 1961")
+        )
+    )
+
+
+def build_nga_e_1939_1967() -> ogr.Geometry:
+    """Eastern Region of Nigeria (1939-1967): 9 GADM 4.1 NGA ADM1 states."""
+    return _gadm_country_union("NGA", 1, _NGA_EAST_GID1)
+
+
+def build_nga_w_1939_1963() -> ogr.Geometry:
+    """Western Region of Nigeria (1939-1963): 7 GADM 4.1 NGA ADM1 states plus 16 Colony Province LGAs."""
+    return _union(
+        _gadm_country_union("NGA", 1, _NGA_WEST_GID1),
+        _gadm_country_union("NGA", 2, _NGA_WEST_LAGOS_COLONY_GID2),
+    )
+
+
+def build_ngnc_1916_1961() -> ogr.Geometry:
+    """Northern Nigeria and Northern Cameroons combined: CShapes 4784 (1904-1913) union BCM-N-1916-1961."""
+    return _union(_cshapes2_step(4784, 1904, 1913), build_bcm_n_1916_1961())
+
+
+def build_gnq_fpo_1886_1968() -> ogr.Geometry:
+    """Fernando Po (Bioko and Annobon, Spanish Guinea): GADM 4.1 GNQ ADM1 GNQ.1_1, GNQ.2_1, GNQ.3_1."""
+    return _gadm_country_union("GNQ", 1, ("GNQ.1_1", "GNQ.2_1", "GNQ.3_1"))
+
+
+def build_gnq_rmu_1886_1968() -> ogr.Geometry:
+    """Rio Muni (continental Spanish Guinea): GADM 4.1 GNQ ADM1 GNQ.4_1..GNQ.7_1."""
+    return _gadm_country_union("GNQ", 1, ("GNQ.4_1", "GNQ.5_1", "GNQ.6_1", "GNQ.7_1"))
+
+
+def build_vnm_ann_1887_1954() -> ogr.Geometry:
+    """French Annam (1887-1954): 19 central Vietnamese provinces in GADM 4.1 ADM1."""
+    return _gadm_country_union("VNM", 1, _VNM_ANNAM_GID1)
+
+
+def build_vnm_coc_1887_1954() -> ogr.Geometry:
+    """French Cochinchina (1887-1954): 19 southern Vietnamese provinces in GADM 4.1 ADM1."""
+    return _gadm_country_union("VNM", 1, _VNM_COCHINCHINA_GID1)
+
+
+def build_vnm_ct_1887_1954() -> ogr.Geometry:
+    """Cochinchina and Tonkin combined reporting unit."""
+    return _union(build_vnm_coc_1887_1954(), build_vnm_ton_1887_1945())
+
+
+def build_vnm_ac_1887_1954() -> ogr.Geometry:
+    """Annam and Cochinchina combined reporting unit."""
+    return _union(build_vnm_ann_1887_1954(), build_vnm_coc_1887_1954())
+
+
+def build_vnm_at_1887_1954() -> ogr.Geometry:
+    """Annam and Tonkin combined reporting unit."""
+    return _union(build_vnm_ann_1887_1954(), build_vnm_ton_1887_1945())
+
+
+def build_buric_1934_1954() -> ogr.Geometry:
+    """Burma and French Indochina combined: Cliopatria Burma (1967) union FID-1887-1954."""
+    return _union(_cliopatria_feature("Burma", 1967), build_fid_1887_1954())
+
+
+def build_slv_ss_1824_2025() -> ogr.Geometry:
+    """San Salvador Department (El Salvador): GADM 4.1 SLV ADM1 SLV.10_1."""
+    return _union(_gadm_country("SLV", 1, "SLV.10_1"))
+
+
+def build_tls_at_1859_2025() -> ogr.Geometry:
+    """Atauro Island (Kambing, Timor-Leste): GADM 4.1 TLS ADM2 TLS.7.1_1."""
+    return _union(_gadm_country("TLS", 2, "TLS.7.1_1"))
+
+
+def build_moz_nya_1891_1929() -> ogr.Geometry:
+    """Nyassa Company territory (1891-1929): GADM 4.1 MOZ ADM1 Cabo Delgado and Niassa."""
+    return _gadm_country_union("MOZ", 1, ("MOZ.1_1", "MOZ.8_1"))
+
+
+def build_moz_cmp_1891_1942() -> ogr.Geometry:
+    """Mozambique Company territory (1891-1942): GADM 4.1 MOZ ADM1 Manica and Sofala."""
+    return _gadm_country_union("MOZ", 1, ("MOZ.4_1", "MOZ.9_1"))
+
+
+def build_moz_col_1891_1929() -> ogr.Geometry:
+    """Colony of Mozambique directly administered (1891-1929): 7 GADM 4.1 MOZ ADM1 provinces."""
+    return _gadm_country_union("MOZ", 1, _MOZ_COL_PRE29_GID1)
+
+
+def build_moz_col_1929_1942() -> ogr.Geometry:
+    """Colony of Mozambique directly administered (1929-1942): 9 GADM 4.1 MOZ ADM1 provinces post-Nyassa expiry."""
+    return _union(build_moz_col_1891_1929(), build_moz_nya_1891_1929())
+
+
+def build_sen_dk_1924_1946() -> ogr.Geometry:
+    """Dakar and Dependencies (1924-1946): GADM 4.1 SEN ADM1 SEN.1_1."""
+    return _union(_gadm_country("SEN", 1, "SEN.1_1"))
+
+
+def build_mlt_gz_1800_2025() -> ogr.Geometry:
+    """Gozo (Malta): GADM 4.1 MLT ADM1 MLT.2_1 (Ghawdex)."""
+    return _union(_gadm_country("MLT", 1, "MLT.2_1"))
+
+
+def build_mus_ro_1814_2025() -> ogr.Geometry:
+    """Rodrigues Island (Mauritius): GADM 4.1 MUS ADM1 MUS.10_1."""
+    return _union(_gadm_country("MUS", 1, "MUS.10_1"))
+
+
+def build_mus_xrod_1814_1965() -> ogr.Geometry:
+    """Dependencies of Mauritius excluding Rodrigues (Agalega, St Brandon, Chagos)."""
+    return _union(
+        _gadm_country_union("MUS", 1, ("MUS.1_1", "MUS.11_1")),
+        _gadm_adm0("IOT"),
+    )
+
+
+def build_mus_dep_1814_1965() -> ogr.Geometry:
+    """Dependencies of Mauritius (Rodrigues, Agalega, St Brandon, Chagos, 1814-1965)."""
+    return _union(build_mus_ro_1814_2025(), build_mus_xrod_1814_1965())
+
+
+def build_twn_pen_1895_1945() -> ogr.Geometry:
+    """Pescadores Islands (Penghu, Japanese Taiwan): GADM 4.1 TWN ADM2 TWN.7.10_1."""
+    return _union(_gadm_country("TWN", 2, "TWN.7.10_1"))
+
+
+def build_syr_alw_1920_1936() -> ogr.Geometry:
+    """Alawite State (1920-1936): GADM 4.1 SYR Lattakia, Tartus, Masyaf, Talkalakh, As-Suqaylabiyah."""
+    return _union(
+        _gadm_country_union("SYR", 1, ("SYR.11_1", "SYR.14_1")),
+        _gadm_country_union("SYR", 2, ("SYR.8.3_1", "SYR.9.6_1", "SYR.8.1_1")),
+    )
+
+
+def build_eth_xeri_1952_1993() -> ogr.Geometry:
+    """Ethiopia excluding Eritrea (1952-1993): CShapes 2.0 gwcode 530 (1907-1952 step)."""
+    return _union(_cshapes2_step(530, 1907, 1952))
+
+
+def build_mar_frz_1956_1975() -> ogr.Geometry:
+    """Former French Zone of Morocco (1956-1975): CShapes 2.0 gwcode 600 (1912-1956 step)."""
+    return _union(_cshapes2_step(600, 1912, 1956))
+
+
+def build_smo_n_1912_1956() -> ogr.Geometry:
+    """Northern Zone of Spanish Morocco (Rif Protectorate): SMO-1912-1956 north of 32 N."""
+    return _keep_parts_within(build_smo_1912_1956(), -10.0, 32.0, 0.0, 37.0)
+
+
+def build_smo_s_1912_1958() -> ogr.Geometry:
+    """Southern Zone of Spanish Morocco (Cape Juby / Tarfaya Strip): SMO-1912-1956 south of 32 N."""
+    return _keep_parts_within(build_smo_1912_1956(), -15.0, 26.0, -7.0, 32.0)
+
+
+def build_marsm_1912_1956() -> ogr.Geometry:
+    """French and Spanish Morocco combined (1912-1956): CShapes 600 (1912-1956) union SMO-1912-1956."""
+    return _union(_cshapes2_step(600, 1912, 1956), build_smo_1912_1956())
+
+
+def build_esh_rdo_1884_1958() -> ogr.Geometry:
+    """Rio de Oro (Southern Spanish Sahara, south of 26 N): GADM 4.1 ESH clipped south of 26 N."""
+    return _union(_valid(_gadm_adm0("ESH"), "ESH").Intersection(_box(-20.0, 20.0, -8.0, 26.0)))
+
+
+def build_mar_ifn_1934_1969() -> ogr.Geometry:
+    """Spanish Ifni (1934-1969): 8 GADM 4.1 MAR ADM4 communes south of Oued Bou Sedra."""
+    return _gadm_country_union("MAR", 4, _MAR_IFNI_GID4)
+
+
+def build_idn_bo_1951_1963() -> ogr.Geometry:
+    """Bali, Lombok, and Other Islands (Indonesia excl. Java and Madura, 1951-1963)."""
+    return _union(build_idn_blb_1949_1951(), build_idn_oth_1949_1951())
+
+
+def build_idn_jo_1951_1963() -> ogr.Geometry:
+    """Java, Madura, and Other Islands (Indonesia excl. Bali and Lombok, 1951-1963)."""
+    return _union(build_idn_jvm_1949_1951(), build_idn_oth_1949_1951())
+
+
+def build_idn_sume_1873_1942() -> ogr.Geometry:
+    """East Coast of Sumatra Residency (Oostkust van Sumatra, 1873-1942): 24 GADM 4.1 IDN ADM2 regencies."""
+    return _gadm_country_union("IDN", 2, _IDN_SUME_GID2)
+
+
+def build_idn_js_1800_1949() -> ogr.Geometry:
+    """Java and Sumatra combined reporting unit (Dutch East Indies)."""
+    return _union(build_idn_jav_1800_1949(), build_idn_sum_1800_1949())
+
+
+def build_idn_jms_1800_1949() -> ogr.Geometry:
+    """Java, Madura, and Sumatra combined reporting unit (Dutch East Indies)."""
+    return _union(build_idn_jvm_1800_1949(), build_idn_sum_1800_1949())
+
+
+def build_idng_1949_1963() -> ogr.Geometry:
+    """Indonesia and Netherlands New Guinea combined (1949-1963): CShapes 850 (1949-1969) union 851 (1949-1962)."""
+    return _union(_cshapes2_step(850, 1949, 1969), _cshapes2_step(851, 1949, 1962))
+
+
+def build_fmssg_1909_1946() -> ogr.Geometry:
+    """Federated Malay States and Singapore combined: CShapes 821 (1909-1946) union 830 (1946-1962)."""
+    return _union(_cshapes2_step(821, 1909, 1946), _cshapes2_step(830, 1946, 1962))
+
+
+def build_pms_1909_1946() -> ogr.Geometry:
+    """British Protected Malay States (FMS + UMS): CShapes 821 (1909-1946) union 822 (1909-1946)."""
+    return _union(_cshapes2_step(821, 1909, 1946), _cshapes2_step(822, 1909, 1946))
+
+
+def build_bbrn_1888_1963() -> ogr.Geometry:
+    """British Borneo (Brunei, North Borneo, Sarawak): CShapes 835 union 823 union 824."""
+    return _union(
+        _cshapes2_step(835, 1888, 1983),
+        _cshapes2_step(823, 1889, 1946),
+        _cshapes2_step(824, 1889, 1946),
+    )
+
+
+def build_sgpcxr_1900_1958() -> ogr.Geometry:
+    """Singapore and Christmas Island combined: CShapes 830 (1946-1962) union GADM 4.1 CXR."""
+    return _union(_cshapes2_step(830, 1946, 1962), _gadm_adm0("CXR"))
+
+
+def build_sgpcc_1903_1956() -> ogr.Geometry:
+    """Singapore, Christmas Island, and Cocos (Keeling) Islands combined."""
+    return _union(_cshapes2_step(830, 1946, 1962), _gadm_adm0("CXR"), _gadm_adm0("CCK"))
+
+
+def build_senmli_1919_1944() -> ogr.Geometry:
+    """French Senegal and French Sudan combined (1919-1944): CShapes 433 union 432 (1919-1932)."""
+    return _union(_cshapes2_step(433, 1886, 1959), _cshapes2_step(432, 1919, 1932))
+
+
+def build_cmraef_1919_1960() -> ogr.Geometry:
+    """French Cameroun and French Equatorial Africa combined: CShapes 471 (1922-1959) union AEF-1910-1960."""
+    return _union(_cshapes2_step(471, 1922, 1959), build_aef_1910_1960())
+
+
+def build_btfto_1920_1957() -> ogr.Geometry:
+    """British and French Togoland combined: BTL-1920-1957 union CShapes 461 (1922-1960)."""
+    return _union(build_btl_1920_1957(), _cshapes2_step(461, 1922, 1960))
+
+
+def build_martun_1911_1956() -> ogr.Geometry:
+    """French Morocco and French Tunisia combined: CShapes 600 (1912-1956) union 616 (1886-1955)."""
+    return _union(_cshapes2_step(600, 1912, 1956), _cshapes2_step(616, 1886, 1955))
+
+
+def build_chntw_1932_1945() -> ogr.Geometry:
+    """China and Japanese Taiwan combined (1932-1945): CHN-1932-1945 union CShapes 713 (1949-2019)."""
+    return _union(build_chn_1932_1945(), _cshapes2_step(713, 1949, 2019))
+
+
+def build_chnmc_1932_1945() -> ogr.Geometry:
+    """China and Manchukuo combined (1932-1945): CHN-1932-1945 union MAN-1932-1945."""
+    return _union(build_chn_1932_1945(), build_man_1932_1945())
+
+
+def build_mem_1920_1923() -> ogr.Geometry:
+    """Memel (Klaipeda) Territory (1920-1923): CShapes 368 (1922-1939) minus LTU-1918-1923."""
+    return _difference(_cshapes2_step(368, 1922, 1939), build_ltu_1918_1923())
+
+
+def build_grc_aeg_1913_1947() -> ogr.Geometry:
+    """Greek Aegean Islands excluding Italian Dodecanese (1913-1947): GADM 4.1 GRC.1_1 minus ITAEG-1912-1947."""
+    dod = _buffer_metres(build_itaeg_1912_1947(), 3000, 32635)
+    return _difference(_gadm_country("GRC", 1, "GRC.1_1"), dod)
+
+
+def build_ind_jk_1846_1947() -> ogr.Geometry:
+    """Jammu and Kashmir Princely State (1846-1947): Cliopatria 'Kashmir and Jammu' 1947 step."""
+    return _union(_cliopatria_feature("Kashmir and Jammu", 1947))
+
+
 BUILDERS = [
     (
         "CZN-1903-1979",
@@ -4954,6 +5409,325 @@ BUILDERS = [
         "Southern Territories of Algeria (Territoires du Sud)",
         build_dza_tsd_1902_1957,
         "CShapes 2.0 615 (1902-1919) minus CShapes 615 (1886-1901). whep-normalize 'french sahara' (issue #706).",
+    ),
+    # whep-normalize batch 3 (issue #706, 2026-12-24)
+    (
+        "BCM-N-1916-1961",
+        "Northern Cameroons (British Mandate/Trust Territory)",
+        build_bcm_n_1916_1961,
+        "CShapes 2.0 472 (British Cameroons) intersected with 475 (post-1961 Nigeria). whep-normalize 'british north cameroon' (issue #706).",
+    ),
+    (
+        "BCM-S-1916-1961",
+        "Southern Cameroons (British Mandate/Trust Territory)",
+        build_bcm_s_1916_1961,
+        "CShapes 2.0 472 (British Cameroons) intersected with 471 (post-1961 Cameroon). whep-normalize 'british south cameroon' (issue #706).",
+    ),
+    (
+        "NGA-E-1939-1967",
+        "Eastern Region of Nigeria (Eastern Provinces)",
+        build_nga_e_1939_1967,
+        "GADM 4.1 NGA ADM1 9 Eastern Region states (Abia, Akwa Ibom, Anambra, Bayelsa, Cross River, Ebonyi, Enugu, Imo, Rivers). whep-normalize 'british nigeria: east' (issue #706).",
+    ),
+    (
+        "NGA-W-1939-1963",
+        "Western Region of Nigeria (Western Provinces)",
+        build_nga_w_1939_1963,
+        "GADM 4.1 NGA ADM1 7 Western states (Delta, Edo, Ekiti, Ogun, Ondo, Osun, Oyo) union 16 Colony Province LGAs in Lagos State. whep-normalize 'british nigeria: west' (issue #706).",
+    ),
+    (
+        "NGNC-1916-1961",
+        "Northern Nigeria and Northern Cameroons (combined reporting unit)",
+        build_ngnc_1916_1961,
+        "CShapes 2.0 4784 (Northern Nigeria) union BCM-N-1916-1961. whep-normalize 'british nigeria: north; british north cameroon' (issue #706).",
+    ),
+    (
+        "GNQ-FPO-1886-1968",
+        "Fernando Po (Bioko and Annobon, Spanish Guinea)",
+        build_gnq_fpo_1886_1968,
+        "GADM 4.1 GNQ ADM1 Bioko Norte, Bioko Sur, and Annobon. whep-normalize 'spanish fernando po' (issue #706).",
+    ),
+    (
+        "GNQ-RMU-1886-1968",
+        "Rio Muni (Continental Spanish Guinea)",
+        build_gnq_rmu_1886_1968,
+        "GADM 4.1 GNQ ADM1 Centro Sur, Kie-Ntem, Litoral, and Wele-Nzas. whep-normalize 'spanish rio muni' (issue #706).",
+    ),
+    (
+        "VNM-ANN-1887-1954",
+        "Annam (within French Indochina)",
+        build_vnm_ann_1887_1954,
+        "GADM 4.1 VNM ADM1 19 central provinces (Thanh Hoa through Binh Thuan and Central Highlands). whep-normalize 'french annam' (issue #706).",
+    ),
+    (
+        "VNM-COC-1887-1954",
+        "Cochinchina (within French Indochina)",
+        build_vnm_coc_1887_1954,
+        "GADM 4.1 VNM ADM1 19 southern provinces (Southeast and Mekong Delta). whep-normalize 'french cochinchina' (issue #706).",
+    ),
+    (
+        "VNM-CT-1887-1954",
+        "Cochinchina and Tonkin (combined reporting unit)",
+        build_vnm_ct_1887_1954,
+        "Union of VNM-COC-1887-1954 and VNM-TON-1887-1945. whep-normalize 'french cochinchina; french tonkin' (issue #706).",
+    ),
+    (
+        "VNM-AC-1887-1954",
+        "Annam and Cochinchina (combined reporting unit)",
+        build_vnm_ac_1887_1954,
+        "Union of VNM-ANN-1887-1954 and VNM-COC-1887-1954. whep-normalize 'french annam; french cochinchina' (issue #706).",
+    ),
+    (
+        "VNM-AT-1887-1954",
+        "Annam and Tonkin (combined reporting unit)",
+        build_vnm_at_1887_1954,
+        "Union of VNM-ANN-1887-1954 and VNM-TON-1887-1945. whep-normalize 'french annam; french tonkin' (issue #706).",
+    ),
+    (
+        "BURIC-1934-1954",
+        "Burma and French Indochina (combined reporting unit)",
+        build_buric_1934_1954,
+        "Cliopatria Burma (1967) union FID-1887-1954. whep-normalize Burma + Indochina compounds (issue #706).",
+    ),
+    (
+        "SLV-SS-1824-2025",
+        "San Salvador Department (El Salvador)",
+        build_slv_ss_1824_2025,
+        "GADM 4.1 SLV ADM1 SLV.10_1 (San Salvador). whep-normalize 'el salvador: san salvador' (issue #706).",
+    ),
+    (
+        "TLS-AT-1859-2025",
+        "Atauro Island (Kambing, Timor-Leste)",
+        build_tls_at_1859_2025,
+        "GADM 4.1 TLS ADM2 TLS.7.1_1 (Atauro). whep-normalize 'portuguese kambing' (issue #706).",
+    ),
+    (
+        "MOZ-NYA-1891-1929",
+        "Nyassa Company Territory (Companhia do Niassa)",
+        build_moz_nya_1891_1929,
+        "GADM 4.1 MOZ ADM1 Cabo Delgado and Niassa. whep-normalize 'portuguese mozambique: nyassa company' (issue #706).",
+    ),
+    (
+        "MOZ-CMP-1891-1942",
+        "Mozambique Company Territory (Companhia de Mocambique)",
+        build_moz_cmp_1891_1942,
+        "GADM 4.1 MOZ ADM1 Manica and Sofala. whep-normalize 'portuguese mozambique: mozambique company' (issue #706).",
+    ),
+    (
+        "MOZ-COL-1891-1929",
+        "Colony of Mozambique (directly administered, 1891-1929)",
+        build_moz_col_1891_1929,
+        "GADM 4.1 MOZ ADM1 7 directly-administered provinces excluding Nyassa and Mozambique Company concessions. whep-normalize 'portuguese mozambique: colony' (issue #706).",
+    ),
+    (
+        "MOZ-COL-1929-1942",
+        "Colony of Mozambique (directly administered, 1929-1942)",
+        build_moz_col_1929_1942,
+        "GADM 4.1 MOZ ADM1 9 directly-administered provinces after Nyassa Company charter expiry (Oct 1929). whep-normalize 'portuguese mozambique: colony' (issue #706).",
+    ),
+    (
+        "SEN-DK-1924-1946",
+        "Dakar and Dependencies (Circonscription de Dakar)",
+        build_sen_dk_1924_1946,
+        "GADM 4.1 SEN ADM1 SEN.1_1 (Dakar). whep-normalize 'french dakar' (issue #706).",
+    ),
+    (
+        "MLT-GZ-1800-2025",
+        "Gozo (Malta)",
+        build_mlt_gz_1800_2025,
+        "GADM 4.1 MLT ADM1 MLT.2_1 (Ghawdex). whep-normalize 'british gozo' (issue #706).",
+    ),
+    (
+        "MUS-RO-1814-2025",
+        "Rodrigues Island (Mauritius)",
+        build_mus_ro_1814_2025,
+        "GADM 4.1 MUS ADM1 MUS.10_1 (Rodriguez). whep-normalize 'british mauritius: rodrigues' (issue #706).",
+    ),
+    (
+        "MUS-XROD-1814-1965",
+        "Dependencies of Mauritius excluding Rodrigues",
+        build_mus_xrod_1814_1965,
+        "GADM 4.1 MUS ADM1 Agalega and St Brandon union GADM 4.1 ADM0 IOT (Chagos). whep-normalize 'british mauritius: other islands (excl rodrigues)' (issue #706).",
+    ),
+    (
+        "MUS-DEP-1814-1965",
+        "Dependencies of Mauritius (Rodrigues, Agalega, St Brandon, Chagos)",
+        build_mus_dep_1814_1965,
+        "Union of MUS-RO-1814-2025 and MUS-XROD-1814-1965. whep-normalize 'british mauritius: other islands' (issue #706).",
+    ),
+    (
+        "TWN-PEN-1895-1945",
+        "Pescadores Islands (Penghu, Japanese Taiwan)",
+        build_twn_pen_1895_1945,
+        "GADM 4.1 TWN ADM2 TWN.7.10_1 (Penghu). whep-normalize 'japanese pescadores' (issue #706).",
+    ),
+    (
+        "SYR-ALW-1920-1936",
+        "Alawite State (State of Latakia, 1920-1936)",
+        build_syr_alw_1920_1936,
+        "GADM 4.1 SYR ADM1 Lattakia and Tartus union ADM2 Masyaf, Talkalakh, and As-Suqaylabiyah. whep-normalize 'state of alawis' (issue #706).",
+    ),
+    (
+        "ETH-XERI-1952-1993",
+        "Ethiopia excluding Eritrea (1952-1993)",
+        build_eth_xeri_1952_1993,
+        "CShapes 2.0 530 (1907-1952 step, pre-federation Ethiopia). whep-normalize 'eritrea and ethiopia federation: ethiopia' (issue #706).",
+    ),
+    (
+        "MAR-FRZ-1956-1975",
+        "Former French Zone of Morocco (1956-1975)",
+        build_mar_frz_1956_1975,
+        "CShapes 2.0 600 (1912-1956 step, former French Protectorate). whep-normalize 'french morocco (former)' 1956-1960 (issue #706).",
+    ),
+    (
+        "SMO-N-1912-1956",
+        "Northern Zone of Spanish Morocco (Rif Protectorate)",
+        build_smo_n_1912_1956,
+        "Northern (Rif) polygon of SMO-1912-1956 north of 32 N. whep-normalize 'spanish morocco: north' and 'spanish morocco (former)' (issue #706).",
+    ),
+    (
+        "SMO-S-1912-1958",
+        "Southern Zone of Spanish Morocco (Cape Juby / Tarfaya Strip)",
+        build_smo_s_1912_1958,
+        "Southern (Cape Juby / Tarfaya) polygon of SMO-1912-1956 south of 32 N. whep-normalize 'spanish morocco: south' (issue #706).",
+    ),
+    (
+        "MARSM-1912-1956",
+        "French and Spanish Morocco (combined reporting unit)",
+        build_marsm_1912_1956,
+        "CShapes 2.0 600 (1912-1956) union SMO-1912-1956. whep-normalize 'french morocco; spanish morocco' (issue #706).",
+    ),
+    (
+        "ESH-RDO-1884-1958",
+        "Rio de Oro (Southern Spanish Sahara, south of 26 N)",
+        build_esh_rdo_1884_1958,
+        "GADM 4.1 ADM0 ESH clipped south of the 1904/1912 treaty 26 N parallel. whep-normalize 'spanish rio de oro' (issue #706).",
+    ),
+    (
+        "MAR-IFN-1934-1969",
+        "Spanish Ifni (1934-1969)",
+        build_mar_ifn_1934_1969,
+        "GADM 4.1 MAR ADM4 8 Ait Baamrane communes of Cercle d'Ifni plus Sidi Ifni south of Oued Bou Sedra. whep-normalize 'spanish ifni' (issue #706).",
+    ),
+    (
+        "IDN-BO-1951-1963",
+        "Bali, Lombok, and Other Islands (Indonesia excl. Java and Madura)",
+        build_idn_bo_1951_1963,
+        "Union of IDN-BLB-1949-1951 and IDN-OTH-1949-1951. whep-normalize 'indonesia: bali and lombok, other islands' (issue #706).",
+    ),
+    (
+        "IDN-JO-1951-1963",
+        "Java, Madura, and Other Islands (Indonesia excl. Bali and Lombok)",
+        build_idn_jo_1951_1963,
+        "Union of IDN-JVM-1949-1951 and IDN-OTH-1949-1951. whep-normalize 'indonesia: java, madura; indonesia: other islands' (issue #706).",
+    ),
+    (
+        "IDN-SUME-1873-1942",
+        "East Coast of Sumatra Residency (Oostkust van Sumatra)",
+        build_idn_sume_1873_1942,
+        "24 GADM 4.1 IDN ADM2 regencies across eastern North Sumatra and Riau Afdeling Bengkalis. whep-normalize 'dutch sumatra: east' (issue #706).",
+    ),
+    (
+        "IDN-JS-1800-1949",
+        "Java and Sumatra (Dutch East Indies)",
+        build_idn_js_1800_1949,
+        "Union of IDN-JAV-1800-1949 and IDN-SUM-1800-1949. whep-normalize 'dutch java; dutch sumatra' (issue #706).",
+    ),
+    (
+        "IDN-JMS-1800-1949",
+        "Java, Madura, and Sumatra (Dutch East Indies)",
+        build_idn_jms_1800_1949,
+        "Union of IDN-JVM-1800-1949 and IDN-SUM-1800-1949. whep-normalize 'dutch java; dutch madura; dutch sumatra' (issue #706).",
+    ),
+    (
+        "IDNG-1949-1963",
+        "Indonesia and Netherlands New Guinea (1949-1963)",
+        build_idng_1949_1963,
+        "CShapes 2.0 850 (1949-1969) union 851 (1949-1962). whep-normalize 'dutch east indies; dutch new guinea' 1948-1950 (issue #706).",
+    ),
+    (
+        "FMSSG-1909-1946",
+        "Federated Malay States and Singapore (combined reporting unit)",
+        build_fmssg_1909_1946,
+        "CShapes 2.0 821 (FMS 1909-1946) union 830 (Singapore 1946-1962). whep-normalize 'british federated malay states; british singapore' (issue #706).",
+    ),
+    (
+        "PMS-1909-1946",
+        "British Protected Malay States (FMS and UMS)",
+        build_pms_1909_1946,
+        "CShapes 2.0 821 (FMS 1909-1946) union 822 (UMS 1909-1946). whep-normalize 'british protected malay states' (issue #706).",
+    ),
+    (
+        "BBRN-1888-1963",
+        "British Borneo (Brunei, North Borneo, and Sarawak)",
+        build_bbrn_1888_1963,
+        "CShapes 2.0 835 (Brunei) union 823 (North Borneo) union 824 (Sarawak). whep-normalize 'british brunei; british north borneo; british sarawak' (issue #706).",
+    ),
+    (
+        "SGPCXR-1900-1958",
+        "Singapore and Christmas Island (combined reporting unit)",
+        build_sgpcxr_1900_1958,
+        "CShapes 2.0 830 (Singapore) union GADM 4.1 ADM0 CXR. whep-normalize 'british christmas island; british singapore' (issue #706).",
+    ),
+    (
+        "SGPCC-1903-1956",
+        "Singapore, Christmas Island, and Cocos (Keeling) Islands",
+        build_sgpcc_1903_1956,
+        "CShapes 2.0 830 (Singapore) union GADM 4.1 ADM0 CXR union CCK. whep-normalize 'british christmas island; british cocos islands; british singapore' (issue #706).",
+    ),
+    (
+        "SENMLI-1919-1944",
+        "French Senegal and French Sudan (combined reporting unit)",
+        build_senmli_1919_1944,
+        "CShapes 2.0 433 (Senegal) union 432 (French Sudan 1919-1932). whep-normalize 'french senegal; french sudan' (issue #706).",
+    ),
+    (
+        "CMRAEF-1919-1960",
+        "French Cameroun and French Equatorial Africa (combined reporting unit)",
+        build_cmraef_1919_1960,
+        "CShapes 2.0 471 (French Cameroun 1922-1959) union AEF-1910-1960. whep-normalize 'french cameroon; french equatorial africa' (issue #706).",
+    ),
+    (
+        "BTFTO-1920-1957",
+        "British and French Togoland (combined reporting unit)",
+        build_btfto_1920_1957,
+        "BTL-1920-1957 union CShapes 2.0 461 (French Togoland 1922-1960). whep-normalize 'british togoland; french togoland' (issue #706).",
+    ),
+    (
+        "MARTUN-1911-1956",
+        "French Morocco and French Tunisia (combined reporting unit)",
+        build_martun_1911_1956,
+        "CShapes 2.0 600 (French Morocco 1912-1956) union 616 (Tunisia). whep-normalize 'french morocco; french tunisia' (issue #706).",
+    ),
+    (
+        "CHNTW-1932-1945",
+        "China and Japanese Taiwan (combined reporting unit)",
+        build_chntw_1932_1945,
+        "CHN-1932-1945 union CShapes 2.0 713 (Taiwan). whep-normalize 'china; japanese taiwan' (issue #706).",
+    ),
+    (
+        "CHNMC-1932-1945",
+        "China and Manchukuo (combined reporting unit)",
+        build_chnmc_1932_1945,
+        "CHN-1932-1945 union MAN-1932-1945. whep-normalize 'china; japanese manchukuo' (issue #706).",
+    ),
+    (
+        "MEM-1920-1923",
+        "Memel Territory (Klaipeda Territory, 1920-1923)",
+        build_mem_1920_1923,
+        "CShapes 2.0 368 (1922-1939) minus LTU-1918-1923. whep-normalize 'memel territory' (issue #706).",
+    ),
+    (
+        "GRC-AEG-1913-1947",
+        "Greek Aegean Islands (excluding Italian Dodecanese, 1913-1947)",
+        build_grc_aeg_1913_1947,
+        "GADM 4.1 GRC ADM1 Aegean (GRC.1_1) minus ITAEG-1912-1947 (Dodecanese buffered 3 km). whep-normalize 'greece: aegean' (issue #706).",
+    ),
+    (
+        "IND-JK-1846-1947",
+        "Jammu and Kashmir Princely State (1846-1947)",
+        build_ind_jk_1846_1947,
+        "Cliopatria 'Kashmir and Jammu' 1947 step. whep-normalize 'british india: kashmir' (issue #706).",
     ),
 ]
 

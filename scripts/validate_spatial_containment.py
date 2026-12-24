@@ -346,6 +346,26 @@ LEGITIMATE_CONTAINERS = frozenset({
     "LBY-1951-2025", "LBY-CF-1943-1963", "LBY-CT-1934-1963",
     "MDGCOM-1886-1960", "MSRKNA-1937-1960", "NZI-1926-1965",
     "TCDCAF-1906-1912", "UKCD-1800-2025", "WIF-1958-1962", "WZO-1938-1949",
+    # Added 2026-12-24 (whep-normalize batch 3, issue #706, WP-P2/WP-P3/WP-P7). Two classes:
+    # (1) New combined reporting unions/federations defined as the exact union of their members:
+    #     BBRN-1888-1963 (Brunei + North Borneo + Sarawak), BFCM-1960-1961 (Cameroon + British
+    #     Cameroons), BURIC-1934-1954 (Burma + French Indochina), CHNMC-1932-1945 (China +
+    #     Manchukuo), CHNTW-1932-1945 (China + Taiwan), CMRAEF-1919-1960 (French Cameroun + AEF),
+    #     FCG-1906-1910 (French Congo four-colony federation preceding AEF), FMSSG-1909-1946
+    #     (FMS + Singapore), GMIC-1899-1914 (German Micronesia), IDNG-1949-1963 (Indonesia +
+    #     Netherlands New Guinea), INDCH-1954-1975 (former French Indochina four states),
+    #     MARSM-1912-1956 (French + Spanish Morocco), MARTUN-1911-1956 (French Morocco + Tunisia),
+    #     PMS-1909-1946 (Federated + Unfederated Malay States), SENMLI-1919-1944 (Senegal + French
+    #     Sudan), SGPCC-1903-1956 (Singapore + Christmas + Cocos), SGPCXR-1900-1958 (Singapore +
+    #     Christmas Island).
+    # (2) Existing reporting unions/mandates pushed to >=3 legitimate children by the new batch 3
+    #     sub-colonial members: BFCM-1920-1960 (+ BCM-N/BCM-S), RPM-1934-1952 (+ MNP/PLW/PLW-010/
+    #     RYU-1879-1937), SSM-1914-1945 (+ MNP/PLW/PLW-010).
+    "BBRN-1888-1963", "BFCM-1920-1960", "BFCM-1960-1961", "BURIC-1934-1954",
+    "CHNMC-1932-1945", "CHNTW-1932-1945", "CMRAEF-1919-1960", "FCG-1906-1910",
+    "FMSSG-1909-1946", "GMIC-1899-1914", "IDNG-1949-1963", "INDCH-1954-1975",
+    "MARSM-1912-1956", "MARTUN-1911-1956", "PMS-1909-1946", "RPM-1934-1952",
+    "SENMLI-1919-1944", "SGPCC-1903-1956", "SGPCXR-1900-1958", "SSM-1914-1945",
 })
 
 ap = argparse.ArgumentParser()
