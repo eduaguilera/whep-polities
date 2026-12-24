@@ -48,6 +48,13 @@ WHAT THIS GATE CHECKS, and which arms run where.
        the repository would count that. So is the number of SCOPED rules: blanking a scope
        leaves every count above unchanged in CI while widening the rule onto the rows the scope
        exists to leave alone (Vietnam's South-only area onto the North+South aggregate).
+    G  offline end-to-end probes: builds a small layer-B-shaped DataFrame carrying realistic
+       `iso3c` codes (`RUS`, `CHN`, `IDN`) and runs `matchlib.apply_label_item_corrections()`
+       followed by `matcher.assign()` on published IIA cases (#422 Karafuto, #483 Kwantung
+       unit-scoped 1933/34 seams and 1934-1938 period row, #312/#372/#443 Indonesia Java+Madura
+       and additive/unit-scoped exclusions). Arms E/F skip in CI when layer B is absent, so
+       this arm ensures `apply_label_item_corrections()` -- including `iso3c` clearing, unit
+       scoping, and period coverage -- actually executes in CI.
 
   Where layer B is present (a maintainer's machine; SKIPped by name in CI):
     E  scope: each rule selects exactly `observed_rows` non-aggregate rows, so a rebuild of
@@ -153,6 +160,78 @@ SCOPE_UNITS = {
     "mitchell": {"ha", "heads", "tonnes", "tons"},
     "sa_colonial": {"Bushels", "Tons", "Gallons"},
 }
+
+# Offline end-to-end routing probes (arm G): exercise `matchlib.apply_label_item_corrections()`
+# and `Matcher.assign()` together in CI, where layer B is absent and arms E/F skip.
+# (source, country, iso3c, item, unit, indicator, year, period, expected_code, expect_hit, note)
+OFFLINE_PROBES = (
+    ("iia", "russian federation", "RUS", "rye", "ha", None, 1918, None,
+     "KAR-1905-1945", True, "issue 422: 1918 rye area is Karafuto"),
+    ("iia", "russian federation", "RUS", "rye", "ha", None, 1917, None,
+     "F228-1917-1918", False, "issue 422: 1917 rye area stays on Russia"),
+    ("iia", "russian federation", "RUS", "eggs, hen, in shell", "tonnes", None, 1931, None,
+     "KAR-1905-1945", True, "issue 422: 1931-1935 egg run routes to Karafuto"),
+    ("iia", "russian federation", "RUS", "eggs, hen, in shell", "tonnes", None, 1930, None,
+     "F228-1921-1940", False, "issue 422: 1930 eggs stay on USSR"),
+    ("iia", "china, mainland", "CHN", "groundnuts, with shell", "ha", None, 1933, None,
+     "KWA-1905-1945", True, "issue 483: 1933 groundnut area routes to Kwantung"),
+    ("iia", "china, mainland", "CHN", "groundnuts, with shell", "ha", None, 1934, None,
+     "CHN-1932-1945", False, "issue 483: 1934 groundnut area stays on China"),
+    ("iia", "china, mainland", "CHN", "groundnuts, with shell", "tonnes", None, 1933, None,
+     "CHN-1932-1945", False, "issue 483: 1933 groundnut tonnes stays on China (unit=ha scope)"),
+    ("iia", "china, mainland", "CHN", "sesame seed", "ha", None, 1933, None,
+     "KWA-1905-1945", True, "issue 483: 1933 sesame area routes to Kwantung"),
+    ("iia", "china, mainland", "CHN", "sesame seed", "ha", None, 1934, None,
+     "CHN-1932-1945", False, "issue 483: 1934 sesame area stays on China"),
+    ("iia", "china, mainland", "CHN", "eggs, hen, in shell", "tonnes", None, None, "1934-1938",
+     "KWA-1905-1945", True, "issue 483: 1934-1938 period average for eggs routes to Kwantung"),
+    ("iia", "indonesia", "IDN", "sugar raw centrifugal", "tonnes", None, 1913, None,
+     "IDN-JVM-1800-1949", True, "issue 312/372: sugar routes to Java+Madura (iso3c cleared)"),
+    ("iia", "indonesia", "IDN", "soybeans", "tonnes", None, 1937, None,
+     "IDN-JVM-1800-1949", True, "issue 312/372: 1937 soybeans routes to Java+Madura"),
+    ("iia", "indonesia", "IDN", "soybeans", "tonnes", None, 1939, None,
+     "IDN-1800-1945", False, "issue 312/372: 1939 soybeans sum stays on Dutch East Indies"),
+    ("iia", "indonesia", "IDN", "cacao, beans", "tonnes", None, 1919, None,
+     "IDN-JVM-1800-1949", True, "issue 312/372: 1919 cacao tonnes routes to Java+Madura"),
+    ("iia", "indonesia", "IDN", "cacao, beans", "tonnes", None, 1925, None,
+     "IDN-1800-1945", False, "issue 312/372: 1925 cacao tonnes stays on Dutch East Indies"),
+    ("iia", "indonesia", "IDN", "cotton seed", "tonnes", None, 1939, None,
+     "IDN-JVM-1800-1949", True, "issue 312/443: 1939 cotton seed tonnes routes to Java+Madura"),
+    ("iia", "indonesia", "IDN", "cotton seed", "ha", None, 1939, None,
+     "IDN-1800-1945", False, "issue 312/443: 1939 cotton seed ha stays on DEI (unit=tonnes scope)"),
+)
+
+
+def _check_offline_probes(matchlib, rules, matcher):
+    """Run OFFLINE_PROBES through apply_label_item_corrections() and Matcher.assign()."""
+    import pandas as pd
+
+    df = pd.DataFrame([
+        {"source": s, "country": c, "iso3c": iso, "item": it, "unit": u,
+         "indicator": ind, "year": y, "period": p}
+        for s, c, iso, it, u, ind, y, p, *_ in OFFLINE_PROBES
+    ])
+    try:
+        relabelled, hit, _ = matchlib.apply_label_item_corrections(df, rules)
+    except ValueError as exc:
+        return [f"offline probe skipped because apply_label_item_corrections failed: {exc}"]
+
+    out = []
+    for i, probe in enumerate(OFFLINE_PROBES):
+        _, country, _, item, unit, _, year, period, exp_code, exp_hit, note = probe
+        row = relabelled.iloc[i]
+        ey = matchlib.eff_year(row["year"], row["period"])
+        iso = None if pd.isna(row["iso3c"]) else row["iso3c"]
+        got, _, how = matcher.assign(row["country"], iso, row["source"], int(ey))
+        got_hit = bool(hit.iloc[i])
+        when = year if year is not None else period
+        if got_hit != exp_hit or got != exp_code:
+            out.append(
+                f"offline probe ({country!r}, {item!r}, {unit!r}, {when}): "
+                f"got {got} ({how}, hit={got_hit}), expected {exp_code} (hit={exp_hit}) -- {note}"
+            )
+    print(f"  offline end-to-end probes: {len(OFFLINE_PROBES) - len(out)}/{len(OFFLINE_PROBES)} passed")
+    return out
 
 
 def main() -> int:
@@ -275,6 +354,9 @@ def main() -> int:
             + ("a scope was blanked, so its rule now also relabels the rows the scope left alone "
                "(the rule and row counts cannot see this in CI)" if scoped < BASELINE_SCOPED_RULES
                else "raise BASELINE_SCOPED_RULES deliberately, with the scope's reason in `evidence`"))
+
+    # --- G: offline end-to-end probes (runs in CI where layer B is absent) -----------------
+    problems.extend(_check_offline_probes(matchlib, rules, matcher))
 
     # --- E/F: against layer B and the matcher's output, where present ----------------------
     import extdata

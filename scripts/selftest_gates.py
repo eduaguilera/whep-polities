@@ -2208,6 +2208,25 @@ def mutate_label_item_correction_scoped_overlaps_unscoped(root, gpd, make_valid,
             "so both claim the tonnes rows")
 
 
+def mutate_label_item_correction_keeps_iso3c(root, gpd, make_valid, affinity):
+    """Stop clearing `iso3c` inside `matchlib.apply_label_item_corrections` (#422, #483, #312).
+
+    Arm C resolves `correct_label` with `iso=None`, and arms E/F skip in CI because layer B is
+    absent. Without offline end-to-end probes (arm G), keeping the original `iso3c` (`CHN`, `IDN`)
+    on relabelled rows passes every CI check while silently routing Kwantung (#483) and Java+Madura
+    (#312/#372/#443) straight back onto China and the Dutch East Indies via ISO matching.
+    """
+    path = os.path.join(root, "pipelines/polity-autoimprove/matchlib.py")
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    target = "        if iso_col in out.columns:\n            out.loc[m, iso_col] = None"
+    assert target in text, "iso3c-clearing block in matchlib.py moved -- update mutation"
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text.replace(target, "        if False and iso_col in out.columns:\n            out.loc[m, iso_col] = None", 1))
+    return ("disabled `iso3c` clearing in matchlib.apply_label_item_corrections, so relabelled "
+            "rows carrying CHN/IDN iso codes fall back onto China and the Dutch East Indies")
+
+
 def mutate_lexicon_entry_routes_nowhere(root, gpd, make_valid, affinity):
     """Add a lexicon entry whose English target names no polity, pushing the inert count past its
     ceiling.
@@ -3966,6 +3985,13 @@ CASES = (
         "file order would decide",
         "a scoped and an unscoped correction on one key and years: a blank scope means any unit, "
         "so the two claim the same rows",
+    ),
+    (
+        "validate_label_item_corrections.py",
+        mutate_label_item_correction_keeps_iso3c,
+        "offline probe",
+        "apply_label_item_corrections stopped clearing iso3c on relabelled rows, so Kwantung "
+        "(#483) and Indonesia Java+Madura (#312) silently route back onto CHN/IDN via ISO",
     ),
     (
         "validate_stated_areas.py",

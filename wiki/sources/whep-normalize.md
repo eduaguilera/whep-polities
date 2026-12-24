@@ -149,7 +149,7 @@ wrong).
 | `aegean economic zone` | ambiguous | 3 | 1930..1932 | 'Aegean economic zone' 1930-1932 has no sovereign prefix; the colleague lists Italy's and Greece's Aegean islands separately ('italy: aegean', 'greece: aegean'), so this is most plausibly Turkey's Aegean agricultural region (Ege bolgesi) of the 1930s regional statistics. No subnational Turkish polity exists, and the reading is not certain enough to route |
 | `us karafuto` | ambiguous | 2 | 1931..1932 | a US prefix on Japanese Karafuto (1931-1932): a normalisation slip; KAR-1905-1945 exists since PR 707, but `japanese karafuto` already routes there for 1909-1939, so routing this beside it would duplicate (issue 422) |
 | `us korea` | ambiguous | 2 | 1931..1932 | a US prefix on Japanese Korea in 1931-1932: a normalisation slip; routing it to KOR-1800-1945 beside 'japanese korea' would duplicate |
-| `us kwantung` | ambiguous | 2 | 1931..1932 | a US prefix on Japanese Kwantung (1931-1932): normalisation slip; no polity |
+| `us kwantung` | ambiguous | 2 | 1931..1932 | a US prefix on Japanese Kwantung (1931-1932): a normalisation slip; KWA-1905-1945 exists since PR 710, but `japanese kwantung` already routes there for 1905-1944, so routing this beside it would duplicate (issue 483) |
 | `us manchukuo` | ambiguous | 2 | 1931..1932 | a US prefix on Manchukuo (1931-1932): normalisation slip; routing beside 'japanese manchukuo' would duplicate |
 | `us taiwan` | ambiguous | 2 | 1931..1932 | a US prefix on Japanese Taiwan (1931-1932): normalisation slip; routing beside 'japanese taiwan' would duplicate |
 | `us pescadores` | ambiguous | 1 | 1932..1932 | a US prefix on the Japanese Pescadores (1932): normalisation slip; no polity |
