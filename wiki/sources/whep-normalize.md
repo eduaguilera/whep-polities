@@ -545,6 +545,136 @@ Groups added (zero overlap with layer-B routing — every alias is scoped to `so
 - **Libya WP-P3 tree**: [CYR-1912-1925](../polities/cyr-1912-1925.md), [CYR-1925-1934](../polities/cyr-1925-1934.md), [CYR-1934-1943](../polities/cyr-1934-1943.md), [CYR-1951-1963](../polities/cyr-1951-1963.md), [TRP-1912-1943](../polities/trp-1912-1943.md), [TRP-1951-1963](../polities/trp-1951-1963.md), [FEZ-1951-1963](../polities/fez-1951-1963.md), [LBY-CT-1934-1963](../polities/lby-ct-1934-1963.md), [LBY-CF-1943-1963](../polities/lby-cf-1943-1963.md).
 - **Europe, Africa & Asia eras and subunits**: Peninsular Spain aggregates ([ESP-PEN-1833-2025](../polities/esp-pen-1833-2025.md), [ESP-PENC-1833-2025](../polities/esp-penc-1833-2025.md), [ESP-XPL-1833-2025](../polities/esp-xpl-1833-2025.md)), Saarland post-1957 ([DEU-SL-1957-2025](../polities/deu-sl-1957-2025.md)), French Zone and Bizone ([DEU-FRZ-1945-1950](../polities/deu-frz-1945-1950.md), [DEU-BIZ-1945-1950](../polities/deu-biz-1945-1950.md), with WP-P5 `back_cast` pre-war columns), Greater Berlin 1920-1938 ([BRL-1920-1938](../polities/brl-1920-1938.md)), Greek Dodecanese ([GRC-DOD-1947-2025](../polities/grc-dod-1947-2025.md)), Alsace WP-P3 tree ([FRA-ALS-1871-1919](../polities/fra-als-1871-1919.md), [FRA-ALS-1919-2025](../polities/fra-als-1919-2025.md)), Cape Province 1910-1994 ([ZAF-CAP-1910-1994](../polities/zaf-cap-1910-1994.md)), Manchuria 1907-1921 ([MAN-1907-1921](../polities/man-1907-1921.md), with Kwantung re-edged under it for 1907-1921 per WP-P3), Southern Territories of Algeria ([DZA-TSD-1902-1957](../polities/dza-tsd-1902-1957.md)), and pre-treaty Spitsbergen ([SVB-1900-1925](../polities/svb-1900-1925.md)).
 
+### Batch 3: GADM 4.1 sub-colonial polygons and remaining unambiguous territories (2026-12-24, #706)
+
+Seventy-two new polities (53 new `constructed` recipes in `scripts/sources/constructed/build.py`
+— adding 10 reproducible GADM 4.1 per-country extracts `NGA GNQ SLV TLS MOZ SEN MLT MUS TWN SYR`
+to `FETCH_ONLY` in `scripts/sources/gadm-4.1/fetch.sh` — plus 19 direct bindings to GADM 4.1,
+CShapes 2.0, Cliopatria, and existing constructed polygons) and **82 `whep-normalize`-scoped
+aliases** (80 on new polities plus 2 on existing [PLW-1953-2025](../polities/plw-1953-2025.md) and
+[TNG-1912-1956](../polities/tng-1912-1956.md)) resolve **77 distinct previously unresolved labels /
+615 `(year, label)` pairs** (and **832+ harmonized value rows**) across all three unresolved tables
+above under standing policies WP-P2, WP-P3, WP-P4, WP-P5, WP-P6b, WP-P7, and WP-P8 (facts verified
+in [wikipedia-whep-normalize-2026-12-24](wikipedia-whep-normalize-2026-12-24.md)):
+
+| table in this document | before batch 3 | resolved in batch 3 | after batch 3 |
+|---|---:|---:|---:|
+| Unresolved territories (label list) | 82 labels, 693 pairs | **53 labels, 527 pairs** | 29 labels, 166 pairs |
+| Compound & other unresolved (harmonized) | 34 labels, 125 pairs (941 rows) | **24 labels, 87 pairs (832 rows)** | 10 labels, 38 pairs (109 rows) |
+| Qualified unrouted (WP-P5, `QUALIFIED_LABEL_YEARS`) | 6 territorial labels (`None`) | **3 labels, 12 label-years** (+1 pair beyond T1) | 3 territorial labels + 2 handover-1960 rows |
+| **Deduplicated batch 3 reduction** | | **77 labels, 615 pairs (832+ rows)** | |
+
+*(Note: Batch 2's summary table counted 84 remaining labels in Table 1 before PR `#751` cleared the
+two `dberror` Nigeria rows `british north nigeria` / `british south nigeria` 1913, leaving 82 live
+unresolved labels / 693 pairs at Batch 3 start.)*
+
+Groups added (zero overlap with layer-B routing — every alias is scoped to `source = whep-normalize`,
+and 7 polity names were explicitly disambiguated so no `name_after_iso_year_gap` or stated-area
+lexicon lookup shifts):
+
+- **Nigeria & British Cameroons**: [BCM-N-1916-1961](../polities/bcm-n-1916-1961.md) and
+  [BCM-S-1916-1961](../polities/bcm-s-1916-1961.md) (exact CShapes `472 ∩ 475` and `472 ∩ 471`
+  partition, 45,811 & 41,678 km2, 92 pairs), [NGA-E-1939-1967](../polities/nga-e-1939-1967.md) and
+  [NGA-W-1939-1963](../polities/nga-w-1939-1963.md) (GADM NGA Eastern & Western Regions inside
+  `NGA-S-1914-1967`), [NGNC-1916-1961](../polities/ngnc-1916-1961.md), and
+  [BFCM-1960-1961](../polities/bfcm-1960-1961.md).
+- **Spanish Guinea**: [GNQ-FPO-1886-1968](../polities/gnq-fpo-1886-1968.md) (Bioko + Annobon, 44
+  pairs) and [GNQ-RMU-1886-1968](../polities/gnq-rmu-1886-1968.md) (Rio Muni).
+- **French Indochina & Burma**: exact 63-province GADM VNM partition completing Tonkin —
+  [VNM-ANN-1887-1954](../polities/vnm-ann-1887-1954.md) (Annam),
+  [VNM-COC-1887-1954](../polities/vnm-coc-1887-1954.md) (Cochinchina),
+  [VNM-TON-1945-1954](../polities/vnm-ton-1945-1954.md), pairwise aggregates
+  [VNM-CT-1887-1954](../polities/vnm-ct-1887-1954.md),
+  [VNM-AC-1887-1954](../polities/vnm-ac-1887-1954.md),
+  [VNM-AT-1887-1954](../polities/vnm-at-1887-1954.md), post-1954 four-state Indochina
+  [INDCH-1954-1975](../polities/indch-1954-1975.md) (56 rows), and
+  [BURIC-1934-1954](../polities/buric-1934-1954.md).
+- **GADM 4.1 `FETCH_ONLY` colonial subunits**: San Salvador Department
+  ([SLV-SS-1824-2025](../polities/slv-ss-1824-2025.md)), Atauro/Kambing
+  ([TLS-AT-1859-2025](../polities/tls-at-1859-2025.md)), Portuguese Mozambique three-way partition
+  split at 1929 per WP-P2 ([MOZ-NYA-1891-1929](../polities/moz-nya-1891-1929.md),
+  [MOZ-CMP-1891-1942](../polities/moz-cmp-1891-1942.md),
+  [MOZ-COL-1891-1929](../polities/moz-col-1891-1929.md),
+  [MOZ-COL-1929-1942](../polities/moz-col-1929-1942.md)), Dakar
+  ([SEN-DK-1924-1946](../polities/sen-dk-1924-1946.md)), Gozo
+  ([MLT-GZ-1800-2025](../polities/mlt-gz-1800-2025.md)), Mauritius WP-P3 dependency tree
+  ([MUS-RO-1814-2025](../polities/mus-ro-1814-2025.md),
+  [MUS-XROD-1814-1965](../polities/mus-xrod-1814-1965.md),
+  [MUS-DEP-1814-1965](../polities/mus-dep-1814-1965.md)), Pescadores/Penghu
+  ([TWN-PEN-1895-1945](../polities/twn-pen-1895-1945.md)), and Alawite State
+  ([SYR-ALW-1920-1936](../polities/syr-alw-1920-1936.md)).
+- **Micronesia (WP-P7)**: [PLW-1914-1953](../polities/plw-1914-1953.md) (+ `us palau` 1953-1960 on
+  `PLW-1953-2025`), Angaur ([PLW-010-1899-2025](../polities/plw-010-1899-2025.md)),
+  [MNP-1899-1986](../polities/mnp-1899-1986.md), [CAR-1945-1978](../polities/car-1945-1978.md),
+  and [GMIC-1899-1914](../polities/gmic-1899-1914.md).
+- **Eritrea-Ethiopia Federation (WP-P8)**: [ETH-XERI-1952-1993](../polities/eth-xeri-1952-1993.md)
+  and [ETH-ERI-1952-1993](../polities/eth-eri-1952-1993.md) (0.03% overlap inside `ETH-1952-1993`,
+  `iso3: NA` avoiding collision with the sovereign `ERI` family).
+- **Morocco, Ifni & Rio de Oro**: post-1956 disjoint zones inside `MAR-1956-1958`/`MAR-1958-1975`
+  ([MAR-FRZ-1956-1975](../polities/mar-frz-1956-1975.md),
+  [MAR-SPN-1956-1975](../polities/mar-spn-1956-1975.md),
+  [MAR-TNG-1956-1975](../polities/mar-tng-1956-1975.md)), Spanish Morocco North/South
+  ([SMO-N-1912-1956](../polities/smo-n-1912-1956.md),
+  [SMO-S-1912-1958](../polities/smo-s-1912-1958.md)), combined French+Spanish Morocco
+  ([MARSM-1912-1956](../polities/marsm-1912-1956.md), 109 rows), Rio de Oro south of 26 N
+  ([ESH-RDO-1884-1958](../polities/esh-rdo-1884-1958.md)), Spanish Ifni
+  ([MAR-IFN-1934-1969](../polities/mar-ifn-1934-1969.md), 8 Ait Baamrane communes, 1,600 vs 1,502
+  km2), plus 1911 `back_cast` on `TNG-1912-1956`.
+- **Indonesia, Malaya/Borneo, West/North Africa, East Asia & clean historical eras**: post-1951
+  Indonesia ([IDN-JVM-1951-1963](../polities/idn-jvm-1951-1963.md),
+  [IDN-OTH-1951-1963](../polities/idn-oth-1951-1963.md),
+  [IDN-BLB-1951-1963](../polities/idn-blb-1951-1963.md),
+  [IDN-BO-1951-1963](../polities/idn-bo-1951-1963.md),
+  [IDN-JO-1951-1963](../polities/idn-jo-1951-1963.md)), East Coast of Sumatra
+  ([IDN-SUME-1873-1942](../polities/idn-sume-1873-1942.md), 94,997 vs 94,583 km2),
+  [IDN-JS-1800-1949](../polities/idn-js-1800-1949.md),
+  [IDN-JMS-1800-1949](../polities/idn-jms-1800-1949.md),
+  [IDN-NNG-1828-1949](../polities/idn-nng-1828-1949.md),
+  [IDNG-1949-1963](../polities/idng-1949-1963.md); Malaya/Borneo/Singapore composites
+  ([FMSSG-1909-1946](../polities/fmssg-1909-1946.md) 320 rows,
+  [PMS-1909-1946](../polities/pms-1909-1946.md), [BBRN-1888-1963](../polities/bbrn-1888-1963.md),
+  [SGPCXR-1900-1958](../polities/sgpcxr-1900-1958.md),
+  [SGPCC-1903-1956](../polities/sgpcc-1903-1956.md)); West/North Africa & East Asia composites
+  ([SENMLI-1919-1944](../polities/senmli-1919-1944.md) 174 rows,
+  [CMRAEF-1919-1960](../polities/cmraef-1919-1960.md),
+  [BTFTO-1920-1957](../polities/btfto-1920-1957.md),
+  [MARTUN-1911-1956](../polities/martun-1911-1956.md),
+  [CHNTW-1932-1945](../polities/chntw-1932-1945.md),
+  [CHNMC-1932-1945](../polities/chnmc-1932-1945.md)); and Ottoman Tripolitania
+  ([OTT-TRP-1835-1912](../polities/ott-trp-1835-1912.md)), French Congo 1906-1910
+  ([FCG-1906-1910](../polities/fcg-1906-1910.md)), Former British Somaliland 1960
+  ([SOM-SL-1960-1961](../polities/som-sl-1960-1961.md)), Memel Territory
+  ([MEM-1920-1923](../polities/mem-1920-1923.md)), pre-1937 Ryukyus
+  ([RYU-1879-1937](../polities/ryu-1879-1937.md)), Greek Aegean excluding Dodecanese
+  ([GRC-AEG-1913-1947](../polities/grc-aeg-1913-1947.md)), and Jammu & Kashmir princely state
+  ([IND-JK-1846-1947](../polities/ind-jk-1846-1947.md)).
+
+**Remaining unresolved after Batch 3 (intentionally not invented):**
+
+- *Normalisation slips & same-cell collisions* (9 labels / 26p in Table 1; 7 labels / 29p / 49r in
+  Table 2): `us karafuto/korea/kwantung/manchukuo/taiwan/pescadores`, `french southern reunion`,
+  `rhodesia and nyasaland federation: belgian ruanda urundi`, `aegean economic zone`,
+  `dutch east indies: other islands; dutch java; dutch madura`,
+  `us caroline/mariana/marshall/palau`, `spanish fernando po; spanish rio muni`,
+  `british zanzibar; union of south africa`, `japanese pescadores; us taiwan`,
+  `french reunion; rhodesia and nyasaland federation`, `british aden; british khuriya muriya` 1937.
+- *Historical borders unavailable in GADM/CShapes/Cliopatria* (20 labels / 140p in Table 1; 3
+  labels / 9p / 60r in Table 2; 2 qualified Russian remainder labels in Table 3): British India
+  Princely States / British Provinces (70p; needs vectorized 1931 Imperial Atlas), Imperial Russia
+  9/other provinces & excl Far East/Transcaucasia/Turkestan (19p + 5 qualified pairs; needs
+  historical guberniya/oblast shapefile), French Morocco western/eastern zones (8p / 58r), Spanish
+  North Africa (8p, ambiguous plazas vs zone), Chinese leased territories/concessions (`british
+  weihaiwei`, `french indochina: guangzhouwan`, `german kiautschou bay`, `tianjin foreign
+  concessions`: modern GADM ADM3 deviates 46-128% from concession areas), `china: jehol` (overlaps
+  sibling `MAN-1945-1950` by 24.4% under `CHN-1947-1949`) & `china: sikang` (disputed de facto vs
+  ROC border), `fiume` (GADM Rijeka 41.2 km2 includes Susak vs 28 km2 Free State, +47%), `germany:
+  berlin east` (GADM DEU has one unsplit Berlin polygon), `nigeria: lagos` / `british nigeria:
+  lagos` (1954-1967 Federal Territory was 70 km2; GADM merges 230 km2 of Lagos Lagoon into Lagos
+  Island LGA = 4.7x overstatement), `british north cameroon: adamawa, bornu` (Benue trust strip not
+  in GADM ADM1), `sheikh said` (5p), `french guadeloupe: saint vincent, marie galante` (4p, mixed
+  British St Vincent / Saintes slip), plus the 2 exclusive-1960 handover rows (`french west africa
+  (former)` 1960, `italian somaliland (former)` 1960).
+
 ### Conventions the audit questioned, re-checked
 
 - **`british india` 1947 -> IND-1947-1949 stands.** The audit's rule gives a transition year to the
@@ -588,16 +718,18 @@ labels whose qualifier names the same territory as a polity; what is left:
 |---|---:|---|---|
 | `british india (excl burma)` 1926-1936 | 5 (19) | IND-1914-1937 (includes Burma, 13.6% of its area) | IND-1937-1947, `back_cast` (differs only by the Aden Settlement, 293 km2) |
 | `british india (excl burma)` 1937 | 1 (4) | IND-1937-1947 | IND-1937-1947 |
-| `french morocco (former)` 1956-1957 | 2 (365) | MAR-1911-1958 | MAR-1911-1958 |
+| `french morocco (former)` 1956-1960 | 5 (365+) | MAR-1911-1958 (1956-57) / unrouted (1958-60) | MAR-FRZ-1956-1975 (added 2026-12-24, #706: former French Zone inside independent Morocco after `MAR-1911-1956` split) |
 | `french west africa (former)` 1959 | 1 (22) | AOF-1895-1960 | AOF-1895-1960 |
 | `italian somaliland (former)` 1946-1959 | 15 (365) | ITS-1908-1960 | ITS-1908-1960 |
 | `ussr (incl dagestan)` 1934, 1939 | 2 (2) | F228-1921-1940 | F228-1921-1940 (Dagestan is in the RSFSR) |
 | `china (incl manchuria); taiwan` 1953 | 1 (1) | CHT-1950-2025 | CHT-1950-2025 |
 | `australia (excl victoria)` 1934-1938 | 1 (1) | AUS-1901-2025 | AUS-XVIC-1901-2025 (added 2026-12-13, #706: GADM 4.1 Australia minus Victoria) |
+| `british mauritius: other islands (excl rodrigues)` 1937, 1957 | 2 | unrouted | MUS-XROD-1814-1965 (added 2026-12-24, #706: Agalega + St Brandon + Chagos inside `MUS-DEP-1814-1965`) |
 | `russia (excl far east, transcaucasia, turkestan)` 1909-1913 | 1 (22) | F228-1905-1914 | unrouted: no polity is that remainder |
 | `ussr (excl far east, transcaucasia, turkestan)` 1922-1925 | 4 (82) | F228-1921-1940 | unrouted: likewise |
 | `china (incl jehol, manchuria, sikang, sinkiang, taiwan, tibet)` 1947 | 1 (18) | CHN-1947-1949 | CHNT-1947-1949 (added 2026-12-13, #706: CShapes 710 1947-1949 union Tibet 711) |
-| `french west africa (former)` 1960, `italian somaliland (former)` 1960, `spanish morocco (former)` 1956 | 3 (71) | the outgoing polity, via the bare label's end-year fallback | unrouted: the polity ends exclusively that year and no alias may claim it (`validate_alias_year_coverage.py`) |
+| `spanish morocco (former)` 1956-1960 | 5 | unrouted (SMO-1912-1956 ends exclusively 1956) | MAR-SPN-1956-1975 (added 2026-12-24, #706: former Northern Spanish Zone inside independent Morocco) |
+| `french west africa (former)` 1960, `italian somaliland (former)` 1960 | 2 | the outgoing polity, via the bare label's end-year fallback | unrouted: the polity ends exclusively in 1960 and no alias may claim it (`validate_alias_year_coverage.py`) |
 
 The unrouted ones need a polygon (a remainder or a union) and so a geodata change; they are left
 for a follow-up rather than routed to a whole they are not.
@@ -646,27 +778,28 @@ Before the fix below, 3,220 resolved to the same polity as layer B and 27 did no
 
 ## Findings about the database
 
-- **NNI-1904-1913 and SNI-1906-1913 ended a year early (fixed 2026-12-13, #706).** Both protectorates lasted until
+- **NNI-1904-1913 and SNI-1906-1913 ended a year early (fixed 2026-12-13, PR #751).** Both protectorates lasted until
   amalgamation on 1 January 1914; renamed to `NNI-1904-1914` and `SNI-1906-1914` (exclusive `end_year: 1914`)
   and `whep-normalize` alias `year_end` extended to `1913` so `british north nigeria` 1913 and
   `british south nigeria` 1913 resolve cleanly.
-- **Layer-B iia `malaysia` 1909-1944 (116 rows) reaches British North Borneo** (BNB-1881-1963)
-  through the `MYS` iso family, where colonial rows tie and family order decides. The label is a mix
-  of Straits Settlements, Malay States and Borneo raw labels (iia_label_provenance: `mixed`), so no
-  single row is right; British Malaya is closer than North Borneo.
-- **iia `singapore` routes to all of British Malaya** (GBM-1895-1946) as a sub-territory, while the
-  same source's British Malaya rows also route there. Now that SGP-1824-1946 and STS-1826-1946 exist,
-  the layer-B label (a mix of `straits settlements` and `straits settlements: singapore` raw labels)
-  can be split.
+- **`JPN-1895-1945` polygon omitted Karafuto (fixed 2026-12-13, PR #761).** `build_jpn_1895_1945()` now unions
+  CShapes `7351` (Karafuto) into `JPN-1895-1945` (626,511.70 -> 658,618.91 km2; Karafuto containment 0% -> 100%).
+- **Layer-B iia `singapore` mis-routed to all of British Malaya (fixed 2026-12-13, PR #761).** Re-routed from
+  `GBM-1895-1946` (132,040 km2) to `STS-1826-1946` (Straits Settlements, 3,569.34 km2) via `applied_aliases.csv`.
+- **Layer-B iia `malaysia` 1909-1944 (116 rows, partially fixed in PR #761).** Sixty rows are now routed via three
+  item-scoped rules in `source_label_item_corrections.csv` (`FMS-1909-1946` / `GBM-1895-1946`); the residual 56
+  mixed rows (`british borneo` tobacco and low-count rubber) require upstream IIA un-collapsing in `eduaguilera/whep`
+  ([log decision-wp-p2-on-demand-684-706-686](../log.md#decision-wp-p2-on-demand-684-706-686)).
+- **`matchlib.norm()` dropped parenthetical qualifiers (fixed 2026-10-02, #711).** Replaced with `matchlib.label_key()`
+  and `.norm_polity_label()`, pinned by `QUALIFIED_LABEL_YEARS` in `scripts/crosscheck_matchers.py`.
 - **Normalisation slips in the list itself**: `us karafuto`, `us korea`, `us kwantung`, `us
   manchukuo`, `us pescadores`, `us taiwan` (1931-1932) put a US prefix on Japanese territories;
   `rhodesia and nyasaland federation: belgian ruanda urundi` files a Belgian mandate under the
   Rhodesian federation; `us virgin islands` 1909-1916 names the Danish West Indies by their later
   sovereign (routed to DWI-1800-1917, as iia does). The US-prefixed Japanese labels are left
   unresolved rather than routed beside their `japanese ...` twins.
-- **Territories and eras the database lacks** (the `era` and `subunit` rows above): Kwantung,
-  Kiautschou, Weihaiwei, Kwangchowan, Fiume, Memel, the Alawite State, Bosnia-Herzegovina 1908-1918,
-  the Cocos Islands, Sikkim, Ifni, the Nigerian regions and the two Cameroons after 1914, Eritrea and
-  Ethiopia proper inside the 1952 federation, Annam and Cochinchina, Tonkin after 1945, the Comoros
-  before 1946, Okinawa before 1937, Greater Berlin before 1938, Manchuria before 1921, the Saar after
-  1957, and the Malay states, Straits settlements and Dutch East Indies islands individually.
+- **Remaining territories the database lacks after Batches 1–3**: British India Princely States vs
+  British Provinces, Imperial Russia 9/other provinces & excl Far East/Transcaucasia/Turkestan,
+  Chinese leased territories/concessions (Kiautschou, Weihaiwei, Kwangchowan, Tianjin) and Jehol /
+  Sikang, Fiume, East Berlin, Federal Territory of Lagos, French Morocco western/eastern zones,
+  Spanish North Africa, Sheikh Said, and Adamawa/Bornu divisions of Northern Cameroons.

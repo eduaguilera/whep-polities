@@ -116,6 +116,8 @@ AZE-SSR-1920-1991,F228-1945-1991,1945,1991,Azerbaijan SSR as a constituent repub
 BCM-1916-1961,GKMT-1916-1917,1916,1917,British Cameroons inside the Allied-occupied Kamerun and Togoland reporting union (WP-P7).
 BCM-1916-1961,NGBC-1916-1960,1916,1960,British Cameroons administered with Nigeria inside NGBC-1916-1960 (WP-P7).
 BCM-1916-1961,BFCM-1920-1960,1920,1960,British Cameroons inside the combined British and French Cameroons reporting union (WP-P7).
+BCM-N-1916-1961,BCM-1916-1961,1916,1961,Northern Cameroons was the northern constituent half of British Cameroons (BCM-1916-1961).
+BCM-S-1916-1961,BCM-1916-1961,1916,1961,Southern Cameroons was the southern constituent half of British Cameroons (BCM-1916-1961).
 BDI-1922-1962,RWB-1922-1962,1922,1962,Burundi as the southern half of the Ruanda-Urundi mandate/trust territory
 BEL-1831-2025,BLX-1850-1999,1850,1999,Belgium inside the Belgium-Luxembourg economic reporting union BLX-1850-1999 (WP-P7).
 BEN-1895-1898,AOF-1895-1960,1895,1898,Dahomey as a constituent colony of French West Africa (WP-P7).
@@ -251,6 +253,7 @@ CAL-1850-2025,USA-1959-2025,1959,2025,"California remained a state of the United
 CAN-1886-1949,CANUSA-1886-1949,1886,1949,Canada inside the combined Canada and United States reporting aggregate CANUSA-1886-1949 (WP-P7).
 CAN-NL-1949-2025,CAN-1949-2025,1949,2025,Newfoundland (with Labrador) joined Canada as its tenth province on 31 March 1949 and has been a province since.
 CAR-1920-1945,SSM-1914-1945,1920,1945,Caroline Islands inside the Japanese South Seas Mandate SSM-1914-1945 (WP-P7).
+CAR-1945-1978,TTPI-1947-1994,1947,1978,Caroline Islands inside the Trust Territory of the Pacific Islands (TTPI-1947-1994; WP-P7).
 CCK-1857-2025,CCKCXR-1888-1958,1888,1958,Cocos (Keeling) Islands inside the Cocos and Christmas Islands reporting union (WP-P7).
 CHI-1800-2025,UKCD-1800-2025,1800,2025,Channel Islands inside UK Crown Dependencies UKCD-1800-2025 (WP-P3/WP-P7).
 CHL-AI-1976-2025,CHL-OTR-1976-2025,1976,2025,"Re-edged to depth 2 on 2026-12-13 (issue #740). This unit had been declared directly under CHL-1902-2025 beside CHL-OTR-1976-2025, the six-region reporting union that contains it, so summing CHL-1902-2025's direct members counted this ground twice for 1976-2025. Measured on the ESRI:54034 polygons, 105,199 of this row's 105,253 km2 (99.95%) lie inside CHL-OTR-1976-2025 (494,771 km2). The region sits inside Chile through that union. Previously: Aysén (Región XI, later Región de Aysén del General Carlos Ibáñez del Campo) is a first-level administrative region of Chile created in 1976 under the DL 575 regionalization reform and has remained part of the Chilean national territory continuously since, with no change of sovereign container through the present."
@@ -402,6 +405,8 @@ EGY-1925-1967,EGYSYR-1925-1961,1925,1961,Egypt inside the Egypt-Syria / United A
 EGY-1925-1967,EGYSUD-1934-1956,1934,1956,Egypt inside the combined Egypt and Anglo-Egyptian Sudan reporting union (WP-P7).
 ERI-1889-1952,AOI-1936-1941,1936,1941,Italian Eritrea as a constituent territory of Italian East Africa (WP-P7).
 ESH-1975-2025,MAR-1979-2025,1979,2025,"Geographically inside the published MAR-1979-2025 CShapes 2.0 polygon (99.8% overlap, 267,078 km2); records polygon nesting under WP-P8 so the gross polygon relates to both parts (MAR-XESH-1975-2025 and ESH-1975-2025), without making any sovereignty claim."
+ESH-RDO-1884-1958,SWA-1884-1912,1884,1912,Rio de Oro inside Spanish West Africa (SWA-1884-1912).
+ESH-RDO-1884-1958,SWA-1912-1958,1912,1958,Rio de Oro as the southern territory inside Spanish West Africa (SWA-1912-1958).
 ESP-01-1833-2025,ESP-1800-2025,1833,2025,"Araba/Álava is a province of the Kingdom/Republic/State of Spain throughout its existence as an administrative unit; ESP-1800-2025 is the national row spanning the whole period, so one edge covers the full 1833-2025 span with no gap, matching the treatment already used for ESP-15-1833-2025 and ESP-28-1833-2025."
 ESP-02-1833-2025,ESP-1800-2025,1833,2025,"Albacete is a province of the Kingdom/Republic/State of Spain throughout its existence as an administrative unit; ESP-1800-2025 is the national row spanning the whole period, so one edge covers the full 1833-2025 span with no gap, matching the treatment already used for ESP-15-1833-2025, ESP-27-1833-2025, and ESP-28-1833-2025."
 ESP-03-1833-2025,ESP-1800-2025,1833,2025,"Alicante/Alacant is a province of the Kingdom/Republic/State of Spain throughout its existence as an administrative unit; ESP-1800-2025 is the national row spanning the whole period, so one edge covers the full 1833-2025 span with no gap, matching the treatment already used for the other seven ESP subnational provinces (ESP-AS, ESP-CA, ESP-CO, ESP-LU, ESP-MD, ESP-OR, ESP-PO)."
@@ -467,6 +472,8 @@ EST-1800-1918,F228-1917-1918,1917,1918,Estonia territory inside Russia prior to 
 EST-1940-1945,F228-1940-1945,1940,1945,Estonian SSR inside the USSR (WP-P7).
 EST-1945-1991,F228-1945-1991,1945,1991,Estonian SSR as a constituent republic of the USSR (WP-P7).
 ETH-1936-1941,AOI-1936-1941,1936,1941,Occupied Ethiopia as a constituent territory of Italian East Africa (WP-P7).
+ETH-ERI-1952-1993,ETH-1952-1993,1952,1993,Eritrea as the federated constituent unit inside ETH-1952-1993 (WP-P8).
+ETH-XERI-1952-1993,ETH-1952-1993,1952,1993,Ethiopia proper net of Eritrea inside the gross Ethiopian federation/state footprint (ETH-1952-1993; WP-P8).
 F77-1949-1990,DEU-1949-1990,1949,1990,German Democratic Republic (East Germany) inside all-Germany aggregate polygon DEU-1949-1990 (WP-P7).
 F78-1949-1990,DEU-1949-1990,1949,1990,Federal Republic of Germany (West Germany) inside all-Germany aggregate polygon DEU-1949-1990 (WP-P7).
 FCM-1916-1920,GKMT-1916-1917,1916,1917,French Cameroon inside the Allied-occupied Kamerun and Togoland reporting union (WP-P7).
@@ -841,6 +848,10 @@ GIN-1894-1958,AOF-1895-1960,1895,1958,French Guinea as a constituent colony of F
 GKM-1884-1912,GKMT-1884-1912,1884,1912,German Kamerun inside the Kamerun and Togoland reporting union (WP-P7).
 GKM-1912-1916,GKMT-1912-1916,1912,1916,German Kamerun (with Neukamerun) inside the Kamerun and Togoland reporting union (WP-P7).
 GLP-1816-2025,FWI-1816-2025,1816,2025,Guadeloupe inside the French West Indies reporting aggregate FWI-1816-2025 (WP-P7).
+GNQ-FPO-1886-1968,GNQ-1886-1968,1886,1968,Fernando Po (Bioko and Annobon) was the insular half of Spanish Guinea (GNQ-1886-1968).
+GNQ-RMU-1886-1968,GNQ-1886-1968,1886,1968,Rio Muni was the continental half of Spanish Guinea (GNQ-1886-1968).
+GRC-AEG-1913-1947,GRC-1913-1919,1913,1919,Greek Aegean Islands inside Greece (GRC-1913-1919).
+GRC-AEG-1913-1947,GRC-1919-1947,1919,1947,Greek Aegean Islands inside Greece (GRC-1919-1947).
 GRC-DOD-1947-2025,GRC-1947-2025,1947,2025,The Dodecanese were ceded to Greece by the 1947 Treaty of Paris and lie inside GRC-1947-2025.
 GRD-1800-2025,BWI-1833-1962,1833,1962,Grenada inside the British West Indies reporting aggregate (WP-P7).
 GRD-1800-2025,WIN-1833-1960,1833,1960,Grenada inside the British Windward Islands Colony (WP-P7).
@@ -863,16 +874,21 @@ HYD-1724-1948,IND-1947-1949,1947,1948,"Hyderabad State lay inside the territory 
 IDN-BA-1800-1949,IDN-BLB-1800-1949,1800,1949,"The island is one of the two parts of the residency of Bali and Lombok, in the Outer Provinces."
 IDN-BLB-1800-1949,IDN-OUT-1800-1949,1800,1949,Bali and Lombok were a residency of the Outer Provinces.
 IDN-BLB-1949-1951,IDN-1949-1963,1949,1951,Bali and Lombok as a reporting unit inside Indonesia
+IDN-BLB-1951-1963,IDN-1949-1963,1951,1963,Bali and Lombok reporting unit inside IDN-1949-1963 (disjoint from IDN-JVM-1951-1963 and IDN-OTH-1951-1963).
 IDN-JAV-1800-1949,IDN-JVM-1800-1949,1800,1949,"The island is one of the two parts of Java and Madura, the colony's standard statistical unit."
 IDN-JVM-1800-1949,IDN-1800-1945,1800,1945,"Java and Madura, the core of the Dutch East Indies."
 IDN-JVM-1800-1949,IDN-1945-1949,1945,1949,Java and Madura until the 1949 transfer of sovereignty.
 IDN-JVM-1949-1951,IDN-1949-1963,1949,1951,Java and Madura as a reporting unit inside Indonesia
+IDN-JVM-1951-1963,IDN-1949-1963,1951,1963,Java and Madura statistical reporting unit inside IDN-1949-1963 (disjoint from IDN-BLB-1951-1963 and IDN-OTH-1951-1963).
 IDN-LOM-1800-1949,IDN-BLB-1800-1949,1800,1949,"The island is one of the two parts of the residency of Bali and Lombok, in the Outer Provinces."
 IDN-MAD-1800-1949,IDN-JVM-1800-1949,1800,1949,"The island is one of the two parts of Java and Madura, the colony's standard statistical unit."
+IDN-NNG-1828-1949,IDN-OUT-1800-1949,1828,1949,Western New Guinea was part of the Outer Provinces of the Dutch East Indies (IDN-OUT-1800-1949) until 1949.
 IDN-OTH-1949-1951,IDN-1949-1963,1949,1951,the residual outer islands as a reporting unit inside Indonesia
+IDN-OTH-1951-1963,IDN-1949-1963,1951,1963,Residual outer islands reporting unit inside IDN-1949-1963 (disjoint from IDN-JVM-1951-1963 and IDN-BLB-1951-1963).
 IDN-OUT-1800-1949,IDN-1800-1945,1800,1945,The island was part of the Dutch East Indies.
 IDN-OUT-1800-1949,IDN-1945-1949,1945,1949,The island was part of the Dutch-claimed / Republican Indonesian territory until the 1949 transfer of sovereignty.
 IDN-SUM-1800-1949,IDN-OUT-1800-1949,1800,1949,"The island was one of the Outer Provinces (Buitengewesten), the Dutch East Indies outside Java and Madura."
+IDN-SUME-1873-1942,IDN-SUM-1800-1949,1873,1942,East Coast of Sumatra Residency lay inside Sumatra (IDN-SUM-1800-1949).
 IDN-XTL-1976-2002,IDN-1976-2002,1976,2002,"Indonesia's territory net of East Timor, the reporting area of FAOSTAT area 101 in 1976-2001"
 IMN-1800-2025,UKCD-1800-2025,1800,2025,Isle of Man inside UK Crown Dependencies UKCD-1800-2025 (WP-P7).
 IND-AN-1868-2025,IND-1800-1886,1868,1886,The islands were part of British India from 1868.
@@ -882,6 +898,11 @@ IND-AN-1868-2025,IND-1914-1937,1914,1937,The islands were part of British India 
 IND-AN-1868-2025,INU-1937-1947,1937,1947,"The islands were part of the British India territory that became the Dominion of India; Japanese-occupied 1942-1945, a de facto change the database does not model."
 IND-AN-1868-2025,IND-1947-1949,1947,1949,The islands passed to the Dominion of India at independence.
 IND-AN-1868-2025,IND-1949-2025,1949,2025,The islands are a union territory of India.
+IND-JK-1846-1947,IND-1800-1886,1846,1886,Princely State of Jammu and Kashmir under British Indian paramountcy (IND-1800-1886).
+IND-JK-1846-1947,IND-1886-1893,1886,1893,Princely State of Jammu and Kashmir under British Indian paramountcy (IND-1886-1893).
+IND-JK-1846-1947,IND-1893-1914,1893,1914,Princely State of Jammu and Kashmir under British Indian paramountcy (IND-1893-1914).
+IND-JK-1846-1947,IND-1914-1937,1914,1937,Princely State of Jammu and Kashmir under British Indian paramountcy (IND-1914-1937).
+IND-JK-1846-1947,IND-1937-1947,1937,1947,Princely State of Jammu and Kashmir under British Indian paramountcy (IND-1937-1947; 0.96% overlap with INU-1937-1947).
 IND-SK-1890-2025,IND-1886-1893,1890,1893,"Sikkim was a British protectorate from the 1890 Anglo-Chinese convention; containment, not provincial status."
 IND-SK-1890-2025,IND-1893-1914,1893,1914,"British protectorate attached to British India; containment, not provincial status."
 IND-SK-1890-2025,IND-1914-1937,1914,1937,"British protectorate attached to British India; containment, not provincial status."
@@ -1221,6 +1242,12 @@ MAN-1945-1950,CHN-1945-1947,1945,1947,"the Manchuria region inside the Republic 
 MAN-1945-1950,CHN-1947-1949,1947,1949,"same territory, the ROC's 1947 constitutional period"
 MAN-1945-1950,CHN-1949-1950,1949,1950,"same territory, the PRC's first months"
 MAN-1950-1955,CHN-1950-2025,1950,1955,"the Manchuria region inside the People's Republic, until the Northeast administrative tier was abolished in 1954"
+MAR-FRZ-1956-1975,MAR-1956-1958,1956,1958,Former French Zone inside independent Morocco (MAR-1956-1958; 0% overlap with MAR-SPN and MAR-TNG).
+MAR-FRZ-1956-1975,MAR-1958-1975,1958,1975,Former French Zone inside independent Morocco (MAR-1958-1975; 0% overlap with MAR-SPN and MAR-TNG).
+MAR-SPN-1956-1975,MAR-1956-1958,1956,1958,Former Northern Spanish Zone inside independent Morocco (MAR-1956-1958).
+MAR-SPN-1956-1975,MAR-1958-1975,1958,1975,Former Northern Spanish Zone inside independent Morocco (MAR-1958-1975).
+MAR-TNG-1956-1975,MAR-1956-1958,1956,1958,Tangier Zone inside independent Morocco (MAR-1956-1958).
+MAR-TNG-1956-1975,MAR-1958-1975,1958,1975,Tangier Zone inside independent Morocco (MAR-1958-1975).
 MAR-XESH-1975-2025,MAR-1975-1979,1975,1979,"Morocco's territory net of Western Sahara, the reporting area of FAOSTAT area 143 inside MAR-1975-1979 (which includes northern Western Sahara)"
 MAR-XESH-1975-2025,MAR-1979-2025,1979,2025,"Morocco's territory net of Western Sahara, the reporting area of FAOSTAT area 143 inside MAR-1979-2025 (which includes all of Western Sahara)"
 MDG-1882-2025,MDGCOM-1886-1960,1886,1960,Madagascar inside the Madagascar and Comoros reporting aggregate MDGCOM-1886-1960 (WP-P7).
@@ -1283,8 +1310,16 @@ MKY-1918-1962,F249-1918-1990,1918,1962,Mutawakkilite Kingdom of Yemen inside the
 MLI-1890-1919,AOF-1895-1960,1895,1919,French Sudan as a constituent colony of French West Africa (WP-P7).
 MLI-1919-1944,AOF-1895-1960,1919,1944,French Sudan as a constituent colony of French West Africa (WP-P7).
 MLI-1944-1960,AOF-1895-1960,1944,1960,French Sudan as a constituent colony of French West Africa (WP-P7).
+MLT-GZ-1800-2025,MLT-1800-2025,1800,2025,Gozo is an integral island of Malta (MLT-1800-2025; CShapes 338 omits the island from its simplified outline).
 MMR-LWR-1885-1890,MMR-1885-2025,1885,1890,"After the Third Anglo-Burmese War (1885) annexed Upper Burma, Lower Burma (Arakan, Pegu, Irrawaddy, and Tenasserim Divisions) became a sub-province within unified British Burma (MMR-1885-2025) while continuing to be reported separately in British Indian agricultural statistics through 1889."
+MNP-1899-1986,SSM-1914-1945,1914,1945,Northern Mariana Islands inside the Japanese South Seas Mandate (SSM-1914-1945; WP-P7).
+MNP-1899-1986,RPM-1934-1952,1934,1952,Northern Mariana Islands member of the Ryukyus-Palau-Marianas reporting aggregate (RPM-1934-1952; WP-P3).
+MNP-1899-1986,TTPI-1947-1994,1947,1986,Northern Mariana Islands inside the Trust Territory of the Pacific Islands (TTPI-1947-1994; WP-P7).
 MNP-1986-2025,TTPI-1947-1994,1986,1994,Northern Mariana Islands inside the gross Trust Territory of the Pacific Islands footprint TTPI-1947-1994 (WP-P7).
+MOZ-CMP-1891-1942,MOZ-1891-1975,1891,1942,Mozambique Company concession (Manica and Sofala) was an administrative division of Portuguese Mozambique (MOZ-1891-1975) until 1942.
+MOZ-COL-1891-1929,MOZ-1891-1975,1891,1929,Directly administered Colony of Mozambique inside MOZ-1891-1975 prior to Nyassa Company reversion.
+MOZ-COL-1929-1942,MOZ-1891-1975,1929,1942,Directly administered Colony of Mozambique inside MOZ-1891-1975 after Nyassa Company reversion (1929-1942).
+MOZ-NYA-1891-1929,MOZ-1891-1975,1891,1929,Nyassa Company concession was one of three administrative divisions of Portuguese Mozambique (MOZ-1891-1975) until October 1929.
 MRT-1920-1944,AOF-1895-1960,1920,1944,Mauritania as a constituent colony of French West Africa (WP-P7).
 MRT-1944-1960,AOF-1895-1960,1944,1960,Mauritania as a constituent colony of French West Africa (WP-P7).
 MSR-1800-2025,BLI-1833-1960,1833,1960,Montserrat inside the British Leeward Islands Colony (WP-P7).
@@ -1292,6 +1327,10 @@ MSR-1800-2025,BWI-1833-1962,1833,1962,Montserrat inside the British West Indies 
 MSR-1800-2025,MSRKNA-1937-1960,1937,1960,"Montserrat inside the Montserrat, Saint Kitts-Nevis and BVI reporting union (WP-P7)."
 MSR-1800-2025,WIF-1958-1962,1958,1962,Montserrat inside the West Indies Federation (WP-P7).
 MTQ-1816-2025,FWI-1816-2025,1816,2025,Martinique inside the French West Indies reporting aggregate FWI-1816-2025 (WP-P7).
+MUS-DEP-1814-1965,MUS-1800-2025,1814,1965,Outer island dependencies administered under British Mauritius (MUS-1800-2025; WP-P3).
+MUS-RO-1814-2025,MUS-DEP-1814-1965,1814,1965,Rodrigues was the largest member of the Dependencies of Mauritius (MUS-DEP-1814-1965; WP-P3).
+MUS-RO-1814-2025,MUS-1800-2025,1965,2025,Rodrigues Island within Mauritius after the 1965 detachment of Chagos (MUS-1800-2025).
+MUS-XROD-1814-1965,MUS-DEP-1814-1965,1814,1965,"Non-Rodrigues outer dependencies (Agalega, St Brandon, Chagos) inside MUS-DEP-1814-1965 (WP-P3)."
 MWI-1953-1964,FRN-1953-1964,1953,1964,Nyasaland as a constituent territory of the Federation of Rhodesia and Nyasaland (WP-P7).
 MYS-01-1909-1946,UMS-1909-1946,1909,1946,Johor was one of the Unfederated Malay States.
 MYS-02-1909-1946,UMS-1909-1946,1909,1946,Kedah was one of the Unfederated Malay States.
@@ -1312,11 +1351,13 @@ NER-1932-1947,AOF-1895-1960,1932,1947,Niger (expanded with eastern Upper Volta) 
 NER-1947-1960,AOF-1895-1960,1947,1960,Niger as a constituent colony of French West Africa (WP-P7).
 NFL-LAB-1907-1949,NFL-1907-1949,1907,1949,Labrador was the mainland dependency of the Dominion of Newfoundland (1907-1949).
 NGA-1914-1960,NGBC-1916-1960,1916,1960,Colony and Protectorate of Nigeria inside NGBC-1916-1960 (WP-P7).
+NGA-E-1939-1967,NGA-S-1914-1967,1939,1967,Eastern Region was the eastern half of Southern Nigeria (NGA-S-1914-1967).
 NGA-N-1914-1961,NGA-1914-1960,1914,1960,The Northern Provinces (from 1951 the Northern Region) were one of the two halves of amalgamated Nigeria.
 NGA-N-1914-1961,NGA-1960-1961,1960,1961,"The Northern Region of independent Nigeria, before the Northern Cameroons joined it in June 1961."
 NGA-S-1914-1967,NGA-1914-1960,1914,1960,"The Southern Provinces (from 1939 the Eastern and Western Provinces, with Lagos) were the southern half of amalgamated Nigeria."
 NGA-S-1914-1967,NGA-1960-1961,1960,1961,The Eastern and Western Regions and Lagos in independent Nigeria.
 NGA-S-1914-1967,NGA-1961-2025,1961,1967,"The Eastern, Western and (from 1963) Mid-Western Regions and Lagos, until the 1967 states."
+NGA-W-1939-1963,NGA-S-1914-1967,1939,1963,Western Region was the western half of Southern Nigeria (NGA-S-1914-1967).
 NIU-1800-2025,NZI-1926-1965,1926,1965,Niue inside New Zealand Pacific Islands NZI-1926-1965 (WP-P7).
 NNI-1899-1904,NGA-1886-1914,1899,1904,Northern Nigeria Protectorate inside pre-amalgamation Nigeria NGA-1886-1914 (WP-P7).
 NNI-1904-1914,NGA-1886-1914,1904,1914,Northern Nigeria Protectorate inside pre-amalgamation Nigeria NGA-1886-1914 (WP-P7).
@@ -1328,7 +1369,16 @@ NSW-1800-1901,AUS-1800-1901,1800,1901,New South Wales inside pre-federation Aust
 NZL-CMP-1840-2025,NZL-1840-2025,1840,2025,Campbell Island is an outlying subantarctic island of New Zealand.
 OMN-KM-1854-1967,ADS-1839-1937,1854,1937,Kuria Muria Islands were administered with the Aden Settlement until 1937.
 OMN-KM-1854-1967,ADC-1937-1967,1937,1967,Kuria Muria Islands remained part of Aden Colony (later High Commissioner for Aden) until 1967.
+OTT-TRP-1835-1912,OTT-1800-1886,1835,1886,Ottoman Tripolitania Vilayet inside the Ottoman Empire (OTT-1800-1886).
+OTT-TRP-1835-1912,OTT-1886-1908,1886,1908,Ottoman Tripolitania Vilayet inside the Ottoman Empire (OTT-1886-1908).
+OTT-TRP-1835-1912,OTT-1908-1912,1908,1912,Ottoman Tripolitania Vilayet inside the Ottoman Empire (OTT-1908-1912).
 PAK-WP-1949-1971,PAK-1949-1971,1949,1971,"the western wing of Pakistan, the part of PAK-1949-1971 that is not East Pakistan"
+PLW-010-1899-2025,GCAR-1899-1914,1899,1914,Angaur Island within German Palau / Western Carolines (GCAR-1899-1914).
+PLW-010-1899-2025,PLW-1914-1953,1914,1953,Angaur Island within Palau (PLW-1914-1953).
+PLW-010-1899-2025,PLW-1953-2025,1953,2025,Angaur State within Palau (PLW-1953-2025).
+PLW-1914-1953,SSM-1914-1945,1914,1945,Palau was a district of the Japanese South Seas Mandate (SSM-1914-1945; WP-P7).
+PLW-1914-1953,RPM-1934-1952,1934,1952,Palau member of the Ryukyus-Palau-Marianas phosphate reporting aggregate (RPM-1934-1952; WP-P3).
+PLW-1914-1953,TTPI-1947-1994,1947,1953,Palau was a district of the Trust Territory of the Pacific Islands (TTPI-1947-1994; WP-P7).
 PLW-1953-2025,TTPI-1947-1994,1953,1994,Geographically inside the published four-component TTPI aggregate footprint; this is not a claim that trusteeship or US administration continued unchanged throughout the interval.
 POL-1815-1918,F228-1800-1856,1815,1856,Congress Poland (Vistula Land) inside the Russian Empire (WP-P7).
 POL-1815-1918,F228-1856-1905,1856,1905,Congress Poland (Vistula Land) inside the Russian Empire (WP-P7).
@@ -1390,6 +1440,9 @@ QUE-1859-1901,AUS-1800-1901,1859,1901,Queensland inside pre-federation Australia
 RVN-1954-1975,F237-1954-1975,1954,1975,South Vietnam inside the combined Vietnam reporting aggregate F237-1954-1975 (WP-P7).
 RWA-1922-1962,RWB-1922-1962,1922,1962,Rwanda as the northern half of the Ruanda-Urundi mandate/trust territory
 RWB-1922-1962,CODRU-1922-1960,1922,1960,Ruanda-Urundi inside the combined Belgian Congo and Ruanda-Urundi reporting union (WP-P3/WP-P7).
+RYU-1879-1937,JPN-1800-1895,1879,1895,Okinawa Prefecture inside Japan (JPN-1800-1895).
+RYU-1879-1937,JPN-1895-1945,1895,1937,Okinawa Prefecture inside the Japanese Empire (JPN-1895-1945).
+RYU-1879-1937,RPM-1934-1952,1934,1937,Okinawa Prefecture / Ryukyu Islands member of the Ryukyus-Palau-Marianas reporting aggregate (RPM-1934-1952; WP-P3).
 RYU-1937-1945,JPN-1895-1945,1937,1945,"Okinawa Prefecture inside the Japanese Empire, for the years the Ryukyu series is reported separately"
 RYU-1937-1945,RPM-1934-1952,1937,1945,"Ryukyu Islands / Okinawa Prefecture member of the FAO 1952 Ryukyus-Palau-Marianas phosphate-rock reporting aggregate (WP-P3, issue 684)"
 RYU-1945-1972,RPM-1934-1952,1945,1952,"US-administered Ryukyu Islands member of the FAO 1952 Ryukyus-Palau-Marianas phosphate-rock reporting aggregate (WP-P3, issue 684)"
@@ -1400,6 +1453,7 @@ SBZ-1938-1949,DEU-1945-1949,1945,1949,Soviet Occupation Zone inside occupied all
 SCG-XK-1999-2006,SCG-1992-2006,1999,2006,"the Federal Republic of Yugoslavia / Serbia and Montenegro without Kosovo, which its statistics cover from 1999"
 SDN-2011-2025,F206-2011-2025,2011,2025,Sudan inside the former-Sudan FAOSTAT continuity aggregate F206-2011-2025 (WP-P7).
 SEN-1886-1960,AOF-1895-1960,1895,1960,Senegal as a constituent colony of French West Africa (WP-P7).
+SEN-DK-1924-1946,SEN-1886-1960,1924,1946,"Dakar and Dependencies lies inside the CShapes Senegal footprint (SEN-1886-1960, 98.1% contained)."
 SER-1918-1945,F248-1918-1919,1918,1919,"Serbia inside the new Kingdom of Serbs, Croats and Slovenes"
 SER-1918-1945,F248-1919-1920,1919,1920,"same territory, the 1919 boundary settlement"
 SER-1918-1945,F248-1920-1947,1920,1945,"same territory, interwar Yugoslavia; capped at this member's own end_year"
@@ -1411,8 +1465,12 @@ SGP-1824-1946,STS-1826-1946,1826,1946,Singapore was governed as part of the Stra
 SGP-1946-1963,MASG-1946-1963,1946,1963,Colony/State of Singapore inside the Malaya and Singapore reporting union (WP-P7).
 SGP-1963-1965,MYS-1963-1965,1963,1965,"the State of Singapore inside Malaysia, from the 1963 federation to the 1965 separation"
 SHN-1834-2025,SHN-RA-1938-2025,1938,2025,Saint Helena island is one constituent of the composite territory; excludes the other constituent islands.
+SLV-SS-1824-2025,SLV-1821-2025,1824,2025,San Salvador is a department of El Salvador (SLV-1821-2025).
+SMO-N-1912-1956,SMO-1912-1956,1912,1956,Northern Rif zone was one of two disjoint parts of Spanish Morocco (SMO-1912-1956).
+SMO-S-1912-1958,SMO-1912-1956,1912,1956,Southern Cape Juby / Tarfaya zone was the southern disjoint part of Spanish Morocco (SMO-1912-1956).
 SNI-1899-1906,NGA-1886-1914,1899,1906,Southern Nigeria Protectorate inside pre-amalgamation Nigeria NGA-1886-1914 (WP-P7).
 SNI-1906-1914,NGA-1886-1914,1906,1914,Colony and Protectorate of Southern Nigeria inside pre-amalgamation Nigeria NGA-1886-1914 (WP-P7).
+SOM-SL-1960-1961,SOM-1960-2025,1960,1961,Former British Somaliland as the northern constituent territory of the Somali Republic in 1960 (SOM-1960-2025).
 SRB-XK-2006-2008,SRB-2006-2008,2006,2008,"Serbia without Kosovo, the area Serbia's statistics cover in 2006-2008"
 SRH-1953-1964,FRN-1953-1964,1953,1964,Southern Rhodesia as a constituent territory of the Federation of Rhodesia and Nyasaland (WP-P7).
 SSD-2011-2025,F206-2011-2025,2011,2025,South Sudan inside the former-Sudan FAOSTAT continuity aggregate F206-2011-2025 (WP-P7).
@@ -1427,6 +1485,8 @@ SYR-1922-1946,SYL-1944-1953,1944,1946,Syria inside the Syria-Lebanon customs/rep
 SYR-1946-1967,EGYSYR-1925-1961,1946,1961,Syria inside the Egypt-Syria / United Arab Republic reporting union (WP-P7).
 SYR-1946-1967,SYL-1944-1953,1946,1953,Syria inside the Syria-Lebanon customs/reporting union SYL-1944-1953 (WP-P7).
 SYR-1946-1967,SYL-1953-1967,1953,1967,Syria inside the Syria and Lebanon reporting aggregate SYL-1953-1967 (WP-P7).
+SYR-ALW-1920-1936,SYR-1920-1922,1920,1922,Alawite Territory inside the CShapes French Mandate Syria footprint (SYR-1920-1922).
+SYR-ALW-1920-1936,SYR-1922-1946,1922,1936,Alawite State / State of Latakia inside the CShapes Mandate Syria footprint (SYR-1922-1946).
 TAS-1825-1901,AUS-1800-1901,1825,1901,Tasmania (Van Diemen's Land) inside pre-federation Australia AUS-1800-1901 (WP-P7).
 TCA-1800-2025,JAMTCA-1873-1962,1873,1962,Turks and Caicos Islands inside the Jamaica and Turks and Caicos reporting union (WP-P7).
 TCA-1800-2025,WIF-1958-1962,1958,1962,Turks and Caicos Islands inside the West Indies Federation (WP-P7).
@@ -1440,6 +1500,7 @@ TCDCAF-1912-1919,AEF-1910-1960,1912,1919,Ubangi-Shari-Chad inside French Equator
 TCDCAF-1919-1960,AEFXG-1919-1960,1919,1960,Ubangi-Shari-Chad inside French Equatorial Africa excluding Gabon (AEFXG-1919-1960; WP-P3/WP-P7).
 TDC-1816-2025,SHN-RA-1938-2025,1938,2025,"Constituent territory of the composite Saint Helena, Ascension and Tristan da Cunha grouping."
 TLS-1800-2025,IDN-1976-2002,1976,2002,"Geographically inside the published IDN-1976-2002 CShapes 2.0 polygon (99.8% overlap, 14,951 km2); records polygon nesting under WP-P8 so the gross polygon relates to both parts (IDN-XTL-1976-2002 and TLS-1800-2025), without making any sovereignty claim."
+TLS-AT-1859-2025,TLS-1800-2025,1859,2025,Atauro (Kambing) Island is part of Timor-Leste / Portuguese Timor (TLS-1800-2025).
 TNGU-1920-1949,PAPNG-1920-1949,1920,1949,Territory of New Guinea inside the Papua and New Guinea reporting union (WP-P7).
 TNGU-1949-1975,PNG-1949-1975,1949,1975,"the Trust Territory of New Guinea inside the Papua and New Guinea administrative union, from the Papua and New Guinea Act 1949 (in force 1 July 1949) until independence on 16 September 1975"
 TPAP-1906-1949,PAPNG-1920-1949,1920,1949,Territory of Papua inside the Papua and New Guinea reporting union (WP-P7).
@@ -1461,6 +1522,7 @@ TUV-1800-2025,GEI-1916-1976,1916,1976,Ellice Islands (Tuvalu) inside the Gilbert
 TWN-1895-1945,JPN-1895-1945,1895,1945,Japanese Taiwan (Formosa) inside the Empire of Japan 1895-1945 (WP-P7).
 TWN-1945-2025,CHT-1949-1950,1949,1950,Taiwan inside the combined China and Taiwan reporting aggregate CHT-1949-1950 (WP-P7).
 TWN-1945-2025,CHT-1950-2025,1950,2025,Taiwan inside the combined China and Taiwan reporting aggregate CHT-1950-2025 (WP-P7).
+TWN-PEN-1895-1945,TWN-1895-1945,1895,1945,The Pescadores (Penghu) were administered under the Government-General of Taiwan (TWN-1895-1945).
 TZA-1961-1964,F215-1961-1964,1961,1964,"Tanganyika is the mainland part of the combined Tanganyika and Zanzibar reporting unit (FAOSTAT area 215, 1961-1963)."
 UGA-1902-1910,KEUG-1907-1924,1907,1910,Uganda inside the Kenya and Uganda reporting union (WP-P7).
 UGA-1910-1926,KEUG-1907-1924,1910,1924,Uganda inside the Kenya and Uganda reporting union (WP-P7).
@@ -1665,7 +1727,10 @@ VCT-1833-2025,WIF-1958-1962,1958,1962,Saint Vincent and the Grenadines inside th
 VGB-1800-2025,MSRKNA-1937-1960,1937,1960,"British Virgin Islands inside the Montserrat, Saint Kitts-Nevis and BVI reporting union (WP-P7)."
 VIC-1851-1901,AUS-1800-1901,1851,1901,Victoria inside pre-federation Australia AUS-1800-1901 (WP-P7).
 VNM-1887-1954,FID-1887-1954,1887,1954,"Vietnam (Tonkin, Annam, Cochinchina) as a constituent territory of French Indochina (WP-P7)."
+VNM-ANN-1887-1954,VNM-1887-1954,1887,1954,Annam (Trung Ky) was the central of the three Vietnamese pays inside VNM-1887-1954.
+VNM-COC-1887-1954,VNM-1887-1954,1887,1954,Cochinchina (Nam Ky) was the southern of the three Vietnamese pays inside VNM-1887-1954.
 VNM-TON-1887-1945,VNM-1887-1954,1887,1945,"Tonkin (Bac Ky) was the northern of the three Vietnamese pays of French Indochina, beside Annam and Cochinchina; VNM-1887-1954 is their union."
+VNM-TON-1945-1954,VNM-1887-1954,1945,1954,Tonkin (Bac Ky) remained the northern of the three Vietnamese pays inside VNM-1887-1954 until 1954.
 WZO-1938-1949,DEU-1938-1945,1938,1945,Western zones back-cast inside DEU-1938-1945 (WP-P7).
 WZO-1938-1949,DEU-1945-1949,1945,1949,Western zones inside occupied Germany DEU-1945-1949 (WP-P7).
 YEM-PRM-1857-1967,ADS-1839-1937,1857,1937,Perim was administered as part of the Aden Settlement within British India from 1857 to 1937.

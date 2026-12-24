@@ -92,7 +92,10 @@ AUT-1919-2025,Austria,1919,2025,cshapes-2.0,1919.0,assigned,True,assumed_constan
 AUWA-1829-1901,Western Australia (to 1900),1829,1901,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,no_reference,,single 1886 polygon held across a 72y span (1829-1901); borders may have changed,195
 AZE-1991-2025,Azerbaijan,1991,2025,cshapes-2.0,1991.0,assigned,False,assumed_constant,True,False,stable_where_covered,0.07,single 1991 polygon held across a 34y span (1991-2025); borders may have changed,0
 AZE-SSR-1920-1991,Azerbaijan SSR,1920,1991,cshapes-2.0,1991.0,proxy,True,assumed_constant,True,False,no_reference,,single 1991 polygon held across a 71y span (1920-1991); borders may have changed,27
+BBRN-1888-1963,"British Borneo (Brunei, North Borneo, and Sarawak, 1888-1963)",1888,1963,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 BCM-1916-1961,British Cameroons,1916,1961,cshapes-2.0,1953.0,assigned,True,assumed_constant,True,False,stable_where_covered,0.05,single 1953 polygon held across a 45y span (1916-1961); borders may have changed,19
+BCM-N-1916-1961,Northern Cameroons (British Mandate and Trust Territory),1916,1961,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+BCM-S-1916-1961,Southern Cameroons (British Mandate and Trust Territory),1916,1961,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 BDI-1922-1962,Burundi (within Ruanda-Urundi),1922,1962,cshapes-2.0,1962.0,assigned,True,assumed_constant,True,False,no_reference,,single 1962 polygon held across a 40y span (1922-1962); borders may have changed,0
 BDI-1962-2025,Burundi,1962,2025,cshapes-2.0,1962.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.04,single 1962 polygon held across a 63y span (1962-2025); borders may have changed,0
 BDK-1800-1890,Kingdom of Burundi,1800,1890,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -107,6 +110,7 @@ BFA-1919-1932,Upper Volta (1919-1932),1919,1932,cshapes-2.0,1947.0,assigned,True
 BFA-1947-1960,Burkina Faso (1947-1960),1947,1960,cshapes-2.0,1947.0,assigned,True,measured,False,False,stable_confirmed,-0.01,vintage 1947 faithful to period 1947-1960,41
 BFA-1960-2025,Burkina Faso,1960,2025,cshapes-2.0,1960.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.01,single 1960 polygon held across a 65y span (1960-2025); borders may have changed,10
 BFCM-1920-1960,British and French Cameroons (combined reporting unit),1920,1960,constructed,1930.0,assigned,True,assumed_constant,True,True,no_reference,,single 1930 polygon held across a 40y span (1920-1960); borders may have changed,124
+BFCM-1960-1961,"Cameroon and British Cameroons (combined reporting unit, 1960-1961)",1960,1961,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 BGA-1800-1894,Kingdom of Buganda,1800,1894,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 BGD-1947-1971,East Pakistan (1947-1971),1947,1971,cshapes-2.0,1971.0,assigned,True,measured,False,False,no_reference,,vintage 1971 faithful to period 1947-1971,8
 BGD-1971-2025,Bangladesh,1971,2025,cshapes-2.0,1971.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.0,single 1971 polygon held across a 54y span (1971-2025); borders may have changed,0
@@ -192,8 +196,10 @@ BRN-1816-1888,Brunei (greater),1816,1888,cshapes-2.0,1888.0,assigned,True,assume
 BRN-1888-2025,Brunei Darussalam,1888,2025,cshapes-2.0,1888.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.77,single 1888 polygon held across a 137y span (1888-2025); borders may have changed,78
 BSS-1884-1960,British Somaliland Protectorate (1884-1960),1884,1960,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,no_reference,,single 1886 polygon held across a 76y span (1884-1960); borders may have changed,12
 BSW-1841-1963,Sarawak (Brooke Raj / Crown Colony),1841,1963,cshapes-2.0,1889.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.04,single 1889 polygon held across a 122y span (1841-1963); borders may have changed,45
+BTFTO-1920-1957,"British and French Togoland (combined reporting unit, 1920-1957)",1920,1957,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 BTL-1920-1957,British Togoland (1920-1957),1920,1957,constructed,1957.0,assigned,True,assumed_constant,True,True,no_reference,,single 1957 polygon held across a 37y span (1920-1957); borders may have changed,12
 BTN-1800-2025,Bhutan,1800,2025,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,no_reference,,single 1886 polygon held across a 225y span (1800-2025); borders may have changed,4
+BURIC-1934-1954,Burma and French Indochina (combined reporting unit),1934,1954,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 BWA-1966-2025,Botswana,1966,2025,cshapes-2.0,1966.0,assigned,False,assumed_constant,True,False,stable_where_covered,0.02,single 1966 polygon held across a 59y span (1966-2025); borders may have changed,0
 BWI-1833-1962,British West Indies (colonial aggregate),1833,1962,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,24
 CAF-1906-1912,Central African Republic (1906-1912),1906,1912,cshapes-2.0,1906.0,assigned,True,measured,False,False,stable_confirmed,0.01,vintage 1906 faithful to period 1906-1912,0
@@ -215,6 +221,7 @@ CAP-1800-1895,Cape Colony (to 1895),1800,1895,cshapes-2.0,1886.0,polygon_vintage
 CAP-1800-1910,Cape Colony (to 1910),1800,1910,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,no_reference,,single 1886 polygon held across a 110y span (1800-1910); borders may have changed,0
 CAP-1895-1910,Cape Colony (1895-1910),1895,1910,cshapes-2.0,1895.0,assigned,True,measured,False,False,no_reference,,vintage 1895 faithful to period 1895-1910,104
 CAR-1920-1945,Caroline Islands (Japanese Mandate),1920,1945,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+CAR-1945-1978,Caroline Islands Trust District (1945-1978),1945,1978,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 CAY-1800-1886,Kingdom of Cayor,1800,1886,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 CCK-1857-2025,Cocos (Keeling) Islands,1857,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 CCKCXR-1888-1958,Cocos (Keeling) Islands and Christmas Island (combined reporting unit),1888,1958,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -259,7 +266,9 @@ CHN-1950-2025,China (PRC),1950,2025,cshapes-2.0,1950.0,assigned,True,assumed_con
 CHN-P22-1939-1953,China proper (the 22 provinces),1939,1953,constructed,,proxy,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,87
 CHN-XJ-1884-2025,Sinkiang (Xinjiang),1884,2025,gadm-4.1-adm1,,proxy,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,2
 CHN-XZ-1951-2025,Tibet (within the People's Republic of China),1951,2025,gadm-4.1-adm1,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+CHNMC-1932-1945,"China and Manchukuo (combined reporting unit, 1932-1945)",1932,1945,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 CHNT-1947-1949,China including Tibet and Taiwan (1947-1949),1947,1949,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+CHNTW-1932-1945,"China and Japanese Taiwan (combined reporting unit, 1932-1945)",1932,1945,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 CHT-1949-1950,"China and Taiwan (combined reporting unit, 1949)",1949,1950,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 CHT-1950-2025,China and Taiwan (combined reporting unit),1950,2025,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 CIV-1889-1893,Côte d'Ivoire (1889-1893),1889,1893,cshapes-2.0,1889.0,assigned,True,measured,False,False,stable_confirmed,0.01,vintage 1889 faithful to period 1889-1893,0
@@ -270,6 +279,7 @@ CIV-1947-1960,Côte d'Ivoire (1947-1960),1947,1960,cshapes-2.0,1947.0,assigned,T
 CIV-1960-2025,Côte d'Ivoire,1960,2025,cshapes-2.0,1983.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.01,single 1983 polygon held across a 65y span (1960-2025); borders may have changed,13
 CMR-1960-1961,Cameroon (1960-1961),1960,1961,cshapes-2.0,1960.0,assigned,True,measured,False,False,stable_confirmed,-0.02,vintage 1960 faithful to period 1960-1961,12
 CMR-1961-2025,Cameroon,1961,2025,cshapes-2.0,1961.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.03,single 1961 polygon held across a 64y span (1961-2025); borders may have changed,0
+CMRAEF-1919-1960,"French Cameroun and French Equatorial Africa (combined reporting unit, 1919-1960)",1919,1960,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 COD-1885-1891,Congo Free State (to 1891),1885,1891,cshapes-2.0,1886.0,assigned,True,measured,False,False,no_reference,,vintage 1886 faithful to period 1885-1891,0
 COD-1891-1894,Democratic Republic of the Congo (1891-1894),1891,1894,cshapes-2.0,1892.0,assigned,True,measured,False,False,no_reference,,vintage 1892 faithful to period 1891-1894,0
 COD-1894-1910,Democratic Republic of the Congo (1894-1910),1894,1910,cshapes-2.0,1894.0,assigned,True,measured,False,False,no_reference,,vintage 1894 faithful to period 1894-1910,12
@@ -401,6 +411,7 @@ ERI-1889-1952,"Eritrea (colony/administration, 1889-1952)",1889,1952,cshapes-2.0
 ERI-1993-2025,Eritrea,1993,2025,cshapes-2.0,1993.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.08,single 1993 polygon held across a 32y span (1993-2025); borders may have changed,0
 ESH-1958-1975,Western Sahara (1958-1975),1958,1975,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 ESH-1975-2025,Western Sahara,1975,2025,gadm-4.1-adm0,,assigned,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+ESH-RDO-1884-1958,"Rio de Oro Territory (Southern Spanish Sahara, south of 26 N)",1884,1958,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 ESP-01-1833-2025,Araba/Álava (province of Spain),1833,2025,mapspain-ign,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 ESP-02-1833-2025,Albacete (province of Spain),1833,2025,mapspain-ign,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 ESP-03-1833-2025,Alicante/Alacant (province of Spain),1833,2025,mapspain-ign,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -475,6 +486,8 @@ ETH-1936-1941,"Ethiopia (Italian occupation, proper territory, 1936-1941)",1936,
 ETH-1941-1952,Ethiopia (1941-1952),1941,1952,cshapes-2.0,1941.0,assigned,True,measured,False,False,stable_confirmed,-0.0,vintage 1941 faithful to period 1941-1952,190
 ETH-1952-1993,Ethiopia (1952-1993),1952,1993,cshapes-2.0,1952.0,assigned,True,assumed_constant,False,False,stable_confirmed,-0.01,"single 1952 polygon held across a 41y span (1952-1993); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.01%), so the single polygon is not an assumption",65
 ETH-1993-2025,Ethiopia,1993,2025,cshapes-2.0,1993.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.0,single 1993 polygon held across a 32y span (1993-2025); borders may have changed,0
+ETH-ERI-1952-1993,"Federated Eritrea (within Ethiopia, 1952-1993)",1952,1993,cshapes-2.0,1950.0,assigned,True,back_projected,True,False,no_reference,,polygon vintage 1950 is BEFORE the period starts (1952),0
+ETH-XERI-1952-1993,Ethiopia excluding Eritrea (1952-1993),1952,1993,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 F206-2011-2025,Sudan and South Sudan (combined reporting),2011,2025,constructed,,assigned,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 F215-1961-1964,Tanganyika and Zanzibar (combined reporting),1961,1964,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 F228-1800-1856,Russian Empire (to 1856),1800,1856,cliopatria,1815.0,assigned,False,assumed_constant,True,False,no_reference,,single 1815 polygon held across a 56y span (1800-1856); borders may have changed,0
@@ -502,6 +515,7 @@ F51-1947-1993,Czechoslovakia (1947-1993),1947,1993,cshapes-2.0,1947.0,assigned,T
 F77-1949-1990,East Germany,1949,1990,cshapes-2.0,1949.0,assigned,True,assumed_constant,False,False,stable_confirmed,0.02,"single 1949 polygon held across a 41y span (1949-1990); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.02%), so the single polygon is not an assumption",80
 F78-1949-1990,West Germany,1949,1990,cshapes-2.0,1949.0,assigned,True,assumed_constant,False,True,stable_confirmed,-0.04,"single 1949 polygon held across a 41y span (1949-1990); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.04%), so the single polygon is not an assumption; footnote coverage caveat (FAO/IIA yearbook)",225
 FCC-1862-1887,French Cochinchina,1862,1887,constructed,,proxy,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,20
+FCG-1906-1910,"French Congo (Congo francais, 1906-1910)",1906,1910,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 FCM-1916-1920,French-occupied Cameroon (1916-1920),1916,1920,cshapes-2.0,1920.0,proxy,True,measured,False,False,no_reference,,vintage 1920 faithful to period 1916-1920,3
 FCM-1920-1960,French Cameroon (1920-1960),1920,1960,cshapes-2.0,1940.0,assigned,True,assumed_constant,False,False,stable_confirmed,-0.02,"single 1940 polygon held across a 40y span (1920-1960); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.02%), so the single polygon is not an assumption",451
 FEZ-1943-1951,French Military Administration of Fezzan,1943,1951,constructed,,proxy,True,assumed_constant,True,True,reference_mismatch,-71.34,polygon present but no recorded vintage year,5
@@ -515,6 +529,7 @@ FIN-1944-2025,Finland (1944-2025),1944,2025,cshapes-2.0,1944.0,assigned,True,ass
 FJI-1800-2025,Fiji,1800,2025,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,stable_where_covered,3.39,polygon present but no recorded vintage year,520
 FLK-1833-2025,Falkland Islands,1833,2025,gadm-4.1-adm0,2023.0,proxy,True,assumed_constant,True,True,no_reference,,single 2023 polygon held across a 192y span (1833-2025); borders may have changed,25
 FMS-1909-1946,Federated Malay States (1909-1946),1909,1946,cshapes-2.0,1920.0,assigned,True,assumed_constant,True,False,no_reference,,single 1920 polygon held across a 37y span (1909-1946); borders may have changed,25
+FMSSG-1909-1946,"Federated Malay States and Singapore (combined reporting unit, 1909-1946)",1909,1946,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 FNA-1912-1956,"French North Africa (Algeria, French Morocco, Tunisia)",1912,1956,constructed,1930.0,assigned,True,assumed_constant,True,True,no_reference,,single 1930 polygon held across a 44y span (1912-1956); borders may have changed,15
 FRA-01-1800-2025,Ain (département of France),1800,2025,gadm-4.1-adm2,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 FRA-02-1800-2025,Aisne (département),1800,2025,gadm-4.1-adm2,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -660,12 +675,15 @@ GKMT-1912-1916,"Kamerun and Togoland (German colonial with Neukamerun, combined 
 GKMT-1916-1917,"Kamerun and Togoland (Allied occupation, combined reporting unit, 1916-1917)",1916,1917,constructed,1919.0,proxy,True,back_projected,True,False,no_reference,,polygon vintage 1919 is AFTER the period ends (1917) — later/modern border applied back,1
 GLP-1816-2025,Guadeloupe,1816,2025,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.11,single 1886 polygon held across a 209y span (1816-2025); borders may have changed,466
 GMB-1800-2025,Gambia,1800,2025,cshapes-2.0,1889.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.89,single 1889 polygon held across a 225y span (1800-2025); borders may have changed,82
+GMIC-1899-1914,"German Micronesia (Caroline, Mariana, Marshall, and Palau Islands, 1899-1914)",1899,1914,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 GNB-1879-1886,Guinea-Bissau,1879,1886,cshapes-2.0,1886.0,assigned,True,measured,False,False,no_reference,,vintage 1886 faithful to period 1879-1886,0
 GNB-1886-1974,Guinea-Bissau (1886-1974),1886,1974,cshapes-2.0,1886.0,assigned,True,assumed_constant,False,False,stable_confirmed,-0.17,"single 1886 polygon held across a 88y span (1886-1974); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.17%), so the single polygon is not an assumption",56
 GNB-1974-2025,Guinea-Bissau (1974-2025),1974,2025,cshapes-2.0,1974.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.17,single 1974 polygon held across a 51y span (1974-2025); borders may have changed,0
 GNG-1900-1920,"German New Guinea (Kaiser-Wilhelmsland, Bismarck Archipelago, North Solomons)",1900,1920,cshapes-2.0,1930.0,proxy,True,back_projected,True,False,no_reference,,polygon vintage 1930 is AFTER the period ends (1920) — later/modern border applied back,0
 GNQ-1886-1968,Equatorial Guinea (1886-1968),1886,1968,cshapes-2.0,1900.0,assigned,True,assumed_constant,False,False,stable_confirmed,-0.06,"single 1900 polygon held across a 82y span (1886-1968); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.06%), so the single polygon is not an assumption",106
 GNQ-1968-2025,Equatorial Guinea,1968,2025,cshapes-2.0,1900.0,assigned,False,back_projected,True,False,no_reference,,polygon vintage 1900 is BEFORE the period starts (1968),0
+GNQ-FPO-1886-1968,"Fernando Po (Bioko and Annobon, Spanish Guinea)",1886,1968,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+GNQ-RMU-1886-1968,Rio Muni (Continental Spanish Guinea),1886,1968,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 GOB-1800-1808,Kingdom of Gobir,1800,1808,paine-2024,,assigned,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 GRC-1830-1881,Greece (1830–1881),1830,1881,cliopatria,1830.0,assigned,True,assumed_constant,True,True,no_reference,,single 1830 polygon held across a 51y span (1830-1881); borders may have changed,5
 GRC-1830-1913,Greece (to 1913),1830,1913,cshapes-europe,1835.0,assigned,True,assumed_constant,True,False,stable_where_covered,-27.42,single 1835 polygon held across a 83y span (1830-1913); borders may have changed,0
@@ -674,6 +692,7 @@ GRC-1913-1919,Greece (1913-1919),1913,1919,constructed,,assigned,True,assumed_co
 GRC-1919-1947,Greece (1919-1947),1919,1947,constructed,,assigned,True,assumed_constant,False,False,stable_confirmed,-1.85,"polygon present but no recorded vintage year; border VERIFIED STABLE across the whole span against CShapes (area agrees within 1.85%), so the single polygon is not an assumption",1226
 GRC-1919-2025,Greece,1919,2025,cshapes-2.0,1919.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.06,single 1919 polygon held across a 106y span (1919-2025); borders may have changed; footnote coverage caveat (FAO/IIA yearbook),0
 GRC-1947-2025,Greece (1947-2025),1947,2025,cshapes-2.0,1944.0,assigned,True,back_projected,True,True,stable_where_covered,-0.06,polygon vintage 1944 is BEFORE the period starts (1947),1088
+GRC-AEG-1913-1947,"Greek Aegean Islands (excluding Italian Dodecanese, 1913-1947)",1913,1947,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 GRC-DOD-1947-2025,"Dodecanese (within Greece, from 1947)",1947,2025,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 GRD-1800-2025,Grenada,1800,2025,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,167
 GRL-1800-2025,Greenland,1800,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,5
@@ -718,15 +737,25 @@ IDN-2002-2025,Indonesia,2002,2025,cshapes-2.0,2002.0,assigned,False,measured,Fal
 IDN-BA-1800-1949,Bali (Dutch East Indies),1800,1949,gadm-4.1-adm1,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 IDN-BLB-1800-1949,Bali and Lombok (Dutch East Indies),1800,1949,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 IDN-BLB-1949-1951,"Bali and Lombok (within Indonesia, 1949-1951)",1949,1951,constructed,,proxy,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,34
+IDN-BLB-1951-1963,"Bali and Lombok (within Indonesia, 1951-1963)",1951,1963,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+IDN-BO-1951-1963,"Bali, Lombok, and Other Islands (Indonesia excluding Java and Madura, 1951-1963)",1951,1963,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 IDN-JAV-1800-1949,Java (Dutch East Indies),1800,1949,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+IDN-JMS-1800-1949,"Java, Madura, and Sumatra (Dutch East Indies)",1800,1949,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+IDN-JO-1951-1963,"Java, Madura, and Other Islands (Indonesia excluding Bali and Lombok, 1951-1963)",1951,1963,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+IDN-JS-1800-1949,Java and Sumatra (Dutch East Indies),1800,1949,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 IDN-JVM-1800-1949,Java and Madura (Dutch East Indies),1800,1949,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,275
 IDN-JVM-1949-1951,"Java and Madura (within Indonesia, 1949-1951)",1949,1951,constructed,,proxy,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,43
+IDN-JVM-1951-1963,"Java and Madura (within Indonesia, 1951-1963)",1951,1963,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 IDN-LOM-1800-1949,Lombok (Dutch East Indies),1800,1949,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 IDN-MAD-1800-1949,Madura (Dutch East Indies),1800,1949,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+IDN-NNG-1828-1949,"Dutch New Guinea (within the Dutch East Indies, to 1949)",1828,1949,cshapes-2.0,1950.0,assigned,True,back_projected,True,False,no_reference,,polygon vintage 1950 is AFTER the period ends (1949) — later/modern border applied back,0
 IDN-OTH-1949-1951,"Other islands (within Indonesia, 1949-1951)",1949,1951,constructed,,proxy,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,15
+IDN-OTH-1951-1963,"Other islands (within Indonesia, 1951-1963)",1951,1963,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 IDN-OUT-1800-1949,Outer Provinces of the Dutch East Indies,1800,1949,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 IDN-SUM-1800-1949,Sumatra (Dutch East Indies),1800,1949,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+IDN-SUME-1873-1942,"East Coast of Sumatra Residency (Oostkust van Sumatra, 1873-1942)",1873,1942,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 IDN-XTL-1976-2002,Indonesia excluding East Timor (1976-2002),1976,2002,constructed,,assigned,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+IDNG-1949-1963,"Indonesia and Netherlands New Guinea (combined reporting unit, 1949-1963)",1949,1963,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 IGL-1800-1901,Igala Kingdom,1800,1901,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 IJB-1800-1892,Ijebu Kingdom,1800,1892,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 IMN-1800-2025,Isle of Man,1800,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,6
@@ -739,7 +768,9 @@ IND-1937-1947,India (1937-1947),1937,1947,constructed,1937.0,assigned,True,measu
 IND-1947-1949,India (1947-1949),1947,1949,constructed,1947.0,assigned,True,measured,False,False,stable_confirmed,-0.14,vintage 1947 faithful to period 1947-1949,69
 IND-1949-2025,India,1949,2025,cshapes-2.0,1949.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.01,single 1949 polygon held across a 76y span (1949-2025); borders may have changed; footnote coverage caveat (FAO/IIA yearbook),511
 IND-AN-1868-2025,Andaman and Nicobar Islands,1868,2025,gadm-4.1-adm1,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+IND-JK-1846-1947,Jammu and Kashmir Princely State (1846-1947),1846,1947,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 IND-SK-1890-2025,Sikkim,1890,2025,gadm-4.1-adm1,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+INDCH-1954-1975,"Former French Indochina (Cambodia, Laos, North and South Vietnam)",1954,1975,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 INDPAK-1947-1949,"India and Pakistan (combined post-partition reporting unit, 1947-1949)",1947,1949,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 INDPAK-1949-1971,"India and Pakistan (combined reporting unit, 1949-1971)",1949,1971,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 INU-1937-1947,"Future Dominion of India (territory within British India, 1937-1947)",1937,1947,constructed,1947.0,proxy,True,measured,False,False,no_reference,,vintage 1947 faithful to period 1937-1947,44
@@ -935,7 +966,13 @@ MAR-1956-1958,Morocco (1956-1958),1956,1958,cshapes-2.0,1957.0,assigned,True,mea
 MAR-1958-1975,Morocco (1958-1975),1958,1975,cshapes-2.0,1958.0,assigned,True,measured,False,False,stable_confirmed,-0.03,vintage 1958 faithful to period 1958-1975,40
 MAR-1975-1979,Morocco (1975-1979),1975,1979,cshapes-2.0,1975.0,assigned,False,measured,False,False,stable_confirmed,-0.01,vintage 1975 faithful to period 1975-1979,0
 MAR-1979-2025,Morocco,1979,2025,cshapes-2.0,1979.0,assigned,False,assumed_constant,True,False,stable_where_covered,0.01,single 1979 polygon held across a 46y span (1979-2025); borders may have changed,0
+MAR-FRZ-1956-1975,"Former French Zone of Morocco (within Morocco, 1956-1975)",1956,1975,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+MAR-IFN-1934-1969,Spanish Ifni (1934-1969),1934,1969,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+MAR-SPN-1956-1975,"Former Northern Spanish Zone of Morocco (within Morocco, 1956-1975)",1956,1975,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+MAR-TNG-1956-1975,Tangier Zone within Morocco (1956-1975),1956,1975,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 MAR-XESH-1975-2025,Morocco excluding Western Sahara (1975-2025),1975,2025,constructed,,assigned,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+MARSM-1912-1956,"French and Spanish Morocco (combined reporting unit, 1912-1956)",1912,1956,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+MARTUN-1911-1956,"French Morocco and French Tunisia (combined reporting unit, 1911-1956)",1911,1956,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 MASG-1946-1963,Malaya and Singapore,1946,1963,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,3
 MCO-1800-2025,Monaco,1800,2025,gadm-4.1-adm0,1861.0,assigned,True,assumed_constant,True,True,no_reference,,single 1861 polygon held across a 225y span (1800-2025); borders may have changed,5
 MDA-1991-2025,Moldova,1991,2025,cshapes-2.0,1991.0,assigned,False,assumed_constant,True,False,stable_where_covered,0.01,single 1991 polygon held across a 34y span (1991-2025); borders may have changed,0
@@ -943,6 +980,7 @@ MDG-1882-2025,Madagascar,1882,2025,cshapes-2.0,1960.0,assigned,True,assumed_cons
 MDGCOM-1886-1960,Madagascar and the Comoros (combined colonial reporting unit),1886,1960,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 MDV-1800-2025,Maldives,1800,2025,gadm-4.1-adm0,1887.0,estimate,True,assumed_constant,True,True,reference_mismatch,781.43,single 1887 polygon held across a 225y span (1800-2025); borders may have changed,4
 MDW-1867-2025,Midway Atoll (Midway Islands),1867,2025,gadm-4.1-adm1,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+MEM-1920-1923,"Memel Territory (Klaipeda Territory, 1920-1923)",1920,1923,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 MEX-1800-1848,Mexico (to 1848),1800,1848,cliopatria,1825.0,assigned,False,assumed_constant,True,False,no_reference,,single 1825 polygon held across a 48y span (1800-1848); borders may have changed,0
 MEX-1848-2025,Mexico,1848,2025,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,no_reference,,single 1886 polygon held across a 177y span (1848-2025); borders may have changed,4253
 MEX-AGU-1857-2025,Aguascalientes,1857,2025,gadm-4.1-adm1,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -986,6 +1024,7 @@ MLI-1919-1944,French Sudan (1919-1944),1919,1944,cshapes-2.0,1920.0,assigned,Tru
 MLI-1944-1960,French Sudan (1944-1960),1944,1960,cshapes-2.0,1948.0,assigned,True,measured,False,False,changed,-3.76,vintage 1948 faithful to period 1944-1960,0
 MLI-1960-2025,Mali,1960,2025,cshapes-2.0,1961.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.02,single 1961 polygon held across a 65y span (1960-2025); borders may have changed,7
 MLT-1800-2025,Malta,1800,2025,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,no_reference,,single 1886 polygon held across a 225y span (1800-2025); borders may have changed,1035
+MLT-GZ-1800-2025,Gozo (Malta),1800,2025,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 MMR-1800-1826,Konbaung Burma (to 1826),1800,1826,cliopatria,1822.0,assigned,False,assumed_constant,True,False,no_reference,,single 1822 polygon held across a 26y span (1800-1826); borders may have changed,0
 MMR-1826-1852,Burma (1826-1852),1826,1852,cliopatria,1842.0,assigned,False,assumed_constant,True,False,no_reference,,single 1842 polygon held across a 26y span (1826-1852); borders may have changed,0
 MMR-1852-1885,Upper Burma (1852-1885),1852,1885,cliopatria,1859.0,assigned,True,assumed_constant,True,False,no_reference,,single 1859 polygon held across a 33y span (1852-1885); borders may have changed,0
@@ -998,6 +1037,7 @@ MNE-1913-1918,Montenegro (1913-1918),1913,1918,cshapes-2.0,1915.0,assigned,True,
 MNE-2006-2025,Montenegro,2006,2025,cshapes-2.0,2006.0,assigned,False,measured,False,False,stable_where_covered,-0.0,vintage 2006 faithful to period 2006-2025,0
 MNG-1911-1921,Bogd Khanate of Mongolia,1911,1921,cshapes-2.0,1921.0,assigned,True,measured,False,False,no_reference,,vintage 1921 faithful to period 1911-1921,0
 MNG-1921-2025,Mongolia,1921,2025,cshapes-2.0,1921.0,assigned,True,assumed_constant,True,False,stable_where_covered,0.01,single 1921 polygon held across a 104y span (1921-2025); borders may have changed,12
+MNP-1899-1986,Northern Mariana Islands Colony and Trust (1899-1986),1899,1986,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 MNP-1986-2025,Northern Mariana Islands,1986,2025,gadm-4.1-adm0,,estimate,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 MOR-1800-1904,Morocco (to 1904),1800,1904,cliopatria,1800.0,assigned,True,assumed_constant,True,False,no_reference,,single 1800 polygon held across a 104y span (1800-1904); borders may have changed,0
 MOR-1904-1911,Morocco (1904-1911),1904,1911,cliopatria,1905.0,assigned,True,measured,False,False,no_reference,,vintage 1905 faithful to period 1904-1911,3
@@ -1007,6 +1047,10 @@ MOS-1800-1897,Mossi Kingdoms,1800,1897,paine-2024,,assigned,True,assumed_constan
 MOZ-1800-1891,Mozambique (to 1891),1800,1891,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,stable_where_covered,0.0,single 1886 polygon held across a 91y span (1800-1891); borders may have changed,0
 MOZ-1891-1975,Mozambique (1891-1975),1891,1975,cshapes-2.0,1891.0,assigned,True,assumed_constant,False,False,stable_confirmed,0.01,"single 1891 polygon held across a 84y span (1891-1975); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.01%), so the single polygon is not an assumption",493
 MOZ-1975-2025,Mozambique (1975-2025),1975,2025,cshapes-2.0,1975.0,assigned,False,assumed_constant,True,False,stable_where_covered,0.01,single 1975 polygon held across a 50y span (1975-2025); borders may have changed,0
+MOZ-CMP-1891-1942,"Mozambique Company Territory (Companhia de Mocambique, 1891-1942)",1891,1942,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+MOZ-COL-1891-1929,"Colony of Mozambique (directly administered, 1891-1929)",1891,1929,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+MOZ-COL-1929-1942,"Colony of Mozambique (directly administered, 1929-1942)",1929,1942,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+MOZ-NYA-1891-1929,"Nyassa Company Territory (Companhia do Niassa, 1891-1929)",1891,1929,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 MRT-1920-1944,French Mauritania (1920-1944),1920,1944,cshapes-2.0,1920.0,assigned,True,measured,False,False,stable_confirmed,-0.02,vintage 1920 faithful to period 1920-1944,0
 MRT-1920-1960,French Mauritania,1920,1960,cshapes-2.0,1920.0,unassigned,True,unassigned,True,True,changed,-0.02,no polygon (honest gap; never a false territory),212
 MRT-1944-1960,French Mauritania (1944-1960),1944,1960,cshapes-2.0,1945.0,assigned,True,measured,False,False,stable_confirmed,-0.04,vintage 1945 faithful to period 1944-1960,0
@@ -1017,6 +1061,9 @@ MSR-1800-2025,Montserrat,1800,2025,gadm-4.1-adm0,,assigned,True,assumed_constant
 MSRKNA-1937-1960,"Montserrat, Saint Kitts-Nevis and British Virgin Islands (combined reporting unit)",1937,1960,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 MTQ-1816-2025,Martinique,1816,2025,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-1.84,single 1886 polygon held across a 209y span (1816-2025); borders may have changed,282
 MUS-1800-2025,Mauritius,1800,2025,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-1.28,single 1886 polygon held across a 225y span (1800-2025); borders may have changed,460
+MUS-DEP-1814-1965,"Dependencies of Mauritius (Rodrigues, Agalega, St Brandon, Chagos)",1814,1965,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+MUS-RO-1814-2025,Rodrigues Island (Mauritius),1814,2025,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+MUS-XROD-1814-1965,"Dependencies of Mauritius excluding Rodrigues (Agalega, St Brandon, Chagos)",1814,1965,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 MWI-1891-1953,Nyasaland (1891-1953),1891,1953,cshapes-2.0,1891.0,assigned,True,assumed_constant,False,False,stable_confirmed,-0.11,"single 1891 polygon held across a 62y span (1891-1953); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.11%), so the single polygon is not an assumption",662
 MWI-1953-1964,Nyasaland within Federation of Rhodesia and Nyasaland,1953,1964,cshapes-2.0,1891.0,assigned,True,back_projected,True,True,no_reference,,polygon vintage 1891 is BEFORE the period starts (1953),40
 MWI-1964-2025,Malawi,1964,2025,cshapes-2.0,1964.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.11,single 1964 polygon held across a 61y span (1964-2025); borders may have changed,0
@@ -1060,9 +1107,12 @@ NGA-1886-1914,Colonial Nigeria,1886,1914,cshapes-2.0,1914.0,assigned,True,assume
 NGA-1914-1960,Nigeria (1914-1960),1914,1960,cshapes-2.0,1914.0,assigned,True,assumed_constant,False,True,stable_confirmed,-0.01,"single 1914 polygon held across a 46y span (1914-1960); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.01%), so the single polygon is not an assumption; footnote coverage caveat (FAO/IIA yearbook)",353
 NGA-1960-1961,Nigeria (1960-1961),1960,1961,cshapes-2.0,1960.0,assigned,True,measured,False,False,no_reference,,vintage 1960 faithful to period 1960-1961,16
 NGA-1961-2025,Nigeria,1961,2025,cshapes-2.0,1961.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.0,single 1961 polygon held across a 64y span (1961-2025); borders may have changed,0
+NGA-E-1939-1967,"Eastern Region of Nigeria (Eastern Provinces, 1939-1967)",1939,1967,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 NGA-N-1914-1961,Northern Nigeria (Northern Provinces / Northern Region),1914,1961,cshapes-2.0,1905.0,proxy,True,back_projected,True,False,no_reference,,polygon vintage 1905 is BEFORE the period starts (1914),0
 NGA-S-1914-1967,Southern Nigeria (Southern Provinces / Eastern and Western Regions with Lagos),1914,1967,cshapes-2.0,1906.0,proxy,True,back_projected,True,False,no_reference,,polygon vintage 1906 is BEFORE the period starts (1914),0
+NGA-W-1939-1963,"Western Region of Nigeria (Western Provinces, 1939-1963)",1939,1963,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 NGBC-1916-1960,Nigeria and British Cameroons (combined reporting unit),1916,1960,constructed,1930.0,assigned,True,assumed_constant,True,True,no_reference,,single 1930 polygon held across a 44y span (1916-1960); borders may have changed,157
+NGNC-1916-1961,Northern Nigeria and Northern Cameroons (combined reporting unit),1916,1961,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 NIC-1800-2025,Nicaragua,1800,2025,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.02,single 1886 polygon held across a 225y span (1800-2025); borders may have changed,835
 NIU-1800-2025,Niue,1800,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,2
 NKR-1800-1901,Kingdom of Nkore (Ankole),1800,1901,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -1090,6 +1140,7 @@ OMN-KM-1854-1967,Kuria Muria (Al Halaniyat) Islands (Aden dependency),1854,1967,
 OTT-1800-1886,Ottoman Empire (to 1886),1800,1886,cliopatria,1857.0,assigned,True,assumed_constant,True,False,no_reference,,single 1857 polygon held across a 86y span (1800-1886); borders may have changed,0
 OTT-1886-1908,Ottoman Empire (1886–1908),1886,1908,cshapes-2.0,1886.0,assigned,True,measured,False,False,stable_confirmed,0.01,vintage 1886 faithful to period 1886-1908,0
 OTT-1908-1912,Ottoman Empire (1908–1912),1908,1912,cshapes-2.0,1886.0,assigned,True,back_projected,False,False,stable_confirmed,0.01,"polygon vintage 1886 is BEFORE the period starts (1908); border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.01%), so the single polygon is not an assumption",0
+OTT-TRP-1835-1912,Ottoman Tripolitania Vilayet (to 1912),1835,1912,cliopatria,1910.0,assigned,True,assumed_constant,True,False,no_reference,,single 1910 polygon held across a 77y span (1835-1912); borders may have changed,0
 OYO-1800-1836,Oyo Empire,1800,1836,paine-2024,,assigned,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 PAK-1937-1947,"Pakistan (territory within British India, 1937–1947)",1937,1947,cshapes-2.0,1947.0,assigned,True,measured,False,False,no_reference,,vintage 1947 faithful to period 1937-1947,31
 PAK-1947-1949,Pakistan (1947-1949),1947,1949,cshapes-2.0,1947.0,assigned,True,measured,False,False,stable_confirmed,-0.01,vintage 1947 faithful to period 1947-1949,27
@@ -1110,7 +1161,10 @@ PER-1909-1922,Peru (1909-1922),1909,1922,cshapes-2.0,1909.0,assigned,True,measur
 PER-1922-1942,Peru (1922-1942),1922,1942,cshapes-2.0,1922.0,assigned,True,measured,False,False,stable_confirmed,-0.0,vintage 1922 faithful to period 1922-1942,452
 PER-1942-2025,Peru,1942,2025,cshapes-2.0,1942.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.0,single 1942 polygon held across a 83y span (1942-2025); borders may have changed,1102
 PHL-1800-2025,Philippines,1800,2025,cshapes-2.0,1898.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.08,single 1898 polygon held across a 225y span (1800-2025); borders may have changed,1424
+PLW-010-1899-2025,Angaur Island (Palau),1899,2025,gadm-4.1-adm1,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+PLW-1914-1953,"Palau Islands (Japanese Mandate and US Trust Territory, 1914-1953)",1914,1953,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 PLW-1953-2025,Palau,1953,2025,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+PMS-1909-1946,"British Protected Malay States (Federated and Unfederated Malay States, 1909-1946)",1909,1946,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 PNG-1949-1975,Territory of Papua and New Guinea,1949,1975,cshapes-2.0,1949.0,assigned,True,assumed_constant,True,False,no_reference,,single 1949 polygon held across a 26y span (1949-1975); borders may have changed,8
 PNG-1975-2025,Papua New Guinea,1975,2025,cshapes-2.0,1975.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.01,single 1975 polygon held across a 50y span (1975-2025); borders may have changed,0
 PNV-1800-1882,Kingdom of Porto-Novo,1800,1882,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -1197,6 +1251,7 @@ RWA-1962-2025,Rwanda,1962,2025,cshapes-2.0,1962.0,assigned,False,assumed_constan
 RWB-1919-1922,Rwanda and Burundi,1919,1922,none,,unassigned,True,unassigned,True,False,no_reference,,no polygon (honest gap; never a false territory),0
 RWB-1922-1962,Ruanda-Urundi (1922-1962),1922,1962,cshapes-2.0,1922.0,assigned,True,assumed_constant,False,False,stable_confirmed,0.05,"single 1922 polygon held across a 40y span (1922-1962); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.05%), so the single polygon is not an assumption",344
 RWK-1800-1890,Kingdom of Rwanda,1800,1890,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+RYU-1879-1937,"Ryukyu Islands / Okinawa Prefecture (Japanese, 1879-1937)",1879,1937,gadm-4.1-adm1,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 RYU-1937-1945,Ryukyu Islands / Okinawa Prefecture (Japanese),1937,1945,gadm-4.1-adm1,,assigned,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,5
 RYU-1945-1972,Ryukyu Islands (US Administration),1945,1972,gadm-4.1-adm1,,proxy,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year; footnote coverage caveat (FAO/IIA yearbook),57
 SAA-1947-1957,Saar Protectorate,1947,1957,gadm-4.1-adm1,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,132
@@ -1213,6 +1268,8 @@ SDN-2011-2025,Sudan,2011,2025,cshapes-2.0,2011.0,assigned,False,measured,False,F
 SEN-1854-1886,Senegal (colony),1854,1886,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,no_reference,,single 1886 polygon held across a 32y span (1854-1886); borders may have changed,0
 SEN-1886-1960,Senegal (1886-1960),1886,1960,cshapes-2.0,1886.0,assigned,True,assumed_constant,False,False,stable_confirmed,0.08,"single 1886 polygon held across a 74y span (1886-1960); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.08%), so the single polygon is not an assumption",471
 SEN-1960-2025,Senegal,1960,2025,cshapes-2.0,1960.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.08,single 1960 polygon held across a 65y span (1960-2025); borders may have changed,14
+SEN-DK-1924-1946,"Dakar and Dependencies (Circonscription de Dakar, 1924-1946)",1924,1946,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+SENMLI-1919-1944,"French Senegal and French Sudan (combined reporting unit, 1919-1944)",1919,1944,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SER-1816-1833,Principality of Serbia (1816-1833),1816,1833,none,,unassigned,False,unassigned,True,False,no_reference,,no polygon (honest gap; never a false territory),0
 SER-1816-1913,Serbia (1816-1913),1816,1913,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,no_reference,,single 1886 polygon held across a 97y span (1816-1913); borders may have changed,0
 SER-1833-1878,Principality of Serbia (1833-1878),1833,1878,cliopatria,1860.0,proxy,True,assumed_constant,True,False,no_reference,,single 1860 polygon held across a 45y span (1833-1878); borders may have changed,0
@@ -1225,6 +1282,8 @@ SGP-1824-1946,Singapore (Straits Settlements),1824,1946,cshapes-2.0,1953.0,proxy
 SGP-1946-1963,Singapore (Crown Colony),1946,1963,cshapes-2.0,1953.0,assigned,True,measured,False,False,stable_confirmed,-0.08,vintage 1953 faithful to period 1946-1963,66
 SGP-1963-1965,Singapore (State of Singapore in Malaysia),1963,1965,cshapes-2.0,1962.0,assigned,False,back_projected,True,False,no_reference,,polygon vintage 1962 is BEFORE the period starts (1963),0
 SGP-1965-2025,Singapore,1965,2025,cshapes-2.0,1965.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.08,single 1965 polygon held across a 60y span (1965-2025); borders may have changed,0
+SGPCC-1903-1956,"Singapore, Christmas Island, and Cocos (Keeling) Islands (1903-1956)",1903,1956,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+SGPCXR-1900-1958,"Singapore and Christmas Island (combined reporting unit, 1900-1958)",1900,1958,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SGS-1800-2025,South Georgia and the South Sandwich Islands,1800,2025,gadm-4.1-adm0,,estimate,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SHN-1834-2025,Saint Helena island,1834,2025,gadm-4.1-adm1,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,17
 SHN-RA-1938-2025,"Saint Helena, Ascension and Tristan da Cunha",1938,2025,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -1236,7 +1295,10 @@ SLE-1889-1961,Sierra Leone (1889-1961),1889,1961,cshapes-2.0,1895.0,assigned,Tru
 SLE-1961-2025,Sierra Leone (1961-2025),1961,2025,cshapes-2.0,1961.0,assigned,True,assumed_constant,True,False,stable_where_covered,0.03,single 1961 polygon held across a 64y span (1961-2025); borders may have changed,0
 SLM-1800-1887,Kingdom of Saloum,1800,1887,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SLV-1821-2025,El Salvador,1821,2025,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.01,single 1886 polygon held across a 204y span (1821-2025); borders may have changed,1042
+SLV-SS-1824-2025,San Salvador Department (El Salvador),1824,2025,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SMO-1912-1956,Spanish Morocco (1912-1956),1912,1956,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,63
+SMO-N-1912-1956,"Northern Zone of Spanish Morocco (Rif Protectorate, 1912-1956)",1912,1956,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+SMO-S-1912-1958,"Southern Zone of Spanish Morocco (Cape Juby / Tarfaya Strip, 1912-1958)",1912,1958,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SMR-1800-2025,San Marino,1800,2025,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,4
 SNE-1800-1887,Kingdom of Sine,1800,1887,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SNI-1899-1906,Southern Nigeria (1899-1906),1899,1906,cshapes-2.0,1899.0,assigned,True,measured,False,False,no_reference,,vintage 1899 faithful to period 1899-1906,0
@@ -1244,6 +1306,7 @@ SNI-1906-1914,Southern Nigeria (1906-1914),1906,1914,cshapes-2.0,1906.0,assigned
 SNW-1814-1905,"Sweden-Norway (Union, 1814-1905)",1814,1905,cshapes-europe,1816.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.1,single 1816 polygon held across a 91y span (1814-1905); borders may have changed,0
 SOK-1804-1903,Sokoto Caliphate,1804,1903,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SOM-1960-2025,Somalia,1960,2025,cshapes-2.0,1960.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.06,single 1960 polygon held across a 65y span (1960-2025); borders may have changed,4
+SOM-SL-1960-1961,"Former British Somaliland (Northern Region of Somalia, 1960)",1960,1961,cshapes-2.0,1950.0,assigned,True,back_projected,True,False,no_reference,,polygon vintage 1950 is BEFORE the period starts (1960),0
 SOMBI-1908-1960,British and Italian Somaliland (combined reporting unit),1908,1960,cshapes-2.0,1965.0,proxy,True,back_projected,True,False,no_reference,,polygon vintage 1965 is AFTER the period ends (1960) — later/modern border applied back,0
 SPM-1816-2025,Saint Pierre and Miquelon,1816,2025,gadm-4.1-adm0,2024.0,proxy,True,assumed_constant,True,True,no_reference,,single 2024 polygon held across a 209y span (1816-2025); borders may have changed,17
 SRB-2006-2008,Serbia (including Kosovo),2006,2008,cshapes-2.0,2007.0,assigned,False,measured,False,False,no_reference,,vintage 2007 faithful to period 2006-2008,0
@@ -1282,6 +1345,7 @@ SYR-1920-1922,Syria (French Mandate),1920,1922,cshapes-2.0,1921.0,assigned,True,
 SYR-1922-1946,Syria (1922-1946),1922,1946,cshapes-2.0,1922.0,assigned,True,measured,False,False,stable_confirmed,0.05,vintage 1922 faithful to period 1922-1946,409
 SYR-1946-1967,Syrian Arab Republic (1946-1967),1946,1967,cshapes-2.0,1946.0,assigned,True,measured,False,True,stable_confirmed,0.05,vintage 1946 faithful to period 1946-1967; footnote coverage caveat (FAO/IIA yearbook),288
 SYR-1967-2025,Syrian Arab Republic,1967,2025,cshapes-2.0,1967.0,assigned,False,assumed_constant,True,False,stable_where_covered,0.06,single 1967 polygon held across a 58y span (1967-2025); borders may have changed,0
+SYR-ALW-1920-1936,"Alawite State (State of Latakia, 1920-1936)",1920,1936,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 TAN-1891-1920,Tanzania (1891-1920),1891,1920,cshapes-2.0,1900.0,assigned,True,assumed_constant,True,True,no_reference,,single 1900 polygon held across a 29y span (1891-1920); borders may have changed,46
 TAN-1920-1922,Tanzania (1920-1922),1920,1922,cshapes-2.0,1921.0,assigned,True,measured,False,False,no_reference,,vintage 1921 faithful to period 1920-1922,8
 TAN-1922-1964,Tanzania (1922-1964),1922,1961,cshapes-2.0,1946.0,assigned,True,assumed_constant,True,True,no_reference,,single 1946 polygon held across a 39y span (1922-1961); borders may have changed,657
@@ -1307,6 +1371,7 @@ TJK-1991-2025,Tajikistan,1991,2025,cshapes-2.0,1991.0,assigned,False,assumed_con
 TKL-1800-2025,Tokelau,1800,2025,gadm-4.1-adm0,,estimate,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,2
 TKM-1991-2025,Turkmenistan,1991,2025,cshapes-2.0,1991.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.01,single 1991 polygon held across a 34y span (1991-2025); borders may have changed,0
 TLS-1800-2025,Timor-Leste,1800,2025,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.31,single 1886 polygon held across a 225y span (1800-2025); borders may have changed,33
+TLS-AT-1859-2025,"Atauro Island (Kambing, Timor-Leste)",1859,2025,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 TNG-1912-1956,Tangier Zone (International Zone from 1925),1912,1956,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,4
 TNGU-1920-1949,Territory of New Guinea,1920,1949,cshapes-2.0,1930.0,assigned,True,assumed_constant,False,False,stable_confirmed,-0.03,"single 1930 polygon held across a 29y span (1920-1949); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.03%), so the single polygon is not an assumption",7
 TNGU-1949-1975,Territory of New Guinea (1949-1975),1949,1975,cshapes-2.0,1930.0,proxy,True,back_projected,True,True,no_reference,,polygon vintage 1930 is BEFORE the period starts (1949),9
@@ -1330,6 +1395,7 @@ TUS-1800-1860,Tuscany,1800,1860,cliopatria,1848.0,assigned,True,assumed_constant
 TUV-1800-2025,Tuvalu,1800,2025,gadm-4.1-adm0,,estimate,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 TWN-1895-1945,Formosa (Japanese Taiwan),1895,1945,cshapes-2.0,1949.0,assigned,True,back_projected,True,True,no_reference,,polygon vintage 1949 is AFTER the period ends (1945) — later/modern border applied back,721
 TWN-1945-2025,Taiwan,1945,2025,cshapes-2.0,1949.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.01,single 1949 polygon held across a 80y span (1945-2025); borders may have changed; footnote coverage caveat (FAO/IIA yearbook),448
+TWN-PEN-1895-1945,"Pescadores Islands (Penghu, Japanese Taiwan)",1895,1945,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 TWO-1800-1860,Two Sicilies,1800,1860,cliopatria,1820.0,assigned,True,assumed_constant,True,False,no_reference,,single 1820 polygon held across a 60y span (1800-1860); borders may have changed,0
 TZA-1961-1964,Tanzania (1961-1964),1961,1964,cshapes-2.0,1961.0,assigned,True,measured,False,False,stable_confirmed,0.01,vintage 1961 faithful to period 1961-1964,0
 TZA-1964-2025,Tanzania,1964,2025,cshapes-2.0,1964.0,assigned,False,assumed_constant,True,False,stable_where_covered,0.01,single 1964 polygon held across a 61y span (1964-2025); borders may have changed,0
@@ -1415,7 +1481,13 @@ VIC-1851-1901,Victoria (to 1900),1851,1901,cshapes-2.0,1886.0,assigned,True,assu
 VIR-1917-2025,United States Virgin Islands,1917,2025,gadm-4.1-adm0,2023.0,assigned,True,assumed_constant,True,True,no_reference,,single 2023 polygon held across a 108y span (1917-2025); borders may have changed,65
 VNM-1887-1954,Vietnam (French Indochina),1887,1954,cshapes-2.0,1894.0,assigned,True,assumed_constant,True,True,changed,-14.68,single 1894 polygon held across a 67y span (1887-1954); borders may have changed,232
 VNM-1975-2025,Vietnam,1975,2025,cshapes-2.0,1975.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.04,single 1975 polygon held across a 50y span (1975-2025); borders may have changed,0
+VNM-AC-1887-1954,Annam and Cochinchina (combined reporting unit),1887,1954,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+VNM-ANN-1887-1954,Annam (within French Indochina),1887,1954,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+VNM-AT-1887-1954,Annam and Tonkin (combined reporting unit),1887,1954,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+VNM-COC-1887-1954,Cochinchina (within French Indochina),1887,1954,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+VNM-CT-1887-1954,Cochinchina and Tonkin (combined reporting unit),1887,1954,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 VNM-TON-1887-1945,Tonkin (within French Indochina),1887,1945,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,258
+VNM-TON-1945-1954,"Tonkin (within French Indochina, 1945-1954)",1945,1954,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 VUT-1800-2025,Vanuatu,1800,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,140
 WAD-1800-1912,Wadai Empire,1800,1912,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 WBK-1950-1967,West Bank (Jordanian-annexed),1950,1967,cshapes-2.0,1953.0,assigned,True,measured,False,False,stable_confirmed,-0.41,vintage 1953 faithful to period 1950-1967,0

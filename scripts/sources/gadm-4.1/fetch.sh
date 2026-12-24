@@ -162,7 +162,14 @@ done
 # Added 2026-10-01 (harmonize audit, issue 706): MYS adm1 draws the individual Malay states and the
 # Straits Settlements of Penang, Malacca and Labuan, which the IIA reports one by one; COD adm1 draws
 # the colonial Leopoldville province (Kinshasa, Kongo-Central, Kwango, Kwilu, Mai-Ndombe).
-FETCH_ONLY=(MAR YEM OMN GRC MYS COD)
+#
+# Added 2026-12-24 (whep-normalize batch 3, issue 706): per-country extracts for unambiguous
+# sub-colonial administrative units and islands — NGA adm1/adm2 (Eastern and Western Regions of
+# Nigeria), GNQ adm1 (Fernando Po / Bioko+Annobon and Rio Muni), SLV adm1 (San Salvador Department),
+# TLS adm2 (Atauro / Kambing Island), MOZ adm1 (Nyassa Company, Mozambique Company, and directly
+# administered Colony of Mozambique), SEN adm1 (Dakar and Dependencies), MLT adm1 (Gozo), MUS adm1
+# (Rodrigues, Agalega, St Brandon), TWN adm2 (Penghu / Pescadores), and SYR adm1/adm2 (Alawite State).
+FETCH_ONLY=(MAR YEM OMN GRC MYS COD NGA GNQ SLV TLS MOZ SEN MLT MUS TWN SYR)
 for iso in "${FETCH_ONLY[@]}"; do
   CFILE="$OUT_DIR/gadm41_${iso}.gpkg"
   if [ ! -f "$CFILE" ]; then
