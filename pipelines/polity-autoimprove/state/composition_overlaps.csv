@@ -29,7 +29,7 @@ IDN-1949-1963,IDN-OTH-1949-1951,fao1952,1949,1951,indonesia,Indonesia Other isla
 IND-1937-1947,PAK-1937-1947,mitchell,1945,1946,india,pakistan,iso,iso,26,245,no
 JPN-1895-1945,RYU-1937-1945,iia,1937,1944,japan,Ryukyu Islands,iso,alias,0,0,no
 JPN-1895-1945,RYU-1937-1945,mitchell,1937,1944,japan,Ryukyu Islands,iso,alias,0,0,no
-KORP-1948-1953,PRK-1948-2025,fao1952,1949,1949,Korea;korea,korea north,alias;applied_alias,tokenset,1,1,no
+KORP-1948-1953,PRK-1948-2025,fao1952,1948,1951,Korea;korea,Korea North;korea north,alias;applied_alias,alias;applied_alias,1,1,yes
 NGBC-1916-1960,BCM-1916-1961,fao1952,1950,1951,Nigeria and Br Cameroons;Nigeria and British cameroon;Nigeria and British cameroons;Nigeria and british cameroon,british cameroons,alias;applied_alias,name,0,0,no
 NGBC-1916-1960,NGA-1914-1960,fao1952,1950,1951,Nigeria and Br Cameroons;Nigeria and British cameroon;Nigeria and British cameroons;Nigeria and british cameroon,nigeria,alias;applied_alias,name,2,0,no
 NGBC-1916-1960,NGA-1914-1960,mitchell,1920,1959,Nigeria and British Cameroons (combined reporting unit);nigeria and british cameroons (combined reporting unit),nigeria,alias;applied_alias,iso,0,0,no

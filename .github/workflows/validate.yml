@@ -497,6 +497,10 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: python3 scripts/validate_same_polity_overlaps.py
 
+      - name: Period averages — straddle worklist names live polities, obeys exclusive end_year, and backs zero-coverage with back_cast
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: python3 scripts/validate_period_straddles.py
+
       - name: Sources — stated-area revisions must agree with their own verdict and our spans
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: python3 scripts/validate_area_revision_boundaries.py

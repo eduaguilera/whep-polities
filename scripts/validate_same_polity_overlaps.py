@@ -60,21 +60,33 @@ import csv
 import os
 import sys
 
+from _common import DEAD_STATUS
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(REPO, "pipelines/polity-autoimprove/state/same_polity_overlaps.csv")
 POLITIES = os.path.join(REPO, "data/final/polities_database.csv")
 
-# Measured 2026-08-19. BIDIRECTIONAL: rerouting a label must lower this, with a note saying which
-# pair was resolved, so a later regression cannot hide inside the old headroom.
+# Measured 2026-12-24 on upstream/main (de76436a + #315/#355/#372 routing refresh). BIDIRECTIONAL:
+# rerouting a label must lower this, with a note saying which pair was resolved, so a later
+# regression cannot hide inside the old headroom.
 #
-# LOWERED 37 -> 24 when the generator began keying fao1952 on `indicator` (issue 451). The 13 pairs
-# that went were not resolved by a reroute -- they were never real: their ONLY shared cell was an
-# `r_fao_population_1952_10_18` cell, and that item code carries five distinct indicators (issue 13),
-# so two labels reporting DIFFERENT measures read as sharing one. Three of the 13 carried
-# `orthographic_variant`; that loses a row, not a finding, because the generator's own docstring
-# already records all 30 such fao1952 groups in prose and explains why shared-cell pairs are the
-# only ones tabled.
-BASELINE_PAIRS = 24
+# LOWERED 37 -> 24 on 2026-08-19 when the generator began keying fao1952 on `indicator` (issue 451).
+# LOWERED 24 -> 7 on 2026-12-24 (issue #355 audit): 17 pairs resolved by dedicated polities and
+# WP-P5/WP-P7 routing landed since August 2026:
+#   - KOR-1948-2025 (`Korea` / `Korea South`, #355's last surviving pair): `Korea` 1948-1952 now
+#     routes to KORP-1948-1953 (whole peninsula, with KOR/PRK -> KORP in polity_containment.csv).
+#   - DEU-1920-1938 (4 pairs: `Germany`, `Germany Western`, `Germany  Western`, `Germany Berlin`):
+#     separated onto DEU-1945-1949/DEU-1949-1990, WZO-1938-1949/F78-1949-1990, and BRL-*.
+#   - CHN-1921-1932 / CHN-1947-1949 / CHN-1949-1950 / CHN-1950-2025 (8 pairs): `China 22 provinces`
+#     routed to CHN-P22-1939-1953 and Manchuria labels routed to MAN-*.
+#   - PNG-1949-1975 (`New Guinea` / `Papua`): separated onto TNGU-* and TPAP-*.
+#   - GBR-1921-2025 (`United Kingdom` / `United Kingdom Great Britain`): GB routed to GBR-GB-1800-2025.
+#   - JPN-1895-1945 (`japan` / `palau`): `palau` routed to GCAR-1899-1914 / SSM-1914-1945.
+#   - ZAF-1910-2025 (`natal` / `south africa`): `natal` routed to NAT-* and 1945-1957 horses
+#     relabelled in source_label_item_corrections.csv (#675).
+# ZERO `containment` and ZERO `disagreement` pairs remain; all 4 surviving supported pairs are
+# identical-value duplicates (3 ETH `identical_indistinct` + 1 ZAF `cape natal` `identical`).
+BASELINE_PAIRS = 7
 
 # The floor 25_same_polity_overlaps.py needs before it will call a direction; restated here so the
 # gate does not depend on the generator's constant to know what `undetermined` means.
@@ -83,25 +95,11 @@ MIN_DIRECTIONAL = 5
 RELATIONS = frozenset({"containment", "identical", "identical_indistinct", "disagreement",
              "orthographic_variant", "undetermined"})
 
-# Every pair with a supported verdict on the first run. GENERATED FROM THE TABLE, never hand-typed --
-# transcribing a baseline from a truncated printout once missed 18 of 30 entries.
-# KOR-1948-2025 enters this set as a `disagreement` only once fao1952 is keyed on `indicator`: with
-# the key, `Korea` and `Korea South` share 5 cells instead of 4, and the added one is decisive --
-# 1951 population, both rows `indicator = population:population total`, 29,300 thousand against
-# 20,500. The first is the whole peninsula and the second is South Korea, so the polity carries a
-# figure for a territory 43% larger than itself alongside the correct one. RECORDED, NOT RESOLVED:
-# `data_errors.csv`'s `layerb-nested-reporting-levels-one-polity` already lists this pair among 52
-# such cells with status `pending_audit`, and the audit is where the reroute decision belongs.
+# Every pair with a supported verdict on current main. GENERATED FROM THE TABLE, never hand-typed.
 BASELINE_SUPPORTED = frozenset({
-    ('CHN-1950-2025', 'mitchell', 'china, mainland', 'china, manchuria province of', 'containment'),
-    ('DEU-1920-1938', 'fao1952', 'Germany', 'Germany Berlin', 'containment'),
-    ('DEU-1920-1938', 'fao1952', 'Germany', 'Germany Western', 'containment'),
-    ('DEU-1920-1938', 'fao1952', 'Germany Berlin', 'Germany Western', 'containment'),
     ('ETH-1907-1936', 'iia', 'ethiopia', 'ethiopia pdr', 'identical_indistinct'),
     ('ETH-1936-1941', 'iia', 'ethiopia', 'ethiopia pdr', 'identical_indistinct'),
     ('ETH-1941-1952', 'iia', 'ethiopia', 'ethiopia pdr', 'identical_indistinct'),
-    ('KOR-1948-2025', 'fao1952', 'Korea', 'Korea South', 'disagreement'),
-    ('PNG-1949-1975', 'fao1952', 'New Guinea', 'Papua', 'disagreement'),
     ('ZAF-1910-2025', 'mitchell', 'cape natal', 'south africa', 'identical'),
 })
 
@@ -168,11 +166,17 @@ def main() -> int:
                         f"checked against a real polity")
     else:
         with open(POLITIES, encoding="utf-8") as fh:
-            live = {r["polity_code"] for r in csv.DictReader(fh)}
-        for code in sorted({r["whep_code"] for r in rows} - live):
-            problems.append(
-                f"{code} is not a polity in {os.path.relpath(POLITIES, REPO)} — every pinned pair "
-                f"above refers to it, so the pin is checking against nothing")
+            pol_rows = {r["polity_code"]: (r.get("wiki_status") or "").strip()
+                        for r in csv.DictReader(fh)}
+        for code in sorted({r["whep_code"] for r in rows}):
+            if code not in pol_rows:
+                problems.append(
+                    f"{code} is not a polity in {os.path.relpath(POLITIES, REPO)} — every pinned pair "
+                    f"above refers to it, so the pin is checking against nothing")
+            elif pol_rows[code] in DEAD_STATUS:
+                problems.append(
+                    f"{code} is {pol_rows[code]} in {os.path.relpath(POLITIES, REPO)} — regenerate "
+                    f"same_polity_overlaps.csv so dead polities cannot sit in the tracked table")
 
     for p in problems:
         print(f"FAIL: {p}", file=sys.stderr)

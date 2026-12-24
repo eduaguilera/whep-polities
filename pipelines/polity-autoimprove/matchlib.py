@@ -158,6 +158,41 @@ def eff_year(year, period=None):
     return np.nan
 
 
+def period_span(period):
+    """(first, last) inclusive year bounds of a period-average label like '1934-1938', else None."""
+    if not isinstance(period, str):
+        return None
+    yy = re.findall(r"\d{4}", period)
+    if len(yy) < 2:
+        return None
+    a, b = int(yy[0]), int(yy[-1])
+    return (a, b) if a <= b else None
+
+
+def period_years_covered(start, end, period):
+    """How many integer years of `period` fall inside [start, end) via covers()."""
+    span = period_span(period)
+    if span is None:
+        return 0
+    first, last = span
+    return sum(1 for y in range(first, last + 1) if covers(start, end, y))
+
+
+def period_straddle(start, end, period):
+    """(years_before_start, years_after_end) of a period average outside [start, end).
+
+    Uses covers() rather than a bare `y >= end` comparison so the exclusive `end_year`
+    convention stays defined in one place (issue #310, #131).
+    """
+    span = period_span(period)
+    if span is None:
+        return (0, 0)
+    first, last = span
+    before = sum(1 for y in range(first, last + 1) if y < start)
+    after = sum(1 for y in range(first, last + 1) if y >= start and not covers(start, end, y))
+    return (before, after)
+
+
 def _yr(v):
     v = str(v or "").strip()
     return int(v) if v.lstrip("-").isdigit() else None
@@ -1141,3 +1176,30 @@ class Matcher:
                         return (nrec[0], "matched", "name_after_iso_year_gap")
             return (None, st, how)                           # year_uncovered / no_year
         return (rec[0], "matched", how)
+
+    def assign_period(self, name, iso, source, period, fam_cache=None):
+        """Resolve a period-average row ('1934-1938', null year) by maximum span coverage.
+
+        Tries every year in [first, last] from the END BACKWARDS and keeps the candidate
+        polity live for the most years of the period via `covers()` (issue #310, #383).
+        A challenger must be strictly better, so ties keep the end-year answer. Falls back
+        to `assign(..., eff_year)` when `period` is unparseable or no year in it resolves.
+        """
+        span = period_span(period)
+        if span is None:
+            return self.assign(name, iso, source, eff_year(np.nan, period), fam_cache)
+        first, last = span
+        best = None
+        for y in range(last, first - 1, -1):
+            got = self.assign(name, iso, source, y, fam_cache)
+            if got[0] is None:
+                continue
+            rec = self.code_row.get(got[0])
+            cov = 0
+            if rec is not None and not pd.isna(rec[3]) and not pd.isna(rec[4]):
+                cov = period_years_covered(int(rec[3]), int(rec[4]), period)
+            if best is None or cov > best[0]:
+                best = (cov, got)
+        if best is None:
+            return self.assign(name, iso, source, eff_year(np.nan, period), fam_cache)
+        return best[1]

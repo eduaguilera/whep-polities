@@ -143,8 +143,13 @@ MATCHED = os.path.join(REPO, "pipelines/polity-autoimprove/state/matched_rows.pa
 # and natural rubber 1950-1953 (4) routed back_cast to RVN-1954-1975; mitchell `ghana` 1956 footnoted arable crops
 # (`cassava, fresh` 2, `maize` 1, `millet and sorghum` 1) routed back_cast to GHA-1957-2025. All five are unscoped
 # (unit and indicator blank), so BASELINE_SCOPED_RULES stays 27.
-BASELINE_RULES = 134
-BASELINE_ROWS = 1589
+# 134/1589 -> 138/1645 on 2026-12-24 (issues 315, 372): IIA item-level mixtures unlocked by the 2026-12-13 #763
+# polities -- `united states of america` `n` 1909-1921 (13 rows -> CANUSA-1886-1949, raw `usa and canada` calcium
+# cyanamide), `french polynesia` `p` 1909-1933 (17 -> PYF-MAK-1880-2025, raw Makatea phosphate), `libya` tobacco
+# 1925-1937 (17 -> TRP-1912-1943, raw Tripolitania) and `libya` vaccinium/blackberries 1925-1933 (9 -> CYR-1925-1934,
+# raw Cyrenaica). All four are unscoped (unit and indicator blank), so BASELINE_SCOPED_RULES stays 27.
+BASELINE_RULES = 138
+BASELINE_ROWS = 1645
 BASELINE_SCOPED_RULES = 27
 
 # Units a scope may name, per source: layer B's own `unit` vocabulary, measured 2026-09-25 over
@@ -199,6 +204,18 @@ OFFLINE_PROBES = (
      "IDN-JVM-1800-1949", True, "issue 312/443: 1939 cotton seed tonnes routes to Java+Madura"),
     ("iia", "indonesia", "IDN", "cotton seed", "ha", None, 1939, None,
      "IDN-1800-1945", False, "issue 312/443: 1939 cotton seed ha stays on DEI (unit=tonnes scope)"),
+    ("iia", "united states of america", "USA", "n", "tonnes", None, 1915, None,
+     "CANUSA-1886-1949", True, "issue 372: 1909-1921 n calcium cyanamide routes to CANUSA-1886-1949"),
+    ("iia", "united states of america", "USA", "n", "tonnes", None, 1922, None,
+     "USA-1867-1959", False, "issue 372: 1922+ n stays on USA-1867-1959"),
+    ("iia", "french polynesia", "PYF", "p", "tonnes", None, 1920, None,
+     "PYF-MAK-1880-2025", True, "issue 372: 1909-1933 p phosphate rock routes to Makatea Island"),
+    ("iia", "libya", "LBY", "tobacco, unmanufactured", "ha", None, 1935, None,
+     "TRP-1912-1943", True, "issue 315: 1925-1937 tobacco routes to Italian Tripolitania"),
+    ("iia", "libya", "LBY", "tobacco, unmanufactured", "ha", None, None, "1934-1938",
+     "LBY-1934-1943", False, "issue 315: 1934-1938 tobacco average is whole Italian Libya"),
+    ("iia", "libya", "LBY", "other berries and fruits of the genus vaccinium n.e.c.", "tonnes", None, 1932, None,
+     "CYR-1925-1934", True, "issue 315: 1925-1933 vaccinium routes to Italian Cyrenaica"),
 )
 
 
