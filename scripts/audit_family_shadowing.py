@@ -174,11 +174,14 @@ BASELINE = {
     # Hyderabad was the Deccan interior. PINNED_DISJOINT asserts that zero rather than describing it.
     "FRIN-1816-1954 / HYD-1724-1948": "French India vs Hyderabad State: disjoint (0.000 km2, 1.155 degrees apart), sharing iso3 IND only",
     # Added 2026-09-24 with INU-1937-1947, the future-Union territory that fao1952 `India` reports
-    # on present boundaries (the mirror of PAK-1937-1947). It reuses the constructed IND-1947-1949
-    # feature, which subtracts the Pondicherry and Goa enclaves but not the smaller French
-    # establishments, so 47 km2 of French India's 547 lies inside it. Different territories that
-    # tie only because both are non-national rows under iso3 IND; INU is fao1952-alias-routed.
-    "FRIN-1816-1954 / INU-1937-1947": "French India vs the future-Union territory within British India: different territories, 47 km2 of FRIN's 547 inside the reused IND-1947-1949 feature; ties on iso3 IND only",
+    # on present boundaries (the mirror of PAK-1937-1947). Its former 47 km2 simplification-collapse
+    # overlap with FRIN was fixed to 0.000012 km2 on 2026-12-24 (issues 143, 197) and is now locked
+    # in PINNED_DISJOINT below. Different territories tying on non-national iso3 IND only.
+    "FRIN-1816-1954 / INU-1937-1947": "French India vs the future-Union territory within British India: disjoint (0.000012 km2, pinned disjoint); ties on non-national iso3 IND only",
+    # Added 2026-12-24 with IND-XFP-1949-1954 (WP-P8, issue 197): India net of French and Portuguese
+    # India for 1949-1954. Disjoint from FRIN by construction (0.000002 km2, pinned disjoint below);
+    # ties on non-national iso3 IND only (`colonial` vs `subnational`).
+    "FRIN-1816-1954 / IND-XFP-1949-1954": "French India vs India net of French and Portuguese India: disjoint by construction (0.000002 km2, pinned disjoint); ties on non-national iso3 IND only",
     "TNGU-1920-1949 / PAPNG-1920-1949": "New Guinea inside the Papua+New Guinea reporting unit (1.94x, by construction)",
     "BSW-1841-1963 / GBM-1895-1946": "Sarawak vs British Malaya, different territories",
     "BNB-1881-1963 / BSW-1841-1963": "North Borneo vs Sarawak, different territories",
@@ -242,6 +245,14 @@ PINNED_DISJOINT = {
         "partition by construction -- OTH is defined as Indonesia minus JVM and BLB",
     ("FRIN-1816-1954", "HYD-1724-1948"):
         "coastal establishments vs the Deccan interior; ties on iso3 IND only",
+    ("FRIN-1816-1954", "INU-1937-1947"):
+        "French India vs future-Union India; enclave holes preserved after simplification (issues 143, 197)",
+    ("FRIN-1816-1954", "IND-XFP-1949-1954"):
+        "WP-P8 net India excludes French India by construction (issue 197)",
+    ("PTIND-1816-1961", "IND-XFP-1949-1954"):
+        "WP-P8 net India excludes Portuguese India by construction (issue 197)",
+    ("PTIND-1816-1961", "IND-XPT-1954-1961"):
+        "WP-P8 net India excludes Portuguese India by construction (issue 197)",
     # Occupied Libya's three territories, added 2026-08-10 with their polygons (issue 156).
     # They are built as unions of disjoint GADM shabiyat, so disjointness is by construction --
     # which is exactly why it is worth ASSERTING: the whole value of the partition is that

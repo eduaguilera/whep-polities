@@ -50,10 +50,10 @@
   "cow_code",
   "wiki_status"
  ],
- "identity_sha256": "4fee133342414d72e58cb0ab1d45d4f953edaed11eddb38ad21ef9f595cb41e7",
+ "identity_sha256": "4d3163cc84799edacec078e88c77f9c240b1550ae1004b532613222dc13c0f10",
  "counts": {
-  "total": 1515,
-  "live": 1465,
+  "total": 1517,
+  "live": 1467,
   "dead": 50
  },
  "dead_status": [
@@ -1627,6 +1627,8 @@
   "IND-AN-1868-2025",
   "IND-JK-1846-1947",
   "IND-SK-1890-2025",
+  "IND-XFP-1949-1954",
+  "IND-XPT-1954-1961",
   "INDCH-1954-1975",
   "INDPAK-1947-1949",
   "INDPAK-1949-1971",
