@@ -38,7 +38,9 @@ if os.path.exists(LEDGER):
 # ---------- matching core (shared): see matchlib.py ----------
 # The deterministic pass only proposes CANDIDATES (alias/iso/name routing +
 # year containment); assertion-level verification is agent work downstream.
-from matchlib import Matcher, norm, toks, eff_year as _eff_year, covers as _year_covers
+from matchlib import (Matcher, norm, toks, eff_year as _eff_year, covers as _year_covers,
+                      period_span, period_years_covered as _period_years_covered,
+                      period_straddle as _period_straddle)
 from matchlib import load_label_item_corrections, apply_label_item_corrections
 from matchlib import (load_value_scale_corrections, value_scale_divisors, value_precision,
                       load_value_precision, VERDICT_GRID)
@@ -187,31 +189,16 @@ _SPAN = {r.polity_code: (int(r.start_year), int(r.end_year)) for r in pol.itertu
          if pd.notna(r.start_year) and pd.notna(r.end_year)}
 
 
-def period_span(period):
-    """(first, last) of a period-average label like '1934-1938', else None."""
-    if not isinstance(period, str):
-        return None
-    yy = re.findall(r"\d{4}", period)
-    if len(yy) < 2:
-        return None
-    a, b = int(yy[0]), int(yy[-1])
-    return (a, b) if a <= b else None
-
-
 def _covers(code, first, last):
     """How many years of [first, last] the polity is live for.
 
-    `end_year` is EXCLUSIVE, and that reading is NOT re-implemented here as a bare `<`: it is
-    matchlib.covers, the single place this repository's Python side decides whether a period
-    contains a year (scripts/validate_year_semantics.py is why there is only one). The bare
-    comparison this function used to hold was the same shape issue #131 came from, and it is
-    also what made the two straddle measurements below disagree by 480 rows.
+    Delegates to matchlib.period_years_covered (which uses matchlib.covers), so there is one
+    definition of exclusive `end_year` across the Python side (issue #131, #310).
     """
     span = _SPAN.get(code)
     if not span:
         return 0
-    s, e = span
-    return sum(1 for y in range(first, last + 1) if _year_covers(s, e, y))
+    return _period_years_covered(span[0], span[1], f"{first}-{last}")
 
 
 def period_straddle(code, period):
@@ -271,19 +258,10 @@ def period_straddle(code, period):
     So the decision is between accepting 641 flagged-but-routed rows, dropping 53, or stranding
     98. Two of the three candidates cost more rows than the straddle does.
     """
-    span = period_span(period)
     pol_span = _SPAN.get(code)
-    if span is None or pol_span is None:
+    if pol_span is None:
         return (0, 0)
-    first, last = span
-    s, e = pol_span
-    before = sum(1 for y in range(first, last + 1) if y < s)
-    # "after" is every averaged year at or past the polity's death, and it is phrased as
-    # `not matchlib.covers` rather than `y >= e` on purpose: `y >= e` is the bare comparison that
-    # made the 480-row discrepancy above, and writing it here would put a second reading of
-    # `end_year` in the same file as the first.
-    after = sum(1 for y in range(first, last + 1) if y >= s and not _year_covers(s, e, y))
-    return (before, after)
+    return _period_straddle(pol_span[0], pol_span[1], period)
 
 
 def assign(row):
@@ -311,22 +289,10 @@ def assign(row):
     """
     iso = row.iso3c if isinstance(row.iso3c, str) else None
     src = getattr(row, "source", None)
-    span = period_span(getattr(row, "period", None)) if pd.isna(row.year) else None
-    if span is None:
-        return M.assign(row.country, iso, src, eff_year(row), fam_cache)
-
-    first, last = span
-    best = None
-    for y in range(last, first - 1, -1):
-        got = M.assign(row.country, iso, src, y, fam_cache)
-        if got[0] is None:
-            continue
-        cov = _covers(got[0], first, last)
-        if best is None or cov > best[0]:
-            best = (cov, got)
-    if best is None:
-        return M.assign(row.country, iso, src, eff_year(row), fam_cache)
-    return best[1]
+    period = getattr(row, "period", None)
+    if pd.isna(row.year) and period_span(period) is not None:
+        return M.assign_period(row.country, iso, src, period, fam_cache)
+    return M.assign(row.country, iso, src, eff_year(row), fam_cache)
 
 res = todo.apply(assign, axis=1, result_type="expand")
 res.columns = ["code2","status2","how2"]

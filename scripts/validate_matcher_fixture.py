@@ -259,6 +259,31 @@ def check_routing(m) -> list:
             )
     if not problems:
         print(f"B. routing: {len(CASES)}/{len(CASES)} fixture cases resolve as documented")
+
+    # Period-average routing (issue #310, #383): max-coverage beats the naive end-year rule
+    # at a boundary, ties keep the end-year answer, and straddle counts follow exclusive end_year.
+    period_cases = (
+        ("Alpina", "XAA", None, "1846-1850", "ALP-1800-1850", "matched", "iso",
+         "max-coverage beats the end-year rule at a transition boundary: ALP-1800-1850 covers "
+         "4 of 5 years (1846-1849), while ALP-1850-1900 covers only 1850"),
+        ("Alpina", "XAA", None, "1848-1851", "ALP-1850-1900", "matched", "iso",
+         "equal coverage (2 years each) keeps the end-year answer via backwards tie-break"),
+        ("Alpina", "XAA", None, "1849-1853", "ALP-1850-1900", "matched", "iso",
+         "successor covering 4 of 5 years wins over predecessor covering 1"),
+        ("Alpina", "XAA", None, "1840-1844", "ALP-1800-1850", "matched", "iso",
+         "period wholly inside a single polity routes to it cleanly"),
+    )
+    for label, iso, source, period, expect, expect_status, expect_how, why in period_cases:
+        code, status, how = m.assign_period(label, iso, source, period)
+        where = f"{label!r} [{source or 'any source'}] period={period}"
+        if code != expect or status != expect_status or how != expect_how:
+            problems.append(
+                f"{where}: expected ({expect}, {expect_status}, {expect_how}), got "
+                f"({code}, {status}, {how}). Case: {why}"
+            )
+    if not problems:
+        print(f"   period routing: {len(period_cases)}/{len(period_cases)} period-average cases "
+              f"resolve by max-coverage")
     return problems
 
 
@@ -361,6 +386,12 @@ def check_helpers(matchlib) -> list:
         (matchlib.eff_year(float("nan"), "1934-1938"), 1938,
          "a period-average label resolves to its END year, which is the year the "
          "matcher then tests for containment"),
+        (matchlib.period_span("1934-1938"), (1934, 1938),
+         "period_span parses inclusive (first, last) bounds from a YYYY-YYYY label"),
+        (matchlib.period_straddle(1920, 1938, "1934-1938"), (0, 1),
+         "end_year is exclusive: 1934-1938 overhangs [1920, 1938) by 1 year (1938)"),
+        (matchlib.period_straddle(1910, 2025, "1909-1913"), (1, 0),
+         "a period starting before start_year reports years_before_start > 0"),
     ):
         if got != want:
             problems.append(f"normalisation changed: got {got!r}, expected {want!r} — {why}")

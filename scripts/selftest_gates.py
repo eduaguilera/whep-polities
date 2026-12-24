@@ -1615,44 +1615,84 @@ def mutate_ledger_write_untruncated_to_atomic(root, gpd, make_valid, affinity):
 
 
 def mutate_overlap_shrunk_below_floor(root, gpd, make_valid, affinity):
-    """Shrink a pinned containment pair's cell count below the floor that made it sayable.
+    """Inject a sub-floor containment claim (3 shared cells) on an existing overlap row.
 
-    This has to dodge every OTHER signal in the gate or it would pass for the wrong reason, which is
-    the failure mode that made issue 387's selftest case worthless. The identity pins key on
-    (code, source, label_a, label_b, relation) and none of those move; the row count is unchanged, so
-    the bidirectional ceiling is silent; and the direction counts are rewritten to still add to the
-    new total, so the internal-consistency check stays quiet too. ONLY the floor check can see it.
-
-    The floor is the load-bearing constant here -- it is what demoted 18 of 26 first-run containment
-    verdicts to `undetermined`, because on one shared cell "the larger side contains the other" is a
-    coin flip. A table that kept claiming containment underneath it would be back to issue 355's
-    string test, asserting a parent/child relation the evidence does not carry.
-
-    It picks the largest containment by cell count rather than by name, since which pair is largest
-    changes when the panel is rebuilt -- the same reason the splice, spike and constant-run mutators
-    pick by measurement.
+    The floor (`MIN_DIRECTIONAL = 5`) is the load-bearing constant that demoted 18 of 26
+    first-run containment verdicts to `undetermined`. Since all 4 original containment rows
+    were resolved on main (24 -> 7 pairs), this promotes an existing `undetermined` row to
+    `containment` with 3 directional cells (internally consistent arithmetic, row count
+    unchanged) so the floor check must refuse it with `under the floor of`.
     """
     path = os.path.join(root, "pipelines/polity-autoimprove/state/same_polity_overlaps.csv")
     with open(path, newline="", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
         fields = list(rows[0])
-    worst = max((r for r in rows if r["relation"] == "containment"),
-                key=lambda r: int(r["shared_cells"]))
-    before = worst["shared_cells"]
-    worst["shared_cells"] = "3"
-    worst["n_equal"] = "0"
-    # Keep the direction the row already claims, so only the COUNT falls under the floor.
-    if int(worst["n_a_gt_b"]) > 0:
-        worst["n_a_gt_b"], worst["n_b_gt_a"] = "3", "0"
-    else:
-        worst["n_a_gt_b"], worst["n_b_gt_a"] = "0", "3"
+    victim = next(
+        (r for r in rows if r["relation"] == "containment"),
+        next(r for r in rows if r["relation"] == "undetermined"),
+    )
+    before = victim["shared_cells"]
+    victim["relation"] = "containment"
+    victim["shared_cells"] = "3"
+    victim["n_equal"] = "0"
+    victim["n_a_gt_b"], victim["n_b_gt_a"] = "3", "0"
     with open(path, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
-    return (f"shrank the {worst['whep_code']} {worst['label_a']!r}/{worst['label_b']!r} containment "
-            f"from {before} shared cells to 3, keeping its direction and its arithmetic consistent, "
-            f"so a parent/child claim rests on a coin flip while every other signal stays quiet")
+    return (f"set {victim['whep_code']} {victim['label_a']!r}/{victim['label_b']!r} to "
+            f"containment on 3 shared cells (was {before}), keeping its arithmetic consistent, "
+            f"so a parent/child claim rests below MIN_DIRECTIONAL")
+
+
+def mutate_period_straddle_dead_polity(root, gpd, make_valid, affinity):
+    """Point a period_straddles.csv row at a superseded polity (the #762 MAR-1911-1958 shape)."""
+    path = os.path.join(root, "pipelines/polity-autoimprove/state/period_straddles.csv")
+    with open(path, newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+        fields = list(rows[0])
+    victim = rows[0]
+    before = victim["polity_code"]
+    victim["polity_code"] = "MAR-1911-1958"
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+    return (f"repointed a period_straddles row from live {before} to superseded MAR-1911-1958, "
+            f"reproducing the #762 stale-worklist defect")
+
+
+def mutate_period_straddle_unbacked_zero_coverage(root, gpd, make_valid, affinity):
+    """Shift a non-back_cast polity's period completely before its start_year with exact arithmetic."""
+    path = os.path.join(root, "pipelines/polity-autoimprove/state/period_straddles.csv")
+    al_path = os.path.join(root, "pipelines/polity-autoimprove/state/applied_aliases.csv")
+    with open(al_path, newline="", encoding="utf-8") as fh:
+        back_cast = {
+            (r.get("polity_code") or "").strip()
+            for r in csv.DictReader(fh)
+            if (r.get("disposition") or "").strip() == "back_cast"
+        }
+    with open(path, newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+        fields = list(rows[0])
+    victim = next(r for r in rows if r["polity_code"] not in back_cast)
+    s = int(victim["start_year"])
+    f, l = s - 5, s - 1
+    victim["period"] = f"{f}-{l}"
+    victim["period_first"] = str(f)
+    victim["period_last"] = str(l)
+    victim["years_before_start"] = "5"
+    victim["years_after_end"] = "0"
+    victim["direction"] = "before"
+    victim["years_covered"] = "0"
+    victim["period_years"] = "5"
+    victim["end_year_boundary_only"] = "no"
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+    return (f"shifted {victim['polity_code']} period to {f}-{l} (0 years covered, exact exclusive "
+            f"arithmetic, no back_cast alias) so only arm C catches the unbacked zero-coverage row")
 
 
 def mutate_short_period_gap(root, gpd, make_valid, affinity):
@@ -3842,9 +3882,23 @@ CASES = (
         "validate_same_polity_overlaps.py",
         mutate_overlap_shrunk_below_floor,
         "under the floor of",
-        "a pinned parent/child claim shrunk to three shared cells, keeping its identity, its "
-        "direction and its arithmetic intact, so only the floor that makes direction meaningful "
-        "stands between the table and issue 355's refuted string test",
+        "a parent/child claim on three shared cells, keeping its direction and arithmetic intact, "
+        "so only the floor that makes direction meaningful stands between the table and issue "
+        "355's refuted string test",
+    ),
+    (
+        "validate_period_straddles.py",
+        mutate_period_straddle_dead_polity,
+        "regenerate period_straddles.csv",
+        "a superseded polity code (MAR-1911-1958) left in period_straddles.csv after a border "
+        "split — the exact staleness that slipped past CI after #762",
+    ),
+    (
+        "validate_period_straddles.py",
+        mutate_period_straddle_unbacked_zero_coverage,
+        "no disposition=back_cast alias",
+        "a period average covering 0 years of its polity with internally consistent arithmetic and "
+        "no WP-P5 back_cast alias backing it (issue #310)",
     ),
     (
         "validate_composition_sums.py",
@@ -4646,10 +4700,14 @@ WRITABLE = {
         # the arm-D case strips this module's unlink handler, so it needs a real copy
         "pipelines/polity-autoimprove/25_same_polity_overlaps.py",
     ),
-    # The case rewrites same_polity_overlaps.csv in place (it shrinks a cell count), so a real copy
-    # rather than a symlink into the tracked table.
+    # The case rewrites same_polity_overlaps.csv in place, so a real copy rather than a symlink.
     "validate_same_polity_overlaps.py": (
         "pipelines/polity-autoimprove/state/same_polity_overlaps.csv",
+    ),
+    "validate_period_straddles.py": (
+        "pipelines/polity-autoimprove/matchlib.py",
+        "pipelines/polity-autoimprove/state/period_straddles.csv",
+        "pipelines/polity-autoimprove/state/applied_aliases.csv",
     ),
     "validate_period_gaps.py": (
         "polities_database.csv",
