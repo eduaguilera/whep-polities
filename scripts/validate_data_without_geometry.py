@@ -142,6 +142,7 @@ Usage:
   python3 scripts/validate_data_without_geometry.py
 """
 import csv
+import math
 import os
 import sys
 
@@ -338,14 +339,23 @@ def main() -> int:
     if not os.path.exists(BASIS):
         print(f"FAIL: {BASIS} missing — run pipelines/polity-autoimprove/04_territory_basis.py")
         return 1
+    for path in (CSV, GPKG):
+        if not os.path.exists(path):
+            print(f"FAIL: {path} missing — run scripts/build_database.py first")
+            return 1
 
     basis = {}
-    with open(BASIS) as fh:
+    with open(BASIS, encoding="utf-8") as fh:
         for r in csv.DictReader(fh):
+            code = (r.get("polity_code") or "").strip()
+            if not code:
+                continue
             try:
-                basis[r["polity_code"]] = int(float(r["layerb_data_rows"] or 0))
-            except ValueError:
-                basis[r["polity_code"]] = 0
+                fv = float(r.get("layerb_data_rows") or 0)
+                val = int(fv) if math.isfinite(fv) and fv > 0 else 0
+            except (TypeError, ValueError):
+                val = 0
+            basis[code] = basis.get(code, 0) + val
 
     meta = pd.read_csv(CSV)
     dead = set(meta.loc[meta["wiki_status"].isin(DEAD), "polity_code"])
@@ -379,7 +389,7 @@ def main() -> int:
     # ---------- A: data without territory ----------
     unbaselined = sorted(
         ((c, n) for c, n in bare.items() if c not in BASELINE),
-        key=lambda t: -t[1],
+        key=lambda t: (-t[1], t[0]),
     )
     print(
         f"\nA. DATA WITHOUT TERRITORY — {len(bare)} live polit(ies) receive "

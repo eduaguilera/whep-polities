@@ -60,6 +60,7 @@ Usage:
   python3 scripts/validate_polygon_period_fit.py
 """
 import csv
+import math
 import os
 import re
 import sys
@@ -215,9 +216,34 @@ def declares_proxy(code: str) -> bool:
 
 def num(v):
     try:
-        return int(float(v))
+        fv = float(v)
     except (TypeError, ValueError):
         return None
+    if not math.isfinite(fv):
+        return None
+    return int(fv)
+
+
+def _safe_float(v) -> float:
+    try:
+        fv = float(v)
+    except (TypeError, ValueError):
+        return 0.0
+    return fv if math.isfinite(fv) else 0.0
+
+
+def _norm_id(v) -> str:
+    if v is None or (isinstance(v, float) and math.isnan(v)):
+        return ""
+    s = str(v).strip()
+    if s.endswith(".0"):
+        try:
+            fv = float(s)
+            if math.isfinite(fv) and fv.is_integer():
+                return str(int(fv))
+        except ValueError:
+            pass
+    return s
 
 
 def main() -> int:
@@ -228,8 +254,8 @@ def main() -> int:
     steps = defaultdict(list)
     with open(INDEX, encoding="utf-8") as fh:
         for r in csv.DictReader(fh):
-            steps[(r["source"], r["feature_id"])].append(
-                (num(r["start_year"]), num(r["end_year"]), float(r["area_km2"] or 0))
+            steps[(r["source"].strip(), _norm_id(r["feature_id"]))].append(
+                (num(r["start_year"]), num(r["end_year"]), _safe_float(r["area_km2"]))
             )
 
     with open(CSV_PATH, encoding="utf-8") as fh:
@@ -246,8 +272,11 @@ def main() -> int:
                     num(r["end_year"]))
         if None in (fy, s, e) or s <= fy < e:
             continue
-        cand = steps.get((src, str(r["polygon_feature_id"]).strip()), [])
-        chosen = [c for c in cand if c[0] is not None and c[0] <= fy <= c[1]]
+        cand = steps.get((src, _norm_id(r["polygon_feature_id"])), [])
+        chosen = [
+            c for c in cand
+            if c[0] is not None and c[1] is not None and c[0] <= fy <= c[1]
+        ]
         inspan = [c for c in cand if c[0] is not None and s <= c[0] < e]
         if not chosen or not inspan:
             continue
@@ -286,21 +315,29 @@ def main() -> int:
         for _pre, fam in g.groupby("prefix"):
             if len(fam) < 2:
                 continue
-            rs = list(fam.sort_values("s").itertuples())
+            rs = list(fam.sort_values(["s", "polity_code"]).itertuples())
             for k in range(len(rs) - 1):
                 a, b = rs[k], rs[k + 1]
                 if not a.geometry.equals(b.geometry):
                     continue
-                bind = (str(a.polygon_source), str(a.polygon_feature_id),
-                        str(a.polygon_feature_year))
-                if bind != (str(b.polygon_source), str(b.polygon_feature_id),
-                            str(b.polygon_feature_year)):
+                bind = (
+                    _norm_id(a.polygon_source),
+                    _norm_id(a.polygon_feature_id),
+                    _norm_id(a.polygon_feature_year),
+                )
+                if bind != (
+                    _norm_id(b.polygon_source),
+                    _norm_id(b.polygon_feature_id),
+                    _norm_id(b.polygon_feature_year),
+                ):
                     continue
                 cand = steps.get((bind[0], bind[1]), [])
-                if len(cand) < 2:
+                if len(cand) < 2 or pd.isna(b.s):
                     continue
-                cur = [c for c in cand
-                       if c[0] is not None and c[0] <= (b.s or -1) <= (c[1] or 9999)]
+                cur = [
+                    c for c in cand
+                    if c[0] is not None and c[1] is not None and c[0] <= b.s <= c[1]
+                ]
                 alt = [c for c in cur if abs(c[2] - b.km2) / max(b.km2, 1) > TOL]
                 if not alt:
                     continue

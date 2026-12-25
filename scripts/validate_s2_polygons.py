@@ -105,9 +105,10 @@ def main() -> int:
         print(f"FAIL: geopandas/shapely/spherely unavailable ({exc})")
         print("  pip install -r requirements-ci.txt")
         return 2
-    if not os.path.exists(POLITIES_GPKG):
-        print(f"FAIL: {POLITIES_GPKG} missing; run scripts/build_database.py first")
-        return 2
+    for path in (POLITIES_GPKG, POLITIES_CSV):
+        if not os.path.exists(path):
+            print(f"FAIL: {path} missing; run scripts/build_database.py first")
+            return 2
 
     with open(POLITIES_CSV, encoding="utf-8") as fh:
         status = {
@@ -126,12 +127,15 @@ def main() -> int:
         reason = s2_failure(row.geometry)
         if reason is not None:
             failures[code] = reason
+            areas.pop(code, None)
             continue
         km2 = geodesic_area_km2(row.geometry)
         if not (km2 > 0) or km2 != km2 or km2 == float("inf"):
             failures[code] = f"geodesic area is {km2!r}"
+            areas.pop(code, None)
             continue
-        areas[code] = km2
+        if code not in failures:
+            areas[code] = km2
 
     print(f"features: {len(frame)}   with geometry: {len(with_geom)}   empty: {n_empty}")
     print(f"s2 loads and measures: {len(areas)}   s2 rejects: {len(failures)}")
@@ -156,8 +160,9 @@ def main() -> int:
         )
 
     # B: the pinned rows must still be there, and still be roughly the right size.
+    present_codes = set(frame["polity_code"])
     for code, expected in sorted(REGRESSION_PINS.items()):
-        if code not in set(frame["polity_code"]):
+        if code not in present_codes:
             problems.append(f"regression pin {code} has vanished from the GeoPackage")
             continue
         if code not in areas:
@@ -167,7 +172,7 @@ def main() -> int:
             )
             continue
         got = areas[code]
-        off = abs(got - expected) / expected
+        off = abs(got - expected) / expected if expected > 0 else float("inf")
         status_word = "ok" if off <= PIN_TOLERANCE else "OFF"
         print(f"   pin {code:<18}{got:>13,.0f} km2  vs {expected:>13,.0f}  {status_word}")
         if off > PIN_TOLERANCE:

@@ -428,7 +428,7 @@ g = g[~g["wiki_status"].isin(DEAD_STATUS)].copy()
 for col in ("start_year", "end_year"):
     g[col] = pd.to_numeric(g[col], errors="coerce")
 
-eq = g.to_crs(EQUAL_AREA).copy()
+eq = g.to_crs(EQUAL_AREA).reset_index(drop=True).copy()
 # buffer(0) heals self-intersections that would otherwise make .area unreliable.
 eq["geometry"] = eq.geometry.buffer(0)
 eq["area_km2"] = eq.geometry.area / 1e6
@@ -439,22 +439,25 @@ pairs = gpd.sjoin(
 )
 pairs = pairs[pairs.polity_code_left != pairs.polity_code_right]
 
-meta = eq.set_index("polity_code")[["start_year", "end_year", "area_km2"]]
-geo = eq.set_index("polity_code")["geometry"]
+starts = eq["start_year"].to_numpy()
+ends = eq["end_year"].to_numpy()
+areas_arr = eq["area_km2"].to_numpy()
+geos_arr = eq["geometry"].to_numpy()
 
-contains = defaultdict(list)
-for outer, inner in zip(pairs.polity_code_left, pairs.polity_code_right):
+contains = defaultdict(set)
+for i_out, i_in, outer, inner in zip(
+    pairs.index, pairs["index_right"], pairs.polity_code_left, pairs.polity_code_right
+):
     # Same prefix = successive periods of one territory, not two places.
     if outer.split("-")[0] == inner.split("-")[0]:
         continue
-    mo, mi = meta.loc[outer], meta.loc[inner]
     # A shared transition year (one ends where the other starts) is not coexistence.
-    if not (mo.start_year < mi.end_year and mi.start_year < mo.end_year):
+    if not (starts[i_out] < ends[i_in] and starts[i_in] < ends[i_out]):
         continue
-    if mi.area_km2 <= 0 or mi.area_km2 >= mo.area_km2:
+    if areas_arr[i_in] <= 0 or areas_arr[i_in] >= areas_arr[i_out]:
         continue
-    if geo.loc[inner].intersection(geo.loc[outer]).area / geo.loc[inner].area > A.overlap:
-        contains[outer].append(inner)
+    if geos_arr[i_in].intersection(geos_arr[i_out]).area / geos_arr[i_in].area > A.overlap:
+        contains[outer].add(inner)
 
 observed = {k for k, v in contains.items() if len(v) >= A.min_contained}
 print(f"{len(eq)} live polities with geometry")
@@ -499,15 +502,20 @@ for _prefix, fam in eq.groupby("prefix"):
     codes, geos, areas = list(fam.polity_code), list(fam.geometry), list(fam.area_km2)
     for i in range(len(fam) - 1):
         smaller = min(areas[i], areas[i + 1])
-        if smaller <= 0:
+        larger = max(areas[i], areas[i + 1])
+        if larger <= 0:
             continue
-        frac = geos[i].intersection(geos[i + 1]).area / (smaller * 1e6)
+        frac = (
+            geos[i].intersection(geos[i + 1]).area / (smaller * 1e6)
+            if smaller > 0
+            else 0.0
+        )
         if frac < A.continuity:
             discontinuous.append((codes[i], codes[i + 1], frac))
 
 print(f"\nconsecutive same-family periods overlapping <{A.continuity:.0%}: "
       f"{len(discontinuous)}")
-for a, b, frac in sorted(discontinuous, key=lambda r: r[2]):
+for a, b, frac in sorted(discontinuous, key=lambda r: (r[2], r[0], r[1])):
     pair = f"{a} / {b}"
     problems.append(
         f"NEW discontinuity {pair}: consecutive periods of one family overlap "

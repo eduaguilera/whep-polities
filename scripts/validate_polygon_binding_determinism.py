@@ -54,6 +54,7 @@ Usage:
   python3 scripts/validate_polygon_binding_determinism.py
 """
 import csv
+import math
 import os
 import re
 import sys
@@ -184,6 +185,31 @@ BASELINE = {
 # check A above, this arm runs in CI.
 CLAIM = re.compile(r"all ([\d,]+) km2")
 DATE_RE = re.compile(r"^\s*(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})")
+YEAR_RE = re.compile(r"^\s*(-?\d+)")
+
+
+def _parse_int(value):
+    """Parse an integer or integer-valued float string, or return None."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        fv = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(fv) or not fv.is_integer():
+        return None
+    return int(fv)
+
+
+def _parse_year(value):
+    """Parse a numeric year or leading year from a date string, or return None."""
+    if value is None:
+        return None
+    iv = _parse_int(value)
+    if iv is not None:
+        return iv
+    m = YEAR_RE.match(str(value))
+    return int(m.group(1)) if m else None
 
 
 def iso_date(value):
@@ -211,11 +237,22 @@ def check_claimed_identity(rows, cfg):
         for row in csv.DictReader(fh):
             try:
                 area = float(row["area_km2"])
-                start, end = int(float(row["start_year"])), int(float(row["end_year"]))
+                start = _parse_int(row["start_year"])
+                end = _parse_int(row["end_year"])
+                if start is None or end is None or not math.isfinite(area):
+                    continue
             except (TypeError, ValueError, KeyError):
                 continue
-            by_feature.setdefault((row["source"], str(row["feature_id"])), []).append(
-                (start, end, area))
+            slug = (row["source"] or "").strip()
+            entry = cfg.get(slug) or {}
+            raw_fid = str(row["feature_id"]).strip()
+            if entry.get("id_type") == "int":
+                fid_key = _parse_int(raw_fid)
+                if fid_key is None:
+                    continue
+            else:
+                fid_key = raw_fid
+            by_feature.setdefault((slug, fid_key), []).append((start, end, area))
 
     meta = {r["polity_code"]: r for r in rows}
     problems, verified = [], 0
@@ -228,12 +265,22 @@ def check_claimed_identity(rows, cfg):
         if r is None:
             continue
         slug = (r.get("polygon_source") or "").strip()
-        fid = str(r.get("polygon_feature_id") or "").strip()
-        try:
-            fyear = int(float(r.get("polygon_feature_year")))
-        except (TypeError, ValueError):
+        entry = cfg.get(slug) or {}
+        raw_fid = str(r.get("polygon_feature_id") or "").strip()
+        if entry.get("id_type") == "int":
+            fid_key = _parse_int(raw_fid)
+            if fid_key is None:
+                continue
+        else:
+            fid_key = raw_fid
+        fyear = _parse_int(r.get("polygon_feature_year"))
+        if fyear is None:
             continue
-        cands = [a for s, e, a in by_feature.get((slug, fid), []) if s <= fyear <= e]
+        policy = (entry.get("temporal") or {}).get("match_year", "within")
+        if policy == "exact_start":
+            cands = [a for s, _e, a in by_feature.get((slug, fid_key), []) if s == fyear]
+        else:
+            cands = [a for s, e, a in by_feature.get((slug, fid_key), []) if s <= fyear <= e]
         if len(cands) < 2:
             continue                      # not the shape the claim describes; check A owns it
         verified += 1
@@ -254,13 +301,6 @@ def check_claimed_identity(rows, cfg):
 
 
 def main() -> int:
-    try:
-        from osgeo import ogr
-        ogr.UseExceptions()
-    except ImportError as exc:
-        print(f"SKIP: GDAL unavailable ({exc})")
-        return 0
-
     with open(SOURCES, encoding="utf-8") as fh:
         cfg = yaml.safe_load(fh).get("sources", {})
 
@@ -280,15 +320,14 @@ def main() -> int:
     if os.path.exists(index_path):
         with open(index_path, encoding="utf-8") as fh:
             for row in csv.DictReader(fh):
-                def num(v):
-                    try:
-                        return int(float(v))
-                    except (TypeError, ValueError):
-                        return None
                 index.setdefault(row["source"], []).append(
-                    (row["feature_id"], num(row["start_year"]), num(row["end_year"]),
-                     (row.get("start_date") or "").strip(),
-                     (row.get("end_date") or "").strip())
+                    (
+                        row["feature_id"],
+                        _parse_int(row["start_year"]),
+                        _parse_int(row["end_year"]),
+                        iso_date(row.get("start_date")),
+                        iso_date(row.get("end_date")),
+                    )
                 )
 
     # Cache each source's features as (id_value, start_year, end_year, start_date,
@@ -312,7 +351,18 @@ def main() -> int:
             missing_sources.add(slug)
             cache[slug] = None
             return None
+        try:
+            from osgeo import ogr
+            ogr.UseExceptions()
+        except ImportError:
+            missing_sources.add(slug)
+            cache[slug] = None
+            return None
         ds = ogr.Open(path)
+        if ds is None:
+            missing_sources.add(slug)
+            cache[slug] = None
+            return None
         lyr = ds.GetLayer()
         temporal = entry.get("temporal") or {}
         out = []
@@ -325,7 +375,7 @@ def main() -> int:
                 sv = feat.GetField(temporal["start_column"])
                 ev = feat.GetField(temporal["end_column"])
                 if sv is not None and ev is not None:
-                    s, e = int(str(sv)[:4]), int(str(ev)[:4])
+                    s, e = _parse_year(sv), _parse_year(ev)
                 sd = iso_date(feat.GetField(temporal["start_date_column"])) \
                     if temporal.get("start_date_column") else ""
                 ed = iso_date(feat.GetField(temporal["end_date_column"])) \
@@ -347,17 +397,12 @@ def main() -> int:
         if got is None:
             continue
         feats, entry, temporal = got
-        fyear = r.get("polygon_feature_year")
-        try:
-            fyear = int(float(fyear))
-        except (TypeError, ValueError):
-            fyear = None
+        fyear = _parse_int(r.get("polygon_feature_year"))
         if entry.get("id_type") == "int":
-            try:
-                want = int(fid)
-            except ValueError:
+            want = _parse_int(fid)
+            if want is None:
                 continue
-            same = [f for f in feats if f[0] is not None and int(f[0]) == want]
+            same = [f for f in feats if _parse_int(f[0]) == want]
         else:
             same = [f for f in feats if str(f[0]) == fid]
         checked += 1
@@ -381,7 +426,7 @@ def main() -> int:
         # to win, so mirror exactly that here: unique hit -> the data decided, not
         # row order. Two or none and the year tie-break still runs, so this stays
         # order-dependent and is reported.
-        fdate = (r.get("polygon_feature_date") or "").strip()
+        fdate = iso_date(r.get("polygon_feature_date"))
         if fdate:
             on_date = [f for f in cands if f[3] and f[4] and f[3] <= fdate <= f[4]]
             if len(on_date) == 1:

@@ -68,22 +68,32 @@ NEGATIVE = re.compile(
     r"|`?polygon_status`?\s*(?::|=|is)\s*`?unassigned"
     r"|polygon status\s*(?::|is)?\s*\**\s*:?\s*\**\s*`?(?:unassigned|none)\b",
     re.I)
-POSITIVE = re.compile(r"polygon status:?\**:?\s*\**\s*`(assigned|proxy|estimate)`", re.I)
+POSITIVE = re.compile(
+    r"polygon status:?\**:?\s*\**\s*`(assigned|proxy|estimate|polygon_vintage_drift)`",
+    re.I,
+)
 
 
 def split_page(path):
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
     if not text.startswith("---\n"):
         return {}, "", 0
     end = text.find("\n---\n", 4)
+    sep_len = 5
+    if end == -1 and text.endswith("\n---"):
+        end = len(text) - 4
+        sep_len = 4
     if end == -1:
         return {}, "", 0
     try:
         fm = yaml.safe_load(text[4:end]) or {}
     except yaml.YAMLError:
         fm = {}
+    if not isinstance(fm, dict):
+        fm = {}
     # the offset turns a body line number into the file line number an editor shows
-    return fm, text[end + 5:], text[:end + 5].count("\n")
+    return fm, text[end + sep_len:], text[:end + sep_len].count("\n")
 
 
 def headline(body):
@@ -92,6 +102,12 @@ def headline(body):
     lines = body.split("\n") + [""]
     for i, line in enumerate(lines, 1):
         if line.strip().startswith("```"):
+            if not fenced and para and SECTION.search(section):
+                text = "\n".join(para)
+                m = LABEL.match(para[0])
+                if m and not HISTORY_LABEL.search(m.group(2)):
+                    return start, text
+            para = []
             fenced = not fenced
             continue
         if fenced:
@@ -119,10 +135,11 @@ def main():
 
     baseline = {}
     if os.path.exists(BASELINE):
-        for line in open(BASELINE, encoding="utf-8"):
-            slug = line.split("#")[0].strip()
-            if slug:
-                baseline[slug] = line.strip()
+        with open(BASELINE, encoding="utf-8") as fh:
+            for line in fh:
+                slug = line.split("#")[0].strip()
+                if slug:
+                    baseline[slug] = line.strip()
 
     checked, found = 0, []
     for path in sorted(glob.glob(os.path.join(POLITIES, "*.md"))):
@@ -130,7 +147,7 @@ def main():
         if slug.startswith("_"):
             continue
         fm, body, offset = split_page(path)
-        if str(fm.get("status")) in DEAD:
+        if str(fm.get("status") or "").strip() in DEAD:
             continue
         hl = headline(body)
         if hl is None:
@@ -141,7 +158,7 @@ def main():
         # a phrase the headline QUOTES is being reported, not asserted: syr-1920-1922 records that
         # 'the sentence previously here, "Polygon: Not yet assigned", was already stale'
         text = re.sub(r'"[^"\n]*"|“[^”\n]*”', '""', text)
-        pst = str(fm.get("polygon_status") or "")
+        pst = str(fm.get("polygon_status") or "").strip()
         src = str(fm.get("polygon_source") or "none")
         if pst in BOUND:
             m = NEGATIVE.search(text)
