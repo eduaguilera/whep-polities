@@ -135,13 +135,13 @@ BASELINE = {
         "outlier four later editions contradict (55,658-55,670 km2, 1925-1937). Lithuania without "
         "the Klaipeda Territory was about 52,800 km2; our polygon is 53,666.",
     ("OMN-1856-2025", "iia"):
-        "IIA states 212,376 km2 (1911 and 1921 editions) against our 314,239. This is not an independent "
+        "IIA states 212,376 km2 (1911 and 1921 editions) against our 308,696. This is not an independent "
         "measurement from FAO's 212,400: 82,000 square miles is 212,379 km2, so both publishers are "
-        "reprinting one imperial-era estimate. Our polygon is 1.015x present-day Oman, so the gap is the "
-        "era rather than the geometry -- the Rub al Khali boundary was undefined until 1990. Surfaced by "
-        "adding the `oman` lexicon entry, which had no rule scoped to iia.",
+        "reprinting one imperial-era estimate. Our polygon (CShapes 2.0 gwcode 698) is 0.997x present-day "
+        "Oman (309,500 km2), so the gap is the era rather than the geometry -- the Rub al Khali boundary "
+        "was undefined until 1990. Surfaced by adding the `oman` lexicon entry, which had no rule scoped to iia.",
     ("OMN-1856-2025", "fao"):
-        "FAO 1952 states 212,400 km2 for 1948 against our 314,239 -- the same 82,000-square-mile figure "
+        "FAO 1952 states 212,400 km2 for 1948 against our 308,696 -- the same 82,000-square-mile figure "
         "IIA prints as 212,376, rounded to the nearest hundred, so the two sources agreeing is one "
         "source agreeing with itself. See the iia entry. Surfaced by retargeting `muscat and oman`, "
         "whose target `Oman` was inert because no polity carries that name.",

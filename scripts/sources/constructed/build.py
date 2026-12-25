@@ -3198,25 +3198,37 @@ def build_gkmt_1916_1917() -> ogr.Geometry:
 
 def build_mmr_lwr_1885_1890() -> ogr.Geometry:
     """Lower Burma (1885-1890) = full British Lower Burma (Arakan, Pegu, Irrawaddy, and Tenasserim
-    Divisions), constructed as Cliopatria 'Burma' @1967 (all Myanmar) minus Cliopatria 'Burma'
-    @1865 (Konbaung Upper Burma 1859-1884), filtered to lat < 22.5 N to drop 251 km2 of northern
-    Manipur/Chindwin boundary jitter slivers, minus Kayah (GADM 4.1 MMR.5_1, the tributary Karenni
-    States outside Lower Burma proper).
+    Divisions), constructed as CShapes 2.0 gwcode 775 (Myanmar 1948-2005 step, matching
+    MMR-1885-2025) minus Cliopatria 'Burma' @1865 (Konbaung Upper Burma 1859-1884) minus Kayah
+    (GADM 4.1 MMR.5_1, the tributary Karenni States outside Lower Burma proper), keeping only the
+    Lower Burma mainland and Arakan/Mergui coastal island parts (centroid lon 92.0..99.7, lat
+    9.5..22.0, excluding northern/Shan cross-source border slivers east of 97.8 E north of 19.2 N).
 
-    Measured WGS84 geodesic area: ~230,208 km2 vs the 1881 Census of British India official Lower
-    Burma area of 87,220 sq mi (225,899 km2, +1.9%). Lies 100% inside MMR-1885-2025 by construction.
-    Covers the five post-annexation Mitchell rice-area rows (1885-1889) footnoted 'Lower Burma
-    only to 1890 (1st line)' (issue 688)."""
-    full = _valid(_cliopatria_feature("Burma", 1967), "Cliopatria Burma @1967")
+    Measured area: ~222,992 km2 vs the 1881 Census of British India official Lower Burma area of
+    87,220 sq mi (225,899 km2, -1.29%). Lies 100.0% inside MMR-1885-2025 by construction and 99.8%
+    inside CShapes British India (IND-1886-1893). Covers the five post-annexation Mitchell rice-area
+    rows (1885-1889) footnoted 'Lower Burma only to 1890 (1st line)' (issues 688, 143)."""
+    full = _valid(_cshapes2_step(775, 1948, 2005), "CShapes 775 Myanmar 1948-2005")
     upper = _valid(_cliopatria_feature("Burma", 1865), "Cliopatria Burma @1865")
-    lower = _difference(full, upper)
-    kept = _keep_parts_within(lower, 92.0, 9.5, 100.0, 22.5)
-    if kept is None or kept.IsEmpty():
-        raise ValueError("build_mmr_lwr_1885_1890: Lower Burma envelope kept nothing")
     kayah = _valid(_gadm_adm1("MMR.5_1"), "GADM MMR.5_1 Kayah")
-    out = _difference(kept, kayah)
-    if out is None or out.IsEmpty():
-        raise ValueError("build_mmr_lwr_1885_1890: subtracting Kayah left nothing")
+    raw = _difference(full, upper, kayah)
+    if raw is None or raw.IsEmpty():
+        raise ValueError("build_mmr_lwr_1885_1890: differencing Upper Burma and Kayah left nothing")
+    out = ogr.Geometry(ogr.wkbMultiPolygon)
+    parts = (
+        [raw.GetGeometryRef(i) for i in range(raw.GetGeometryCount())]
+        if ogr.GT_Flatten(raw.GetGeometryType()) in (ogr.wkbMultiPolygon, ogr.wkbGeometryCollection)
+        else [raw]
+    )
+    for part in parts:
+        if ogr.GT_Flatten(part.GetGeometryType()) != ogr.wkbPolygon or part.IsEmpty():
+            continue
+        c = part.Centroid()
+        cx, cy = c.GetX(), c.GetY()
+        if 92.0 <= cx <= 99.7 and 9.5 <= cy <= 22.0 and not (cx > 97.8 and cy > 19.2):
+            out.AddGeometry(part)
+    if out.IsEmpty():
+        raise ValueError("build_mmr_lwr_1885_1890: Lower Burma filter kept nothing")
     return out
 
 
@@ -3318,7 +3330,7 @@ def build_him4_1913_2025() -> ogr.Geometry:
     return _union(
         _cshapes2_step(760, 1886, 1947),
         _gadm_adm1("CHN.29_1"),
-        _valid(_cliopatria_feature("Nepal", 1929), "Cliopatria Nepal 1929"),
+        _cshapes2_step(790, 1886, 2019),
         _gadm_adm1("IND.30_1"),
     )
 
@@ -3826,8 +3838,8 @@ def build_vnm_at_1887_1954() -> ogr.Geometry:
 
 
 def build_buric_1934_1954() -> ogr.Geometry:
-    """Burma and French Indochina combined: Cliopatria Burma (1967) union FID-1887-1954."""
-    return _union(_cliopatria_feature("Burma", 1967), build_fid_1887_1954())
+    """Burma and French Indochina combined: CShapes 775 (Myanmar 1948-2005) union FID-1887-1954."""
+    return _union(_cshapes2_step(775, 1948, 2005), build_fid_1887_1954())
 
 
 def build_slv_ss_1824_2025() -> ogr.Geometry:
@@ -5398,7 +5410,7 @@ BUILDERS = [
         "MMR-LWR-1885-1890",
         "Lower Burma (1885-1890)",
         build_mmr_lwr_1885_1890,
-        "Cliopatria Burma @1967 minus Burma @1865 (lat < 22.5 N) minus GADM 4.1 MMR.5_1 (Kayah): Arakan, Pegu, Irrawaddy, and Tenasserim Divisions (~230,208 km2 vs 1881 Census 87,220 sq mi = 225,899 km2, +1.9%). Issue 688.",
+        "CShapes 2.0 775 (Myanmar 1948-2005) minus Cliopatria Burma @1865 minus GADM 4.1 MMR.5_1 (Kayah), Lower Burma parts: Arakan, Pegu, Irrawaddy, and Tenasserim Divisions (~223k km2 vs 1881 Census 87,220 sq mi = 225,899 km2, -1.3%). Issues 688, 143.",
     ),
     (
         "RPM-1934-1952",
@@ -5453,7 +5465,7 @@ BUILDERS = [
         "HIM4-1913-2025",
         "Bhutan, Tibet, Nepal, and Sikkim (combined reporting unit)",
         build_him4_1913_2025,
-        "CShapes 2.0 760 (Bhutan) union GADM CHN.29_1 (Tibet) union Cliopatria Nepal (1929) union GADM IND.30_1 (Sikkim). whep-normalize (issue #706).",
+        "CShapes 2.0 760 (Bhutan) union GADM CHN.29_1 (Tibet) union CShapes 2.0 790 (Nepal) union GADM IND.30_1 (Sikkim). whep-normalize (issues #706, #143).",
     ),
     (
         "TCDCAF-1906-1912",
@@ -5820,7 +5832,7 @@ BUILDERS = [
         "BURIC-1934-1954",
         "Burma and French Indochina (combined reporting unit)",
         build_buric_1934_1954,
-        "Cliopatria Burma (1967) union FID-1887-1954. whep-normalize Burma + Indochina compounds (issue #706).",
+        "CShapes 2.0 775 (Myanmar 1948-2005) union FID-1887-1954. whep-normalize Burma + Indochina compounds (issues #706, #143).",
     ),
     (
         "SLV-SS-1824-2025",

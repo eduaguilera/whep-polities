@@ -1077,12 +1077,12 @@ def mutate_partial_territory_claimed_twice(root, gpd, make_valid, affinity):
     reference produces -- ground that is the right SHAPE and the right SIZE in the wrong
     PLACE, overlapping a neighbour that has every right to it.
 
-    NPL is chosen because it already appears in the gate's sliver pins twice (`IND`/`NPL`
-    2,529.3 km2, `CHN`/`NPL` 2,332.8 km2, each under 2% of Nepal), so the mutation converts a
-    KNOWN, budgeted border disagreement into a doubled territory -- 54.9% instead of 1.6% --
-    which is exactly the transition the share threshold exists to detect, and it moves the
-    `IND`/`NPL` size pin by +75.2% at the same time. A pair that was merely new would prove
-    less about the classification.
+    NPL is chosen because its real overlaps with IND and CHN are tiny (<6 km2 CShapes
+    simplification slivers after the 2026-12-25 CShapes 2.0 rebinding; previously pinned in
+    LARGE_SLIVERS), so the mutation converts a sub-threshold border pair into a doubled
+    territory (~55% of Nepal inside China) -- which is exactly the transition the share
+    threshold exists to detect. A pair that was merely new would prove less about the
+    classification.
     """
     g = gpd.read_file(GPKG)
     i = g.index[g.polity_code == "NPL-1816-2025"][0]
