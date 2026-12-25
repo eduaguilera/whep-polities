@@ -26,21 +26,38 @@ whep_live_polity_codes <- function(polities_csv) {
   if (!file.exists(polities_csv)) {
     return(character(0))
   }
-  db <- utils::read.csv(polities_csv, stringsAsFactors = FALSE, colClasses = "character")
+  db <- utils::read.csv(
+    polities_csv,
+    stringsAsFactors = FALSE,
+    colClasses = "character",
+    check.names = FALSE,
+    fileEncoding = "UTF-8-BOM"
+  )
+  if (!("polity_code" %in% names(db))) {
+    stop(
+      "polity database ", polities_csv,
+      " is missing required 'polity_code' column",
+      call. = FALSE
+    )
+  }
   codes <- trimws(db$polity_code)
-  status <- if ("wiki_status" %in% names(db)) trimws(db$wiki_status) else rep("", length(codes))
+  status <- if ("wiki_status" %in% names(db)) {
+    tolower(trimws(db$wiki_status))
+  } else {
+    rep("", length(codes))
+  }
   ## Retired/superseded rows stay in the database for provenance but must never receive
   ## data; scripts/validate_aliases.py already rejects a hand-written alias naming one.
-  codes[nzchar(codes) & !(status %in% c("retired", "superseded"))]
+  codes[!is.na(codes) & nzchar(codes) & !(status %in% c("retired", "superseded"))]
 }
 
 refuse_orphan_codes <- function(codes, what, fix, polities_csv) {
-  live <- whep_live_polity_codes(polities_csv)
-  if (length(live) == 0L) {
+  if (!file.exists(polities_csv)) {
     message("WARNING: ", what, ": no polity database at ", polities_csv,
             "; orphan-code guard skipped")
     return(invisible(0L))
   }
+  live <- whep_live_polity_codes(polities_csv)
   codes <- trimws(as.character(codes))
   codes <- codes[!is.na(codes) & nzchar(codes)]
   bad <- codes[!(codes %in% live)]
@@ -52,10 +69,17 @@ refuse_orphan_codes <- function(codes, what, fix, polities_csv) {
           " polity code(s) the database cannot route data to, carrying ",
           length(bad), " row(s). Every consumer looks these codes up and finds ",
           "nothing, silently:")
-  present <- utils::read.csv(polities_csv, stringsAsFactors = FALSE,
-                             colClasses = "character")$polity_code
+  present <- utils::read.csv(
+    polities_csv,
+    stringsAsFactors = FALSE,
+    colClasses = "character",
+    check.names = FALSE,
+    fileEncoding = "UTF-8-BOM"
+  )$polity_code
+  present <- trimws(present)
+  present <- present[!is.na(present) & nzchar(present)]
   for (code in names(counts)) {
-    why <- if (code %in% trimws(present)) "retired/superseded" else "absent"
+    why <- if (code %in% present) "retired/superseded" else "absent"
     message("  ", code, "  ", counts[[code]], " row(s)  [", why, "]")
   }
   message("  refusing to write. ", fix)

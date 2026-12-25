@@ -363,11 +363,27 @@ QUALIFIED_LABEL_YEARS = (
 QUALIFIED_LABEL_SOURCE = "whep-normalize"
 
 
+DEAD_STATUS = ("retired", "superseded")
+
+
 def expand_years(spec: str) -> list:
+    parts = spec.split()
+    if not parts:
+        raise ValueError(f"empty year spec: {spec!r}")
     out = []
-    for part in spec.split():
-        a, _, b = part.partition("-")
-        out.extend(range(int(a), int(b or a) + 1))
+    for part in parts:
+        a, sep, b = part.partition("-")
+        if sep:
+            if not a or not b:
+                raise ValueError(f"malformed year range {part!r} in {spec!r}")
+            start, end = int(a), int(b)
+            if start > end:
+                raise ValueError(
+                    f"inverted year range {part!r} (start > end) in {spec!r}"
+                )
+        else:
+            start = end = int(a)
+        out.extend(range(start, end + 1))
     return out
 
 # Labels matchlib cannot resolve without the faostat alias, so an explicit route is
@@ -492,8 +508,34 @@ DEAD_STATUS_DECLARERS = (
 )
 
 
+def _strip_hash_comments(text: str) -> str:
+    """Remove `#` comments outside quoted strings (for Python and R source checks)."""
+    out = []
+    for line in text.splitlines():
+        quote = None
+        escaped = False
+        cut = len(line)
+        for i, ch in enumerate(line):
+            if escaped:
+                escaped = False
+                continue
+            if ch == "\\" and quote is not None:
+                escaped = True
+                continue
+            if quote is None:
+                if ch in ("'", '"'):
+                    quote = ch
+                elif ch == "#":
+                    cut = i
+                    break
+            elif ch == quote:
+                quote = None
+        out.append(line[:cut])
+    return "\n".join(out)
+
+
 def check_dead_status_declared() -> list:
-    """Each matcher must name both dead statuses, so none can route data to a dead row."""
+    """Each matcher must name both dead statuses in code, not only in comments."""
     problems = []
     for rel in DEAD_STATUS_DECLARERS:
         path = os.path.join(REPO, rel)
@@ -503,8 +545,12 @@ def check_dead_status_declared() -> list:
                 f"retired/superseded polities"
             )
             continue
-        text = open(path, encoding="utf-8").read()
-        absent = [s for s in ("retired", "superseded") if f'"{s}"' not in text]
+        with open(path, encoding="utf-8") as fh:
+            code = _strip_hash_comments(fh.read())
+        absent = [
+            s for s in DEAD_STATUS
+            if f'"{s}"' not in code and f"'{s}'" not in code
+        ]
         if absent:
             problems.append(
                 f"{rel} never names {' or '.join(absent)}, so it can route data to a "
@@ -516,18 +562,23 @@ def check_dead_status_declared() -> list:
 
 def dead_codes() -> set:
     """polity_codes whose wiki_status forbids them from receiving data."""
-    return {
-        r["polity_code"]
-        for r in csv.DictReader(open(POLITIES, encoding="utf-8"))
-        if (r.get("wiki_status") or "").strip() in ("retired", "superseded")
-    }
+    with open(POLITIES, encoding="utf-8", newline="") as fh:
+        return {
+            (r.get("polity_code") or "").strip()
+            for r in csv.DictReader(fh)
+            if (r.get("polity_code") or "").strip()
+            and (r.get("wiki_status") or "").strip().lower() in DEAD_STATUS
+        }
 
 
 def all_codes() -> set:
     """every polity_code the database carries, dead ones included."""
-    return {
-        r["polity_code"] for r in csv.DictReader(open(POLITIES, encoding="utf-8"))
-    }
+    with open(POLITIES, encoding="utf-8", newline="") as fh:
+        return {
+            (r.get("polity_code") or "").strip()
+            for r in csv.DictReader(fh)
+            if (r.get("polity_code") or "").strip()
+        }
 
 
 def check_pre1961(full, dead: set, live: set) -> tuple:
@@ -549,10 +600,17 @@ def check_pre1961(full, dead: set, live: set) -> tuple:
             f"pipelines/pre1961-matching/write_r_crosswalk.py"
         ]
 
-    runs = list(csv.DictReader(open(PRE1961, encoding="utf-8")))
+    with open(PRE1961, encoding="utf-8", newline="") as fh:
+        runs = list(csv.DictReader(fh))
+    if not runs:
+        return 0, 0, {}, {}, [
+            f"{os.path.relpath(PRE1961, REPO)} is empty — regenerate it with: "
+            f"Rscript pipelines/pre1961-matching/match.R && python3 "
+            f"pipelines/pre1961-matching/write_r_crosswalk.py"
+        ]
     agree, probes, different, unresolved = 0, 0, {}, {}
     for r in runs:
-        rcode = r["polity_code"]
+        rcode = (r.get("polity_code") or "").strip()
         # Freshness and the two invariants the R matcher claims for its own output. An
         # orphan means the database moved under the crosswalk (issue 17); a dead target
         # means the retired/superseded filter did not hold on real data, which is the
@@ -572,10 +630,19 @@ def check_pre1961(full, dead: set, live: set) -> tuple:
             )
             continue
         y0, y1 = int(r["year_start"]), int(r["year_end"])
+        if y0 > y1:
+            problems.append(
+                f"pre1961 crosswalk has inverted year_start > year_end ({y0}-{y1}) "
+                f"for {r['country']!r} -> {rcode}"
+            )
+            continue
         # match.R resolves on iso3c first and falls back to polity_name, then country
         # (`resolve_iso`). "NA" is a literal string in this panel, not a missing value.
-        label = r["polity_name"] if r["polity_name"] not in ("", "NA") else r["country"]
-        iso = r["iso3c"] if r["iso3c"] not in ("", "NA") else None
+        pn = (r.get("polity_name") or "").strip()
+        cty = (r.get("country") or "").strip()
+        label = pn if pn not in ("", "NA") else cty
+        iso_raw = (r.get("iso3c") or "").strip()
+        iso = iso_raw if iso_raw not in ("", "NA") else None
         for year in sorted({y0, (y0 + y1) // 2, y1}):
             probes += 1
             code, _status, how = full.assign(label, iso, None, year)
@@ -591,28 +658,56 @@ def check_pre1961(full, dead: set, live: set) -> tuple:
 def main() -> int:
     import matchlib
 
-    rows = list(csv.DictReader(open(ALIASES, encoding="utf-8")))
-    cols = list(rows[0].keys())
-    tmp = tempfile.NamedTemporaryFile(
-        "w", suffix=".csv", delete=False, newline="", encoding="utf-8"
-    )
-    w = csv.DictWriter(tmp, fieldnames=cols, lineterminator="\n")
-    w.writeheader()
-    for r in rows:
-        if r.get("source") != "faostat":
-            w.writerow({c: r.get(c, "") for c in cols})
-    tmp.close()
+    with open(ALIASES, encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        cols = list(reader.fieldnames or [])
+        rows = list(reader)
 
+    tmp_path = None
     dead = dead_codes()
+    present = all_codes()
+    published_problems = []
     try:
-        m = matchlib.Matcher(POLITIES, applied_aliases_csv=tmp.name, verbose=False)
+        with tempfile.NamedTemporaryFile(
+            "w", suffix=".csv", delete=False, newline="", encoding="utf-8"
+        ) as tmp:
+            tmp_path = tmp.name
+            w = csv.DictWriter(tmp, fieldnames=cols, lineterminator="\n")
+            w.writeheader()
+            for r in rows:
+                if (r.get("source") or "").strip().lower() != "faostat":
+                    w.writerow({c: r.get(c, "") for c in cols})
+
+        m = matchlib.Matcher(POLITIES, applied_aliases_csv=tmp_path, verbose=False)
         full = matchlib.Matcher(POLITIES, applied_aliases_csv=ALIASES, verbose=False)
-        published = list(csv.DictReader(open(PUBLISHED, encoding="utf-8")))
+        with open(PUBLISHED, encoding="utf-8", newline="") as fh:
+            published = list(csv.DictReader(fh))
 
         agree, probes, different, unresolved = 0, 0, {}, {}
         for r in published:
             area = int(float(r["area_code"]))
             y0, y1 = int(r["year_start"]), int(r["year_end"])
+            rcode = (r.get("polity_code") or "").strip()
+            if y0 > y1:
+                published_problems.append(
+                    f"published FAOSTAT area {area} ({r['source_label']!r}) has "
+                    f"inverted year_start > year_end ({y0}-{y1})"
+                )
+                continue
+            if rcode not in present:
+                published_problems.append(
+                    f"published FAOSTAT area {area} ({r['source_label']!r}) {y0}-{y1} "
+                    f"targets {rcode}, which is not in the database"
+                )
+                continue
+            if rcode in dead:
+                published_problems.append(
+                    f"published FAOSTAT area {area} ({r['source_label']!r}) {y0}-{y1} "
+                    f"targets {rcode}, whose wiki_status is dead"
+                )
+                continue
+            iso_raw = (r.get("iso3") or "").strip()
+            iso = None if iso_raw in ("", "NA") else iso_raw
             # {first, midpoint, last}. The boundary years are the whole point: the
             # shared-transition-year rule only ever shows itself at y0 or y1, and a
             # midpoint is the year furthest from both.
@@ -620,14 +715,14 @@ def main() -> int:
                 key = (area, year)
                 probes += 1
                 code, _status, how = m.assign(
-                    r["source_label"], r["iso3"] or None, "faostat", year
+                    r["source_label"], iso, "faostat", year
                 )
-                if code == r["polity_code"]:
+                if code == rcode:
                     agree += 1
                 elif code is None:
-                    unresolved[key] = (r["source_label"], r["polity_code"], how)
+                    unresolved[key] = (r["source_label"], rcode, how)
                 else:
-                    different[key] = (r["source_label"], r["polity_code"], code, how)
+                    different[key] = (r["source_label"], rcode, code, how)
 
         fixture_failures = []
         for label, iso3, source, year, expect in FIXTURE:
@@ -645,23 +740,38 @@ def main() -> int:
                 )
 
         n_qualified = 0
+        qualified_failures = []
         for label, expect, years in QUALIFIED_LABEL_YEARS:
             for year in expand_years(years):
                 n_qualified += 1
                 code, _status, how = full.assign(label, None, QUALIFIED_LABEL_SOURCE, year)
                 if code != expect:
-                    fixture_failures.append(
+                    qualified_failures.append(
                         f"qualified label {label!r} [{QUALIFIED_LABEL_SOURCE}] {year}: "
                         f"expected {expect}, matchlib returned {code} ({how}). A full-label "
                         f"rule set must cover every year the label occurs in"
                     )
+                elif code in dead:
+                    qualified_failures.append(
+                        f"qualified label {label!r} [{QUALIFIED_LABEL_SOURCE}] {year} "
+                        f"resolves to {code}, whose wiki_status is dead — a dead polity "
+                        f"must never receive data"
+                    )
 
         (p_probes, p_agree, p_different, p_unresolved,
-         p_problems) = check_pre1961(full, dead, all_codes())
+         p_problems) = check_pre1961(full, dead, present)
     finally:
-        os.unlink(tmp.name)
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
 
-    problems = list(fixture_failures) + check_dead_status_declared() + p_problems
+    dead_decl_problems = check_dead_status_declared()
+    problems = (
+        list(published_problems)
+        + list(fixture_failures)
+        + list(qualified_failures)
+        + dead_decl_problems
+        + p_problems
+    )
     for label, observed, baseline in (
         ("disagreement", set(different), BASELINE_DIFFERENT),
         ("unresolved", set(unresolved), BASELINE_UNRESOLVED),
@@ -700,9 +810,10 @@ def main() -> int:
     print(f"  matchlib cannot resolve     : {len(unresolved)}")
     print(f"  golden fixture cases        : {len(FIXTURE)}, "
           f"{len(fixture_failures)} failing")
-    print(f"  qualified-label year pins   : {n_qualified}")
+    print(f"  qualified-label year pins   : {n_qualified}, "
+          f"{len(qualified_failures)} failing")
     print(f"  matchers excluding dead rows: "
-          f"{len(DEAD_STATUS_DECLARERS) - len(check_dead_status_declared())}"
+          f"{len(DEAD_STATUS_DECLARERS) - len(dead_decl_problems)}"
           f"/{len(DEAD_STATUS_DECLARERS)}")
     if different:
         print("\n  different target:")
