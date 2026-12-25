@@ -69,10 +69,10 @@ def live_by_key() -> tuple[dict[str, list[str]], dict[str, list[str]]]:
             code = (r.get("polity_code") or "").strip()
             if not code:
                 continue
-            iso = (r.get("iso3_code") or "").strip()
+            iso = (r.get("iso3_code") or "").strip().upper()
             if iso and iso not in ("NA", "NAN"):
                 by_iso.setdefault(iso, []).append(code)
-            prefix = code.split("-", 1)[0].strip()
+            prefix = code.split("-", 1)[0].strip().upper()
             if prefix:
                 by_prefix.setdefault(prefix, []).append(code)
     return by_iso, by_prefix
@@ -93,8 +93,8 @@ def main() -> int:
     stale, both = [], []
     for u in unmapped:
         area = (u.get("area_code") or "").strip()
-        iso = (u.get("iso3") or "").strip()
-        if iso:
+        iso = (u.get("iso3") or "").strip().upper()
+        if iso and iso not in ("NA", "NAN"):
             matched_codes = sorted(set(by_iso.get(iso, ())) | set(by_prefix.get(iso, ())))
             if matched_codes:
                 via = []

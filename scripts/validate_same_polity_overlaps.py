@@ -143,19 +143,50 @@ def main() -> int:
 
     # A relation the generator cannot emit means the table and this gate disagree about the
     # vocabulary, and every pinned key above would be comparing against nothing.
+    seen_pairs = set()
     for r in rows:
-        if r["relation"] not in RELATIONS:
-            problems.append(f"unknown relation {r['relation']!r} for {r['whep_code']} — "
+        pair_key = (
+            (r.get("whep_code") or "").strip(),
+            (r.get("source") or "").strip(),
+            (r.get("label_a") or "").strip(),
+            (r.get("label_b") or "").strip(),
+        )
+        if pair_key in seen_pairs:
+            problems.append(
+                f"duplicate overlap row for {pair_key[0]} [{pair_key[1]}] "
+                f"{pair_key[2]!r}/{pair_key[3]!r}"
+            )
+        seen_pairs.add(pair_key)
+        if r.get("relation") not in RELATIONS:
+            problems.append(f"unknown relation {r.get('relation')!r} for {pair_key[0]} — "
                             f"generator and gate disagree about the vocabulary")
-        n = int(r["shared_cells"])
-        if n != int(r["n_equal"]) + int(r["n_a_gt_b"]) + int(r["n_b_gt_a"]):
+        try:
+            n = int(r["shared_cells"])
+            n_eq = int(r["n_equal"])
+            n_gt = int(r["n_a_gt_b"])
+            n_lt = int(r["n_b_gt_a"])
+        except (KeyError, TypeError, ValueError):
             problems.append(
-                f"{r['whep_code']} {r['label_a']!r}/{r['label_b']!r}: equal+greater+lesser does not "
-                f"add to {n} shared cells — the table is internally inconsistent")
-        if r["relation"] in ("containment", "disagreement") and n < MIN_DIRECTIONAL:
+                f"{pair_key[0]} {pair_key[2]!r}/{pair_key[3]!r}: non-integer cell count(s) "
+                f"(shared_cells={r.get('shared_cells')!r}, n_equal={r.get('n_equal')!r}, "
+                f"n_a_gt_b={r.get('n_a_gt_b')!r}, n_b_gt_a={r.get('n_b_gt_a')!r})"
+            )
+            continue
+        if n <= 0 or n_eq < 0 or n_gt < 0 or n_lt < 0:
             problems.append(
-                f"{r['whep_code']} {r['label_a']!r}/{r['label_b']!r} claims {r['relation']} on {n} "
-                f"cells, under the floor of {MIN_DIRECTIONAL} where direction is a coin flip")
+                f"{pair_key[0]} {pair_key[2]!r}/{pair_key[3]!r}: cell counts must be positive "
+                f"shared_cells ({n}) and non-negative components ({n_eq}, {n_gt}, {n_lt})"
+            )
+        elif n != n_eq + n_gt + n_lt:
+            problems.append(
+                f"{pair_key[0]} {pair_key[2]!r}/{pair_key[3]!r}: equal+greater+lesser does not "
+                f"add to {n} shared cells — the table is internally inconsistent"
+            )
+        if r.get("relation") in ("containment", "disagreement") and n < MIN_DIRECTIONAL:
+            problems.append(
+                f"{pair_key[0]} {pair_key[2]!r}/{pair_key[3]!r} claims {r['relation']} on {n} "
+                f"cells, under the floor of {MIN_DIRECTIONAL} where direction is a coin flip"
+            )
 
     # Every code must be a real polity, or the pins above refer to nothing. NOT conditional on the
     # file existing: this check shipped pointing at `data/final/polities.csv`, which is not the name
@@ -166,9 +197,9 @@ def main() -> int:
                         f"checked against a real polity")
     else:
         with open(POLITIES, encoding="utf-8") as fh:
-            pol_rows = {r["polity_code"]: (r.get("wiki_status") or "").strip()
+            pol_rows = {(r.get("polity_code") or "").strip(): (r.get("wiki_status") or "").strip()
                         for r in csv.DictReader(fh)}
-        for code in sorted({r["whep_code"] for r in rows}):
+        for code in sorted({(r.get("whep_code") or "").strip() for r in rows}):
             if code not in pol_rows:
                 problems.append(
                     f"{code} is not a polity in {os.path.relpath(POLITIES, REPO)} — every pinned pair "

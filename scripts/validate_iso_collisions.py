@@ -143,41 +143,44 @@ BASELINE = frozenset({
 
 def main() -> int:
     by_iso = defaultdict(list)
-    for r in csv.DictReader(open(POLITIES, encoding="utf-8")):
-        if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
-            continue
-        iso = (r.get("iso3_code") or "").strip()
-        if iso in ("", "NA"):
-            continue
-        # A SUBNATIONAL ROW'S iso3_code NAMES ITS PARENT, NOT ITSELF. This gate exists because an
-        # ISO+year lookup with two candidates "must guess" -- but that lookup asks which COUNTRY is
-        # ISO JPN in year Y, and a prefecture is never an answer to it. Its iso3 is the parent's
-        # identity, carried so the unit can be grouped, in the same way `polity_area_code` is a
-        # bucket rather than an identity. Including them would make 46 Japanese prefectures collide
-        # with each other and with every national JPN row, i.e. 1,265 pairs on one country, and the
-        # signal would be gone (whep#1000: 431 units across 26 countries).
-        #
-        # THE CONTRACT THIS ASSUMES, stated because it is a real obligation on consumers: anything
-        # resolving ISO+year to a polity must filter on polity_type == "national". The containment
-        # edge set (whep#51) is what lets it walk the other way, from a national row to its members.
-        if (r.get("polity_type") or "").strip() == "subnational":
-            continue
-        code = r["polity_code"]
-        try:
-            y0 = int(code.rsplit("-", 2)[1])
-            y1 = int(code.rsplit("-", 1)[1])
-        except (IndexError, ValueError):
-            continue
-        by_iso[iso].append((y0, y1, code))
+    with open(POLITIES, encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
+                continue
+            iso = (r.get("iso3_code") or "").strip().upper()
+            if iso in ("", "NA"):
+                continue
+            # A SUBNATIONAL ROW'S iso3_code NAMES ITS PARENT, NOT ITSELF. This gate exists because an
+            # ISO+year lookup with two candidates "must guess" -- but that lookup asks which COUNTRY is
+            # ISO JPN in year Y, and a prefecture is never an answer to it. Its iso3 is the parent's
+            # identity, carried so the unit can be grouped, in the same way `polity_area_code` is a
+            # bucket rather than an identity. Including them would make 46 Japanese prefectures collide
+            # with each other and with every national JPN row, i.e. 1,265 pairs on one country, and the
+            # signal would be gone (whep#1000: 431 units across 26 countries).
+            #
+            # THE CONTRACT THIS ASSUMES, stated because it is a real obligation on consumers: anything
+            # resolving ISO+year to a polity must filter on polity_type == "national". The containment
+            # edge set (whep#51) is what lets it walk the other way, from a national row to its members.
+            if (r.get("polity_type") or "").strip() == "subnational":
+                continue
+            code = (r.get("polity_code") or "").strip()
+            try:
+                y0 = int(code.rsplit("-", 2)[1])
+                y1 = int(code.rsplit("-", 1)[1])
+            except (IndexError, ValueError):
+                continue
+            by_iso[iso].append((y0, y1, code))
 
-    observed = set()
+    observed_spans = {}
     for iso, items in by_iso.items():
         items.sort()
         for i in range(len(items)):
             for j in range(i + 1, len(items)):
                 a, b = items[i], items[j]
-                if min(a[1], b[1]) > max(a[0], b[0]):
-                    observed.add((iso, a[2], b[2]))
+                ov_s, ov_e = max(a[0], b[0]), min(a[1], b[1])
+                if ov_e > ov_s:
+                    observed_spans[(iso, a[2], b[2])] = (ov_s, ov_e)
+    observed = set(observed_spans)
 
     # A DECLARED CONTAINMENT IS NOT A COLLISION (whep#51). The collision this gate exists for is
     # ambiguity: an ISO+year lookup with two candidates and no way to choose. Where one row declares
@@ -201,14 +204,26 @@ def main() -> int:
                     continue
                 declared.add((_e["member_code"].strip(), _e["container_code"].strip(), _s, _t))
 
-    def _explained(a: str, b: str) -> bool:
-        """True when one of the pair declares containment in the other over overlapping years."""
-        for m, c, _s, _t in declared:
-            if {m, c} == {a, b}:
-                return True
-        return False
+    def _explained(a: str, b: str, ov_s: int, ov_e: int) -> bool:
+        """True when declared containment edges between {a, b} cover the full [ov_s, ov_e) overlap."""
+        ivs = sorted(
+            (max(s, ov_s), min(t, ov_e))
+            for m, c, s, t in declared
+            if {m, c} == {a, b} and min(t, ov_e) > max(s, ov_s)
+        )
+        if not ivs or ivs[0][0] > ov_s:
+            return False
+        cur_end = ivs[0][1]
+        for s, t in ivs[1:]:
+            if s > cur_end:
+                return False
+            cur_end = max(cur_end, t)
+        return cur_end >= ov_e
 
-    exempt = {(iso, a, b) for iso, a, b in observed if _explained(a, b)}
+    exempt = {
+        key for key, (ov_s, ov_e) in observed_spans.items()
+        if _explained(key[1], key[2], ov_s, ov_e)
+    }
     observed_amb = observed - exempt
 
     print(f"distinct iso3 codes in use: {len(by_iso)}")

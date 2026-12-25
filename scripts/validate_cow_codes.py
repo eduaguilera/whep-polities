@@ -132,37 +132,38 @@ def iso3_observed() -> set:
     cow_iso = {}
     with open(COW_STATES, encoding="utf-8", newline="") as fh:
         for r in csv.DictReader(fh):
-            cow_iso[r["cow_code"].strip()] = (r.get("iso3") or "").strip()
+            cow_iso[r["cow_code"].strip()] = (r.get("iso3") or "").strip().upper()
     out = set()
     with open(POLITIES, encoding="utf-8", newline="") as fh:
         for r in csv.DictReader(fh):
             cow = (r.get("cow_code") or "").strip()
-            iso = (r.get("iso3_code") or "").strip()
+            iso = (r.get("iso3_code") or "").strip().upper()
             ref = cow_iso.get(cow, "")
-            if cow in ("", "NA") or not iso or ref in ("", "NA"):
+            if cow in ("", "NA") or iso in ("", "NA") or ref in ("", "NA"):
                 continue
             if iso != ref:
-                out.add((r["polity_code"], cow))
+                out.add(((r.get("polity_code") or "").strip(), cow))
     return out
 
 
 def main() -> int:
     by_cow = defaultdict(list)
     live = 0
-    for r in csv.DictReader(open(POLITIES, encoding="utf-8")):
-        if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
-            continue
-        live += 1
-        cow = (r.get("cow_code") or "").strip()
-        if cow in ("", "NA"):
-            continue
-        code = r["polity_code"]
-        try:
-            y0 = int(code.rsplit("-", 2)[1])
-            y1 = int(code.rsplit("-", 1)[1])
-        except (IndexError, ValueError):
-            continue
-        by_cow[cow].append((y0, y1, code))
+    with open(POLITIES, encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
+                continue
+            live += 1
+            cow = (r.get("cow_code") or "").strip()
+            if cow in ("", "NA"):
+                continue
+            code = (r.get("polity_code") or "").strip()
+            try:
+                y0 = int(code.rsplit("-", 2)[1])
+                y1 = int(code.rsplit("-", 1)[1])
+            except (IndexError, ValueError):
+                continue
+            by_cow[cow].append((y0, y1, code))
 
     observed = set()
     for cow, items in by_cow.items():

@@ -124,7 +124,8 @@ BASELINE_EARLY = frozenset({
 
 
 def main() -> int:
-    rows = list(csv.DictReader(open(MAP, encoding="utf-8")))
+    with open(MAP, encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
     if not rows:
         print("FAIL: alias map is empty", file=sys.stderr)
         return 2
@@ -133,7 +134,8 @@ def main() -> int:
     unranged = 0
     for r in rows:
         y1 = (r.get("year_end") or "").strip()
-        m = CODE_END.search(r["polity_code"])
+        code = (r.get("polity_code") or "").strip()
+        m = CODE_END.search(code)
         if not m:
             continue
         target_end = int(m.group(1))
@@ -159,7 +161,8 @@ def main() -> int:
     FLOOR = 1800
     observed_early = set()
     for row in rows:
-        if (row.get("year_start") or "").strip():
+        y0 = (row.get("year_start") or "").strip()
+        if y0.isdigit():
             continue
         tgt = (row.get("polity_code") or "").strip()
         m = CODE_START.search(tgt)

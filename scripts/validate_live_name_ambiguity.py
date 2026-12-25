@@ -118,8 +118,8 @@ def main() -> int:
         codes = set()
         for i, (s1, e1, c1) in enumerate(rows):
             for s2, e2, c2 in rows[i + 1 :]:
-                # end_year is EXCLUSIVE, so touching periods do not overlap.
-                if s1 < e2 and s2 < e1:
+                # end_year is EXCLUSIVE, so touching or empty [s, s) periods do not overlap.
+                if max(s1, s2) < min(e1, e2):
                     codes.update((c1, c2))
         if codes:
             ambiguous[key] = sorted(codes)

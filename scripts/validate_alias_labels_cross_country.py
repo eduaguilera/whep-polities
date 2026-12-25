@@ -123,7 +123,9 @@ def load_countries():
     pol = {}
     with open(POLDB, encoding="utf-8", newline="") as fh:
         for r in csv.DictReader(fh):
-            pol[r["polity_code"]] = r
+            code = (r.get("polity_code") or "").strip()
+            if code:
+                pol[code] = r
     up = collections.defaultdict(set)
     for code, r in pol.items():
         for o in re.split(r"[;,]", r.get("successor") or ""):
@@ -131,7 +133,10 @@ def load_countries():
                 up[code].add(o.strip())
     with open(CONTAIN, encoding="utf-8", newline="") as fh:
         for r in csv.DictReader(fh):
-            up[r["member_code"]].add(r["container_code"])
+            m = (r.get("member_code") or "").strip()
+            c = (r.get("container_code") or "").strip()
+            if m and c:
+                up[m].add(c)
 
     cache = {}
 
@@ -167,15 +172,21 @@ def main() -> int:
     units = collections.defaultdict(lambda: ["", set(), 0])
     with open(NAMES, encoding="utf-8", newline="") as fh:
         for r in csv.DictReader(fh):
-            u = units[r["unit_id"]]
-            u[0] = r["unit_id"].split("-")[0].upper()
-            u[1].add(r["admin_name"])
-            u[2] += int(r["valued_rows"] or 0)
+            uid = (r.get("unit_id") or "").strip()
+            if not uid:
+                continue
+            u = units[uid]
+            u[0] = uid.split("-")[0].upper()
+            name = (r.get("admin_name") or "").strip()
+            if name:
+                u[1].add(name)
+            u[2] += int(r.get("valued_rows") or 0)
 
     lag = []
     with open(LEDGER, encoding="utf-8", newline="") as fh:
         for r in csv.DictReader(fh):
-            uid, name = r["unit_id"], (r.get("admin_name") or "").strip()
+            uid = (r.get("unit_id") or "").strip()
+            name = (r.get("admin_name") or "").strip()
             if uid not in units or (name and name not in units[uid][1]):
                 lag.append(f"{uid} ({name!r})")
     if lag:
@@ -187,34 +198,44 @@ def main() -> int:
 
     forms = collections.defaultdict(set)          # normalised label -> unit ids
     for uid, (iso, names, _) in units.items():
-        forms[norm(uid)].add(uid)
+        k_uid = norm(uid)
+        if k_uid:
+            forms[k_uid].add(uid)
         for n in names:
-            forms[norm(n)].add(uid)
+            k_n = norm(n)
+            if k_n:
+                forms[k_n].add(uid)
 
     countries = load_countries()
     with open(ALIASES, encoding="utf-8", newline="") as fh:
-        rules = [r for r in csv.DictReader(fh) if norm(r["source_label"]) in forms]
+        rules = [
+            r for r in csv.DictReader(fh)
+            if (k := norm(r.get("source_label") or "")) and k in forms
+        ]
 
     # A source carries a unit when it routes one of the unit's forms into the unit's country.
     carries = collections.defaultdict(set)
     for r in rules:
-        src = r["source"].strip()
-        for uid in forms[norm(r["source_label"])]:
-            if units[uid][0] in countries(r["polity_code"]):
+        src = (r.get("source") or "").strip()
+        code = (r.get("polity_code") or "").strip()
+        for uid in forms[norm(r.get("source_label") or "")]:
+            if units[uid][0] in countries(code):
                 carries[src].add(uid)
 
     hits, benign = {}, []
     for r in rules:
-        src = r["source"].strip()
-        for uid in sorted(forms[norm(r["source_label"])]):
+        src = (r.get("source") or "").strip()
+        code = (r.get("polity_code") or "").strip()
+        label = r.get("source_label") or ""
+        for uid in sorted(forms[norm(label)]):
             iso = units[uid][0]
-            if iso in countries(r["polity_code"]):
+            if iso in countries(code):
                 continue
-            key = (r["source_label"], src, uid)
+            key = (label, src, uid)
             if src and uid not in carries[src]:
-                benign.append(key + (r["polity_code"],))
+                benign.append(key + (code,))
                 continue
-            hits[key] = (r["polity_code"], r["year_start"], r["year_end"],
+            hits[key] = (code, r.get("year_start") or "", r.get("year_end") or "",
                          "blank source" if not src else f"{src} also carries {uid}")
 
     new = sorted(hits)

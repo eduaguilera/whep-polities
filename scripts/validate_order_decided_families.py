@@ -155,33 +155,38 @@ def main() -> int:
 
     families = collections.defaultdict(list)
     for r in rows:
-        if r.get("iso3_code"):
-            families[r["iso3_code"]].append(r)
+        iso = (r.get("iso3_code") or "").strip().upper()
+        if iso in ("", "NA"):
+            continue
+        try:
+            start, end = int(r["start_year"]), int(r["end_year"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        families[iso].append((
+            start,
+            end,
+            (r.get("polity_code") or "").strip(),
+            (r.get("polity_type") or "").strip(),
+        ))
 
     found = collections.defaultdict(list)
     for iso, members in families.items():
         for year in range(FIRST_YEAR, LAST_YEAR + 1):
-            try:
-                live = [
-                    r for r in members
-                    if int(r["start_year"]) <= year < int(r["end_year"])
-                ]
-            except (TypeError, ValueError):
-                continue
+            live = [m for m in members if m[0] <= year < m[1]]
             if len(live) < 2:
                 continue
-            national = [r for r in live if (r.get("polity_type") or "") == "national"]
+            national = [m for m in live if m[3] == "national"]
             # Exactly one `national` member => the tie-break decides. Anything else => the
             # fallback takes the first row of the family list, i.e. list position decides.
             if len(national) == 1:
                 continue
-            key = (iso, tuple(sorted(r["polity_code"] for r in live)))
+            key = (iso, tuple(sorted(m[2] for m in live)))
             found[key].append(year)
 
     aliased = set()
     if os.path.exists(ALIAS_PATH):
         with open(ALIAS_PATH, encoding="utf-8") as fh:
-            aliased = {r["polity_code"] for r in csv.DictReader(fh)}
+            aliased = {(r.get("polity_code") or "").strip() for r in csv.DictReader(fh)}
 
     problems = []
     for key in sorted(found):

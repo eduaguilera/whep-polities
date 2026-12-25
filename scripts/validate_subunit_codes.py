@@ -31,9 +31,12 @@ FAILS ON:
     is also an old_code), or an identity row
 """
 import csv
+import datetime
 import os
 import re
 import sys
+
+from _common import DEAD_STATUS
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB = os.path.join(REPO, "data/final/polities_database.csv")
@@ -51,13 +54,20 @@ def main() -> int:
     if not os.path.exists(DB) or not os.path.exists(RENAMES):
         print(f"FAIL: missing {DB if not os.path.exists(DB) else RENAMES}")
         return 2
-    rows = list(csv.DictReader(open(DB, encoding="utf-8")))
-    codes = {r["polity_code"] for r in rows}
+    with open(DB, encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    codes = {(r.get("polity_code") or "").strip() for r in rows if (r.get("polity_code") or "").strip()}
+    live_codes = {
+        (r.get("polity_code") or "").strip()
+        for r in rows
+        if (r.get("polity_code") or "").strip()
+        and (r.get("wiki_status") or "").strip() not in DEAD_STATUS
+    }
     fails = []
     n_sub = 0
     for r in rows:
-        code = r["polity_code"]
-        if code.count("-") != 3:
+        code = (r.get("polity_code") or "").strip()
+        if code.count("-") < 3:
             continue
         n_sub += 1
         m = SUBUNIT.match(code)
@@ -68,22 +78,27 @@ def main() -> int:
                          "abbreviation of at most 4 characters")
             continue
         iso3, sub = m.group(1), m.group(2)
-        what = FEATURE_IS_SUB.get((iso3, r["polygon_source"]))
-        fid = (r["polygon_feature_id"] or "").strip()
+        what = FEATURE_IS_SUB.get((iso3, (r.get("polygon_source") or "").strip()))
+        fid = (r.get("polygon_feature_id") or "").strip()
         if what and fid and sub != fid:
             fails.append(f"{code}: bound to {r['polygon_source']} feature {fid!r}, so its "
                          f"subunit part must be that {what}, not {sub!r}")
 
     with open(RENAMES, encoding="utf-8") as fh:
         rd = csv.DictReader(fh)
-        if rd.fieldnames != RENAME_FIELDS:
+        header_ok = rd.fieldnames == RENAME_FIELDS
+        if not header_ok:
             fails.append(f"polity_code_renames.csv header is {rd.fieldnames}, expected {RENAME_FIELDS}")
-        ren = list(rd)
-    olds = [r["old_code"] for r in ren]
+        ren = list(rd) if header_ok else []
+    olds = [(r.get("old_code") or "").strip() for r in ren]
     old_set = set(olds)
     seen = set()
     for r in ren:
-        o, n = r["old_code"], r["new_code"]
+        o = (r.get("old_code") or "").strip()
+        n = (r.get("new_code") or "").strip()
+        if not o or not n:
+            fails.append(f"renames: blank old_code ({o!r}) or new_code ({n!r})")
+            continue
         if o in seen:
             fails.append(f"renames: {o} is renamed twice")
         seen.add(o)
@@ -94,11 +109,21 @@ def main() -> int:
                          "must never be reused, or data keyed on it changes meaning")
         if n not in codes:
             fails.append(f"renames: {o} -> {n}, but {n} is not a polity code")
+        elif n not in live_codes:
+            fails.append(f"renames: {o} -> {n}, but {n} is retired/superseded and cannot receive data")
         if n in old_set:
             fails.append(f"renames: {o} -> {n} chains, because {n} is itself renamed; "
                          "point the row at the final code")
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", r["renamed_on"] or ""):
-            fails.append(f"renames: {o} has renamed_on {r['renamed_on']!r}, expected YYYY-MM-DD (UTC)")
+        renamed_on = (r.get("renamed_on") or "").strip()
+        valid_date = False
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", renamed_on):
+            try:
+                datetime.date.fromisoformat(renamed_on)
+                valid_date = True
+            except ValueError:
+                valid_date = False
+        if not valid_date:
+            fails.append(f"renames: {o} has renamed_on {r.get('renamed_on')!r}, expected valid YYYY-MM-DD (UTC)")
 
     if fails:
         print(f"FAIL: {len(fails)} subunit-code problem(s) over {n_sub} subunit rows "

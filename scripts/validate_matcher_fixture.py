@@ -294,33 +294,37 @@ def check_intake_runs() -> list:
         return [f"{os.path.relpath(INTAKE, REPO)} is missing, so the intake path cannot "
                 f"be exercised at all"]
     out = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
+    out_path = out.name
     out.close()
-    proc = subprocess.run(
-        [sys.executable, INTAKE,
-         "--input", FIX_INTAKE, "--label-col", "country", "--year-col", "year",
-         "--iso-col", "iso3", "--item-col", "item", "--value-col", "value",
-         "--unit-col", "unit", "--source-col", "source", "--out", out.name],
-        capture_output=True, text=True, timeout=600,
-    )
-    if proc.returncode != 0:
-        os.unlink(out.name)
-        return [
-            "00_intake.py FAILED on the committed fixture input, so the intake path "
-            f"does not run in CI (exit {proc.returncode}):\n"
-            + ((proc.stdout or "") + (proc.stderr or ""))[-1500:]
-        ]
     try:
-        got = json.load(open(out.name, encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        os.unlink(out.name)
-        return [f"00_intake.py exited 0 but wrote no readable assertions JSON ({exc})"]
-    os.unlink(out.name)
+        proc = subprocess.run(
+            [sys.executable, INTAKE,
+             "--input", FIX_INTAKE, "--label-col", "country", "--year-col", "year",
+             "--iso-col", "iso3", "--item-col", "item", "--value-col", "value",
+             "--unit-col", "unit", "--source-col", "source", "--out", out_path],
+            capture_output=True, text=True, timeout=600,
+        )
+        if proc.returncode != 0:
+            return [
+                "00_intake.py FAILED on the committed fixture input, so the intake path "
+                f"does not run in CI (exit {proc.returncode}):\n"
+                + ((proc.stdout or "") + (proc.stderr or ""))[-1500:]
+            ]
+        try:
+            with open(out_path, encoding="utf-8") as fh:
+                got = json.load(fh)
+        except (OSError, ValueError) as exc:
+            return [f"00_intake.py exited 0 but wrote no readable assertions JSON ({exc})"]
+    finally:
+        if os.path.exists(out_path):
+            os.unlink(out_path)
 
-    live = {
-        r["polity_code"]
-        for r in csv.DictReader(open(REAL_POLITIES, encoding="utf-8"))
-        if (r.get("wiki_status") or "").strip() not in DEAD_STATUS
-    }
+    with open(REAL_POLITIES, encoding="utf-8") as fh:
+        live = {
+            r["polity_code"]
+            for r in csv.DictReader(fh)
+            if (r.get("wiki_status") or "").strip() not in DEAD_STATUS
+        }
     summary = got.get("summary") or {}
     assertions = got.get("assertions") or []
     if not assertions:

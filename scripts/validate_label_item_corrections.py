@@ -243,6 +243,10 @@ def _check_offline_probes(matchlib, rules, matcher):
     """Run OFFLINE_PROBES through apply_label_item_corrections() and Matcher.assign()."""
     import pandas as pd
 
+    if not OFFLINE_PROBES:
+        print("  offline end-to-end probes: 0/0 passed")
+        return []
+
     df = pd.DataFrame([
         {"source": s, "country": c, "iso3c": iso, "item": it, "unit": u,
          "indicator": ind, "year": y, "period": p}
@@ -257,9 +261,12 @@ def _check_offline_probes(matchlib, rules, matcher):
     for i, probe in enumerate(OFFLINE_PROBES):
         _, country, _, item, unit, _, year, period, exp_code, exp_hit, note = probe
         row = relabelled.iloc[i]
-        ey = matchlib.eff_year(row["year"], row["period"])
         iso = None if pd.isna(row["iso3c"]) else row["iso3c"]
-        got, _, how = matcher.assign(row["country"], iso, row["source"], int(ey))
+        if pd.isna(row["year"]) and pd.notna(row["period"]):
+            got, _, how = matcher.assign_period(row["country"], iso, row["source"], row["period"])
+        else:
+            ey = matchlib.eff_year(row["year"], row["period"])
+            got, _, how = matcher.assign(row["country"], iso, row["source"], int(ey))
         got_hit = bool(hit.iloc[i])
         when = year if year is not None else period
         if got_hit != exp_hit or got != exp_code:
@@ -324,7 +331,10 @@ def main() -> int:
     span = {}
     with open(POLDB, newline="", encoding="utf-8") as fh:
         for p in csv.DictReader(fh):
-            span[p["polity_code"]] = (int(p["start_year"]), int(p["end_year"]))
+            try:
+                span[p["polity_code"]] = (int(p["start_year"]), int(p["end_year"]))
+            except (KeyError, TypeError, ValueError):
+                continue
     for r in rules:
         key = (r["source"], r["source_label"], r["item"], r["y0"], r["y1"])
         code = r["polity_code"]
@@ -371,7 +381,11 @@ def main() -> int:
                 break
 
     # --- D: ceiling -----------------------------------------------------------------------
-    total = sum(int(r["observed_rows"]) for r in rules if str(r["observed_rows"]).isdigit())
+    total = sum(
+        int(str(r["observed_rows"]).strip())
+        for r in rules
+        if str(r.get("observed_rows") or "").strip().isdigit()
+    )
     print(f"item-scoped label corrections: {len(rules)} rule(s) over {total} row(s) "
           f"(pinned {BASELINE_RULES} / {BASELINE_ROWS})")
     if len(rules) != BASELINE_RULES:
@@ -422,13 +436,22 @@ def main() -> int:
     if os.path.exists(extdata.LAYER_B) and hit is not None:
         for k, r in enumerate(rules):
             key = (r["source"], r["source_label"], r["item"], r["y0"], r["y1"])
-            if per_rule[k] != int(r["observed_rows"]):
+            obs_s = str(r.get("observed_rows") or "").strip()
+            if obs_s.isdigit() and per_rule[k] != int(obs_s):
                 problems.append(f"{key}: selects {per_rule[k]} layer-B row(s), the table records "
                                 f"{r['observed_rows']} -- re-verify against the rebuilt panel")
         moved = lb[hit]
         for k, r in enumerate(rules):
             mine = moved[(moved["source"] == r["source"]) & (moved["country"] == r["source_label"])
                          & (moved["item"] == r["item"])]
+            for col, val in matchlib.label_item_rule_scope(r).items():
+                mine = mine[mine[col] == val]
+            if not mine.empty:
+                periods = mine["period"] if "period" in mine.columns else pd.Series(None, index=mine.index)
+                mine = mine[pd.Series([
+                    matchlib.label_item_rule_covers(r, y, pp)
+                    for y, pp in zip(pd.to_numeric(mine["year"], errors="coerce"), periods)
+                ], index=mine.index, dtype=bool)]
             if mine.empty:
                 continue
             there = lb[(lb["source"] == r["source"]) & (lb["country"] == r["correct_label"])

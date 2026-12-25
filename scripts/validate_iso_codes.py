@@ -105,30 +105,33 @@ def main() -> int:
     valid = ISO3
     live = []
     exempt_used = set()
-    for r in csv.DictReader(open(POLITIES, encoding="utf-8")):
-        if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
-            continue
-        code = r["polity_code"]
-        # Any polity whose span reaches into the ISO era, not only live ones. ISO 3166
-        # was first published in 1974; before that a territory could not have had a code,
-        # so a WHEP-internal key is the only option and flagging it would be noise.
-        #
-        # Live-only was the first scoping and it was too narrow: it passed while
-        # SUD-1956-2011 carried `iso3: SUD`, so a consumer holding SDN with a pre-2011
-        # year reached nothing. The consumer-side Mueller test caught that, not this.
-        end = re.search(r"-(\d{4})$", code)
-        if not end or int(end.group(1)) < 1974:
-            continue
-        iso = (r.get("iso3_code") or "").strip()
-        if iso in ("", "NA"):
-            continue
-        if code.split("-")[0] in AGGREGATE_PREFIXES:
-            continue
-        if code in EXEMPT:
-            if iso not in valid:
-                exempt_used.add(code)
-            continue
-        live.append((code, r.get("polity_name", ""), iso))
+    with open(POLITIES, encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
+                continue
+            code = (r.get("polity_code") or "").strip()
+            # Any polity whose span reaches into the ISO era, not only live ones. ISO 3166
+            # was first published in 1974; before that a territory could not have had a code,
+            # so a WHEP-internal key is the only option and flagging it would be noise.
+            # `end_year` is EXCLUSIVE (`[start_year, end_year)`), so end_year == 1974 covers
+            # through 1973 and never reaches 1974.
+            #
+            # Live-only was the first scoping and it was too narrow: it passed while
+            # SUD-1956-2011 carried `iso3: SUD`, so a consumer holding SDN with a pre-2011
+            # year reached nothing. The consumer-side Mueller test caught that, not this.
+            end = re.search(r"-(\d{4})$", code)
+            if not end or int(end.group(1)) <= 1974:
+                continue
+            iso = (r.get("iso3_code") or "").strip()
+            if iso in ("", "NA"):
+                continue
+            if code.split("-")[0] in AGGREGATE_PREFIXES:
+                continue
+            if code in EXEMPT:
+                if iso not in valid:
+                    exempt_used.add(code)
+                continue
+            live.append((code, r.get("polity_name", ""), iso))
 
     print(f"polities reaching the ISO era and carrying an iso3 value: {len(live)}")
     print(f"exempt (no ISO code available, or defensible): {len(EXEMPT)}")
