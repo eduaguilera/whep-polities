@@ -16,7 +16,7 @@ double the real polity total.)
 |---|---|
 | Polities in the database | 1532 |
 | Polity pages | 1532 |
-| Sources ingested | 53 |
+| Sources ingested | 54 |
 | `status: draft` | 1423 |
 | `status: reviewed` | 59 |
 | `status: superseded` / `retired` | 27 / 23 |
