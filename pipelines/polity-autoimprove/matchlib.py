@@ -9,7 +9,7 @@ alias table, iso family, normalized name, year containment). It does not verify
 that the source's reporting territory equals the polity's territory — that is
 the assertion-verification workflow's job (see README, "assertion").
 """
-import pandas as pd, numpy as np, re, unicodedata, csv, os
+import pandas as pd, numpy as np, re, unicodedata, csv, os, math, numbers
 from collections import defaultdict
 
 # ---------------------------------------------------------------------------
@@ -57,6 +57,31 @@ END_YEAR_EXCLUSIVE = True
 ALIAS_YEAR_END_INCLUSIVE = True
 
 
+def _is_missing(v):
+    """True for None, NaN (float / numpy floating), pd.NA, and pd.NaT."""
+    if v is None or v is pd.NA or v is pd.NaT:
+        return True
+    return isinstance(v, (float, np.floating)) and bool(np.isnan(v))
+
+
+def _coerce_year(v):
+    """Coerce a year scalar to int/float, or None when missing/blank/invalid."""
+    if _is_missing(v) or isinstance(v, bool):
+        return None
+    if isinstance(v, numbers.Integral):
+        return int(v)
+    if isinstance(v, numbers.Real):
+        return float(v)
+    if isinstance(v, str):
+        s = v.strip()
+        if not s:
+            return None
+        if re.fullmatch(r"-?[0-9]+", s):
+            return int(s)
+        return None
+    return None
+
+
 def covers(start, end, year):
     """Does the polity period contain `year`?
 
@@ -64,7 +89,10 @@ def covers(start, end, year):
     `end` is exclusive when END_YEAR_EXCLUSIVE, so a row with end == year has
     ALREADY ENDED and does not cover it.
     """
-    return start <= year < end if END_YEAR_EXCLUSIVE else start <= year <= end
+    s, e, y = _coerce_year(start), _coerce_year(end), _coerce_year(year)
+    if s is None or e is None or y is None:
+        return False
+    return s <= y < e if END_YEAR_EXCLUSIVE else s <= y <= e
 
 
 def alias_covers(y0, y1, year):
@@ -75,11 +103,13 @@ def alias_covers(y0, y1, year):
     year the rule applies to when ALIAS_YEAR_END_INCLUSIVE — the opposite of
     `covers()` above, deliberately, because it is a different field.
     """
-    if year is None or pd.isna(year):
+    y = _coerce_year(year)
+    if y is None:
         return False
-    if y0 is not None and year < y0:
+    lo, hi = _coerce_year(y0), _coerce_year(y1)
+    if lo is not None and y < lo:
         return False
-    if y1 is not None and (year > y1 if ALIAS_YEAR_END_INCLUSIVE else year >= y1):
+    if hi is not None and (y > hi if ALIAS_YEAR_END_INCLUSIVE else y >= hi):
         return False
     return True
 
@@ -107,13 +137,13 @@ def alias_covers(y0, y1, year):
 # a label that carries a qualifier matches a polity name only when the name
 # carries the SAME qualifier (see Matcher.resolve_family).
 def _fold(s):
-    if s is None or (isinstance(s, float) and np.isnan(s)): return ""
+    if _is_missing(s): return ""
     s = str(s).strip().lower()
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
 
 
 def _squash(s):
-    s = re.sub(r"^the\s+", "", s)
+    s = re.sub(r"^\s*the\s+", "", s)
     s = re.sub(r"[^a-z0-9 ]", " ", s)
     return re.sub(r"\s+", " ", s).strip()
 
@@ -134,7 +164,10 @@ def norm(s):
     DROPPED, so "Gambia (to 1919)" answers to "gambia". Never key a source label
     on this: use label_key()."""
     s = _fold(s)
-    s = re.sub(r"\s*\(.*?\)\s*", " ", s)          # drop "(to 1919)" etc.
+    prev = None
+    while prev != s:
+        prev = s
+        s = re.sub(r"\s*\([^()]*\)\s*", " ", s)   # drop "(to 1919)" etc., including nested
     return _squash(s)
 
 
@@ -149,12 +182,27 @@ def label_toks(s):
                      for t in label_key(s).split() if t)
 
 
+_YEAR4_RE = re.compile(r"(?<!\d)[0-9]{4}(?!\d)", re.ASCII)
+
+
 def eff_year(year, period=None):
     """the row's year, or the END year of a period-average label like '1934-1938'."""
-    if pd.notna(year): return year
+    if not _is_missing(year) and not isinstance(year, bool):
+        if isinstance(year, str):
+            y = _yr(year)
+            if y is not None:
+                return y
+            if year.strip():
+                return np.nan
+        else:
+            return year
     if isinstance(period, str):
-        yy = re.findall(r"\d{4}", period)
-        if yy: return int(yy[-1])
+        yy = _YEAR4_RE.findall(period)
+        if len(yy) >= 2:
+            a, b = int(yy[0]), int(yy[-1])
+            return b if a <= b else np.nan
+        if len(yy) == 1:
+            return int(yy[0])
     return np.nan
 
 
@@ -162,7 +210,7 @@ def period_span(period):
     """(first, last) inclusive year bounds of a period-average label like '1934-1938', else None."""
     if not isinstance(period, str):
         return None
-    yy = re.findall(r"\d{4}", period)
+    yy = _YEAR4_RE.findall(period)
     if len(yy) < 2:
         return None
     a, b = int(yy[0]), int(yy[-1])
@@ -185,17 +233,25 @@ def period_straddle(start, end, period):
     convention stays defined in one place (issue #310, #131).
     """
     span = period_span(period)
-    if span is None:
+    s, e = _coerce_year(start), _coerce_year(end)
+    if span is None or s is None or e is None:
         return (0, 0)
     first, last = span
-    before = sum(1 for y in range(first, last + 1) if y < start)
-    after = sum(1 for y in range(first, last + 1) if y >= start and not covers(start, end, y))
+    before = sum(1 for y in range(first, last + 1) if y < s)
+    after = sum(1 for y in range(first, last + 1) if y >= s and not covers(s, e, y))
     return (before, after)
 
 
 def _yr(v):
-    v = str(v or "").strip()
-    return int(v) if v.lstrip("-").isdigit() else None
+    if _is_missing(v) or isinstance(v, bool):
+        return None
+    if isinstance(v, numbers.Integral):
+        return int(v)
+    if isinstance(v, numbers.Real):
+        f = float(v)
+        return int(f) if math.isfinite(f) and f.is_integer() else None
+    s = str(v).strip()
+    return int(s) if re.fullmatch(r"-?[0-9]+", s) else None
 
 
 # ---------------------------------------------------------------------------
@@ -269,13 +325,15 @@ def load_label_item_corrections(path):
     """
     if not path or not os.path.exists(path):
         raise FileNotFoundError(f"tracked label/item correction table missing: {path}")
-    with open(path, newline="", encoding="utf-8") as fh:
+    with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         if tuple(reader.fieldnames or ()) != LABEL_ITEM_CORRECTION_COLUMNS:
             raise ValueError(f"{path}: header {reader.fieldnames} != "
                              f"{list(LABEL_ITEM_CORRECTION_COLUMNS)}")
         rules = []
         for i, r in enumerate(reader, start=2):
+            if None in r or any(v is None for v in r.values()):
+                raise ValueError(f"{path}:{i}: malformed CSV row (column count mismatch)")
             for col in ("source", "source_label", "item", "correct_label", "polity_code"):
                 if not (r.get(col) or "").strip():
                     raise ValueError(f"{path}:{i}: empty `{col}`")
@@ -311,20 +369,16 @@ def label_item_scopes_disjoint(a, b):
 
 def _period_bounds(period):
     """(first, last) of a period label like '1934-1938', else None."""
-    if not isinstance(period, str):
-        return None
-    yy = re.findall(r"\d{4}", period)
-    if len(yy) < 2:
-        return None
-    return int(yy[0]), int(yy[-1])
+    return period_span(period)
 
 
 def label_item_rule_covers(ru, year, period=None):
     """Does rule `ru`'s year range take this row? A dated row: its year is in range. A
     period-average row (no year): BOTH ends of its period are in range. The one reading of
     it, shared by the matcher, validate_label_item_corrections.py and validate_stated_areas.py."""
-    if year is not None and not pd.isna(year):
-        return alias_covers(ru["y0"], ru["y1"], int(year))
+    if not _is_missing(year) and not (isinstance(year, str) and not year.strip()):
+        y = _yr(year)
+        return y is not None and alias_covers(ru["y0"], ru["y1"], y)
     b = _period_bounds(period)
     return b is not None and alias_covers(ru["y0"], ru["y1"], b[0]) \
         and alias_covers(ru["y0"], ru["y1"], b[1])
@@ -338,7 +392,8 @@ def label_item_correction(rules, source, label, item, year, period=None, unit=No
     `unit` / `indicator` are the row's own values. A rule scoped on one of them is decided by
     it, so a caller that does not pass it for a key such a rule covers gets a ValueError rather
     than a silent miss, which would leave the row on the territory the rule moves it off."""
-    if (year is None or pd.isna(year)) and _period_bounds(period) is None:
+    year_missing = _is_missing(year) or (isinstance(year, str) and not year.strip())
+    if year_missing and _period_bounds(period) is None:
         return None
     row_scope = {"unit": unit, "indicator": indicator}
     hit = []
@@ -351,7 +406,7 @@ def label_item_correction(rules, source, label, item, year, period=None, unit=No
         if missing:
             raise ValueError(f"label/item correction for {(source, label, item)} is scoped on "
                              f"{missing}; pass the row's value to decide it")
-        if all(row_scope[c] == v for c, v in scope.items()):
+        if all((not _is_missing(row_scope[c])) and row_scope[c] == v for c, v in scope.items()):
             hit.append(ru)
     if len(hit) > 1:
         raise ValueError(f"overlapping label/item corrections for {(source, label, item, year)}")
@@ -373,7 +428,7 @@ def apply_label_item_corrections(df, rules, label_col="country", iso_col="iso3c"
     orig = df[label_col]
     years = pd.to_numeric(out["year"], errors="coerce")
     periods = out["period"] if "period" in out.columns else pd.Series(None, index=out.index)
-    hit_any = pd.Series(False, index=out.index)
+    hit_any = pd.Series(False, index=out.index, dtype=bool)
     per_rule = {}
     for k, ru in enumerate(rules):
         key = ((out["source"] == ru["source"]) & (orig == ru["source_label"])
@@ -385,7 +440,8 @@ def apply_label_item_corrections(df, rules, label_col="country", iso_col="iso3c"
                 raise ValueError(f"label/item correction rule {k} is scoped on `{col}`, which "
                                  "the frame does not carry")
             key &= out[col] == val
-        m = pd.Series(False, index=out.index)
+        key = key.fillna(False).astype(bool)
+        m = pd.Series(False, index=out.index, dtype=bool)
         if key.any():
             m.loc[key] = [label_item_rule_covers(ru, y, p)
                           for y, p in zip(years[key], periods[key])]
@@ -444,17 +500,22 @@ def load_value_scale_corrections(path):
     factor (68x, 9.88x) typed here would publish a guess as a correction."""
     if not path or not os.path.exists(path):
         raise FileNotFoundError(f"tracked value-scale correction table missing: {path}")
-    with open(path, newline="", encoding="utf-8") as fh:
+    with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         if tuple(reader.fieldnames or ()) != VALUE_SCALE_CORRECTION_COLUMNS:
             raise ValueError(f"{path}: header {reader.fieldnames} != "
                              f"{list(VALUE_SCALE_CORRECTION_COLUMNS)}")
         rules = []
         for i, r in enumerate(reader, start=2):
+            if None in r or any(v is None for v in r.values()):
+                raise ValueError(f"{path}:{i}: malformed CSV row (column count mismatch)")
             for col in ("source", "item", "unit", "divisor", "observed_rows", "issue", "evidence",
                         "volume"):
                 if not (r.get(col) or "").strip():
                     raise ValueError(f"{path}:{i}: empty `{col}`")
+            obs = r["observed_rows"].strip()
+            if not (obs.isascii() and obs.isdigit()) or int(obs) <= 0:
+                raise ValueError(f"{path}:{i}: observed_rows {obs!r} is not a positive count")
             y0, y1 = _yr(r.get("year_start")), _yr(r.get("year_end"))
             if y0 is None or y1 is None or y0 > y1:
                 raise ValueError(f"{path}:{i}: year range must be bounded and ordered, "
@@ -480,17 +541,20 @@ def value_scale_divisors(df, rules, label_col="country"):
     -- the exemptions and the `labels` scope name source labels, not the corrected ones. Two rules
     hitting one row raise, because file order must never decide a factor."""
     years = pd.to_numeric(df["year"], errors="coerce")
+    int_year = years.notna() & np.isfinite(years.astype(float)) & (years.astype(float) % 1 == 0)
     div = pd.Series(1.0, index=df.index)
-    hit_any = pd.Series(False, index=df.index)
+    hit_any = pd.Series(False, index=df.index, dtype=bool)
     per_rule = {}
     for k, ru in enumerate(rules):
+        hi_ok = (years <= ru["y1"]) if ALIAS_YEAR_END_INCLUSIVE else (years < ru["y1"])
         m = ((df["source"] == ru["source"]) & (df["item"] == ru["item"])
-             & (df["unit"] == ru["unit"]) & years.notna()
-             & (years >= ru["y0"]) & (years <= ru["y1"]))
+             & (df["unit"] == ru["unit"]) & int_year
+             & (years >= ru["y0"]) & hi_ok)
         if ru["exempt"]:
             m &= ~df[label_col].isin(ru["exempt"])
         if ru.get("labels"):
             m &= df[label_col].isin(ru["labels"])
+        m = m.fillna(False).astype(bool)
         if (m & hit_any).any():
             raise ValueError(f"value-scale correction rule {k} overlaps an earlier rule")
         div.loc[m] = float(ru["div"])
@@ -535,18 +599,25 @@ VERDICT_GRID = {"coarse_1000": 1000.0, "coarse_100": 100.0}
 def load_value_precision(path):
     """{(source, unit): {era: verdict}} from state/source_value_precision.csv ({} if absent)."""
     out = {}
-    if not os.path.exists(path):
+    if not path or not os.path.exists(path):
         return out
-    with open(path, newline="") as fh:
-        for r in csv.DictReader(fh):
+    required = ("source", "unit", "era", "verdict")
+    with open(path, newline="", encoding="utf-8-sig") as fh:
+        reader = csv.DictReader(fh)
+        fieldnames = tuple(reader.fieldnames or ())
+        missing = [c for c in required if c not in fieldnames]
+        if missing:
+            raise ValueError(f"{path}: missing required column(s) {missing} "
+                             f"(present: {list(fieldnames)})")
+        for r in reader:
             out.setdefault((r["source"], r["unit"]), {})[r["era"]] = r["verdict"]
     return out
 
 
 def _era_cut(eras):
     """The year an era table splits at ('pre-1934' / '1934+'), or None for an `all`-only source."""
-    for e in eras:
-        m = re.fullmatch(r"(\d{4})\+", e)
+    for e in sorted(str(x) for x in eras):
+        m = re.fullmatch(r"([0-9]{4})\+", e)
         if m:
             return int(m.group(1))
     return None
@@ -554,14 +625,15 @@ def _era_cut(eras):
 
 def row_grid_exponent(values):
     """Per value: the largest k in [GRID_EXP_MIN, GRID_EXP_MAX] with value an integer multiple of
-    10^k (float NaN for NaN / zero values, which sit on every grid and so carry no information)."""
+    10^k (float NaN for NaN / zero / infinite values, which carry no grid information)."""
     v = pd.to_numeric(pd.Series(values), errors="coerce").astype(float)
-    a = v.abs().where(v.notna() & (v != 0))
+    a = v.abs().where(np.isfinite(v) & (v != 0))
     exp = pd.Series(np.nan, index=v.index)
     exp[a.notna()] = GRID_EXP_MIN            # finer than the floor still reads as the floor
     for k in range(GRID_EXP_MIN, GRID_EXP_MAX + 1):
         r = a / (10.0 ** k)
-        ok = ((r - r.round()).abs() <= 1e-9 * np.maximum(1.0, r)) & a.notna()
+        rnd = r.round()
+        ok = (rnd >= 1.0) & ((r - rnd).abs() <= 1e-9 * np.maximum(1.0, r)) & a.notna()
         exp[ok] = k
     return exp
 
@@ -635,17 +707,19 @@ def load_item_withholds(path):
     must not be read as "withhold nothing"."""
     if not path or not os.path.exists(path):
         raise FileNotFoundError(f"tracked item-withhold table missing: {path}")
-    with open(path, newline="", encoding="utf-8") as fh:
+    with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         if tuple(reader.fieldnames or ()) != ITEM_WITHHOLD_COLUMNS:
             raise ValueError(f"{path}: header {reader.fieldnames} != {list(ITEM_WITHHOLD_COLUMNS)}")
         rules, seen = [], set()
         for i, r in enumerate(reader, start=2):
+            if None in r or any(v is None for v in r.values()):
+                raise ValueError(f"{path}:{i}: malformed CSV row (column count mismatch)")
             for col in ITEM_WITHHOLD_COLUMNS:
                 if not (r.get(col) or "").strip():
                     raise ValueError(f"{path}:{i}: empty `{col}`")
             n = r["observed_rows"].strip()
-            if not n.isdigit() or int(n) <= 0:
+            if not (n.isascii() and n.isdigit()) or int(n) <= 0:
                 raise ValueError(f"{path}:{i}: observed_rows {n!r} is not a positive count")
             key = (r["source"], r["item"], r["unit"])
             if key in seen:
@@ -660,10 +734,11 @@ def item_withheld(df, rules):
 
     Keyed on (source, item, unit) as layer B prints them, dated AND period rows alike: the defect is
     the item's identity, which does not depend on whether a row carries a year."""
-    flag = pd.Series(False, index=df.index)
+    flag = pd.Series(False, index=df.index, dtype=bool)
     per_rule = {}
     for k, ru in enumerate(rules):
-        m = (df["source"] == ru["source"]) & (df["item"] == ru["item"]) & (df["unit"] == ru["unit"])
+        m = ((df["source"] == ru["source"]) & (df["item"] == ru["item"])
+             & (df["unit"] == ru["unit"])).fillna(False).astype(bool)
         flag |= m
         per_rule[k] = int(m.sum())
     return flag, per_rule
@@ -703,17 +778,22 @@ def load_value_null_corrections(path):
     unknown evidence rule, a `scan_no_figure` row without a non-figure glyph, or a repeated cell."""
     if not path or not os.path.exists(path):
         raise FileNotFoundError(f"tracked value-null correction table missing: {path}")
-    with open(path, newline="", encoding="utf-8") as fh:
+    with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         if tuple(reader.fieldnames or ()) != VALUE_NULL_CORRECTION_COLUMNS:
             raise ValueError(f"{path}: header {reader.fieldnames} != "
                              f"{list(VALUE_NULL_CORRECTION_COLUMNS)}")
         rules, seen = [], set()
         for i, r in enumerate(reader, start=2):
+            if None in r or any(v is None for v in r.values()):
+                raise ValueError(f"{path}:{i}: malformed CSV row (column count mismatch)")
             for col in ("source", "source_label", "item", "unit", "year", "printed_value",
                         "evidence_rule", "evidence_ref", "observed_rows", "issue", "evidence"):
                 if not (r.get(col) or "").strip():
                     raise ValueError(f"{path}:{i}: empty `{col}`")
+            obs = r["observed_rows"].strip()
+            if not (obs.isascii() and obs.isdigit()) or int(obs) <= 0:
+                raise ValueError(f"{path}:{i}: observed_rows {obs!r} is not a positive count")
             y = _yr(r["year"])
             if y is None:
                 raise ValueError(f"{path}:{i}: year {r['year']!r} is not a single year (DATED rows only)")
@@ -721,6 +801,8 @@ def load_value_null_corrections(path):
                 pv = float(r["printed_value"])
             except ValueError:
                 raise ValueError(f"{path}:{i}: printed_value {r['printed_value']!r} is not a number")
+            if not math.isfinite(pv):
+                raise ValueError(f"{path}:{i}: printed_value {r['printed_value']!r} is not finite")
             if r["evidence_rule"] not in VALUE_NULL_EVIDENCE_RULES:
                 raise ValueError(f"{path}:{i}: evidence_rule {r['evidence_rule']!r} not in "
                                  f"{VALUE_NULL_EVIDENCE_RULES}")
@@ -756,9 +838,13 @@ def value_null_mask(df, rules, label_col="country"):
         m = m.fillna(False).astype(bool)
         off = m & (vals != ru["pv"]).fillna(True).astype(bool)
         if off.any():
+            sample = sorted(
+                vals[off].unique().tolist(),
+                key=lambda x: (pd.isna(x), 0 if pd.isna(x) else x),
+            )[:3]
             raise ValueError(f"value-null correction {ru['key']} matches {int(off.sum())} row(s) whose "
                              f"value is not the printed {ru['printed_value']} "
-                             f"({sorted(vals[off].unique().tolist())[:3]}) -- re-adjudicate the cell")
+                             f"({sample}) -- re-adjudicate the cell")
         mask |= m
         per_rule[k] = int(m.sum())
     return mask, per_rule
@@ -780,15 +866,21 @@ class Matcher:
 
     def __init__(self, polities_csv, applied_aliases_csv=None, common_names_csv=None,
                  verbose=True, dead_status=DEAD_STATUS):
-        pol = pd.read_csv(polities_csv)   # source of truth: the repo polities database
+        pol = pd.read_csv(polities_csv, encoding="utf-8-sig")   # source of truth: the repo polities database
+        req_pol = ("polity_code", "polity_name", "iso3_code", "start_year", "end_year", "polity_type")
+        missing_pol = [c for c in req_pol if c not in pol.columns]
+        if missing_pol:
+            raise ValueError(f"{polities_csv}: missing required column(s) {missing_pol}")
         pol["base"] = pol["polity_name"].map(norm)
         pol["s"] = pd.to_numeric(pol["start_year"], errors="coerce")
         pol["e"] = pd.to_numeric(pol["end_year"],   errors="coerce")
         self.pol = pol                    # full table (metadata lookups)
         status = pol.get("wiki_status")
         self.dead_codes = set() if status is None else \
-            set(pol.loc[status.isin(dead_status), "polity_code"])
-        live = pol[~pol["polity_code"].isin(self.dead_codes)]
+            set(pol.loc[status.fillna("").astype(str).str.strip().isin(dead_status), "polity_code"])
+        live = pol[pol["polity_code"].notna()
+                   & (pol["polity_code"].astype(str).str.strip() != "")
+                   & ~pol["polity_code"].isin(self.dead_codes)]
         self.valid_codes = set(live["polity_code"])   # matchable codes only
 
         self.iso_fam, self.name_fam, self.tok_fam = defaultdict(list), defaultdict(list), defaultdict(list)
@@ -800,10 +892,13 @@ class Matcher:
             rec = (p.polity_code, p.polity_name, p.iso3_code, p.s, p.e, p.polity_type)
             if isinstance(p.iso3_code, str) and p.iso3_code.strip():
                 self.iso_fam[p.iso3_code.strip().upper()].append(rec)
-            self.name_fam[p.base].append(rec)
+            if p.base:
+                self.name_fam[p.base].append(rec)
             t = toks(p.polity_name)
             if t: self.tok_fam[t].append(rec)
-            self.name_full[label_key(p.polity_name)].append(rec)
+            nf = label_key(p.polity_name)
+            if nf:
+                self.name_full[nf].append(rec)
             t = label_toks(p.polity_name)
             if t: self.tok_full[t].append(rec)
         self.code_row = {p.polity_code: (p.polity_code, p.polity_name, p.iso3_code, p.s, p.e, p.polity_type)
@@ -820,7 +915,10 @@ class Matcher:
         # label, exact-with-qualifier (alias_full) for a qualified one.
         self.alias, self.alias_full = {}, {}
         if common_names_csv and os.path.exists(common_names_csv):
-            cn = pd.read_csv(common_names_csv)
+            cn = pd.read_csv(common_names_csv, encoding="utf-8-sig")
+            missing_cn = [c for c in ("original_name", "common_name") if c not in cn.columns]
+            if missing_cn:
+                raise ValueError(f"{common_names_csv}: missing required column(s) {missing_cn}")
             for _, r in cn.iterrows():
                 o, c = norm(r["original_name"]), norm(r["common_name"])
                 if o and c: self.alias.setdefault(o, c)
@@ -839,29 +937,39 @@ class Matcher:
         # every row of the label. Skipped and counted, not silently dropped.
         self.indicator_scoped_rules = 0
         if applied_aliases_csv and os.path.exists(applied_aliases_csv):
-            for r in csv.DictReader(open(applied_aliases_csv)):
-                if (r.get("indicator") or "").strip():
-                    self.indicator_scoped_rules += 1
-                    continue
-                tc = (r.get("polity_code") or "").strip()
-                if tc in self.dead_codes:
-                    # the alias itself is stale: let the label fall through to
-                    # family resolution (which now sees only live polities)
-                    self.stale_alias_targets[tc] += 1
-                    continue
-                if tc not in self.code_row: continue
-                self.override_rules.append({
-                    "n": label_key(r["source_label"]),   # qualifiers are identity
-                    "src": (r.get("source") or "").strip() or None,
-                    "y0": _yr(r.get("year_start")), "y1": _yr(r.get("year_end")),
-                    "code": tc,
-                    # '' (observed) or 'back_cast'; see assign()
-                    "disp": (r.get("disposition") or "").strip()})
+            with open(applied_aliases_csv, newline="", encoding="utf-8-sig") as fh:
+                reader = csv.DictReader(fh)
+                missing_ali = [c for c in ("source_label", "polity_code")
+                               if c not in (reader.fieldnames or ())]
+                if missing_ali:
+                    raise ValueError(f"{applied_aliases_csv}: missing required column(s) {missing_ali}")
+                for r in reader:
+                    if (r.get("indicator") or "").strip():
+                        self.indicator_scoped_rules += 1
+                        continue
+                    tc = (r.get("polity_code") or "").strip()
+                    if tc in self.dead_codes:
+                        # the alias itself is stale: let the label fall through to
+                        # family resolution (which now sees only live polities)
+                        self.stale_alias_targets[tc] += 1
+                        continue
+                    if tc not in self.code_row: continue
+                    lbl = label_key(r["source_label"])
+                    if not lbl: continue
+                    self.override_rules.append({
+                        "n": lbl,   # qualifiers are identity
+                        "src": (r.get("source") or "").strip() or None,
+                        "y0": _yr(r.get("year_start")), "y1": _yr(r.get("year_end")),
+                        "code": tc,
+                        # '' (observed) or 'back_cast'; see assign()
+                        "disp": (r.get("disposition") or "").strip()})
         # Blanket means NEITHER bound, for the same reason match_alias below does:
         # keying on `y0` alone classified a rule bounded only above as blanket.
-        self.blanket_override = {ru["n"]: ru["code"] for ru in self.override_rules
-                                 if ru["y0"] is None and ru["y1"] is None
-                                 and ru["src"] is None}
+        # First rule wins (setdefault), matching match_alias_rule's tie-break order.
+        self.blanket_override = {}
+        for ru in self.override_rules:
+            if ru["y0"] is None and ru["y1"] is None and ru["src"] is None:
+                self.blanket_override.setdefault(ru["n"], ru["code"])
         # AMBIGUITY GUARD: match_alias breaks ties by file order (`if s > score`
         # keeps the first rule at a given specificity). Two rules with the SAME
         # specificity, overlapping years and DIFFERENT targets therefore resolve
@@ -941,7 +1049,11 @@ class Matcher:
         two components of one repository read the same field differently, and
         the gate's reasoning is the one worth keeping.
         """
-        n = label_key(name); src = (source or "")
+        n = label_key(name)
+        if not n:
+            return None
+        src = "" if _is_missing(source) else str(source)
+        year = _coerce_year(year)
         best, best_rank = None, None
         for ru in self.override_rules:
             if ru["n"] != n: continue
@@ -989,7 +1101,9 @@ class Matcher:
             data onto it. Czechoslovakia 1918 is likewise held back because the
             row starting there is typed `aggregate`.
         """
-        if pd.isna(year): return None, "no_year"
+        year = _coerce_year(year)
+        if year is None: return None, "no_year"
+        if not fam: return None, "year_uncovered"
         cands = [r for r in fam if not pd.isna(r[3]) and not pd.isna(r[4]) and r[3] <= year <= r[4]]
         if not cands: return None, "year_uncovered"
         rank = lambda r: 0 if r[5] == "national" else 1
@@ -1008,7 +1122,8 @@ class Matcher:
     def fam_for_code(self, code):
         rec = self.code_row[code]; iso = rec[2]
         if isinstance(iso, str) and iso.strip().upper() in self.iso_fam: return self.iso_fam[iso.strip().upper()]
-        if rec[1] and norm(rec[1]) in self.name_fam: return self.name_fam[norm(rec[1])]
+        bn = norm(rec[1])
+        if bn and bn in self.name_fam: return self.name_fam[bn]
         return [rec]
 
     def resolve_family(self, name, iso):
@@ -1023,10 +1138,12 @@ class Matcher:
         unaffected: label_key and norm agree on it, and it still reaches a polity
         whose name carries a qualifier ("Gambia (to 1919)")."""
         n = label_key(name)
-        if n in self.blanket_override:                       # year/source-independent applied alias
+        if n and n in self.blanket_override:                 # year/source-independent applied alias
             return self.fam_for_code(self.blanket_override[n]), "applied_alias"
         if isinstance(iso, str) and iso.strip().upper() in self.iso_fam:
             return self.iso_fam[iso.strip().upper()], "iso"
+        if not n:
+            return None, "none"
         if has_qualifier(name):
             if n in self.name_full: return self.name_full[n], "name"
             t = label_toks(name)
@@ -1049,6 +1166,7 @@ class Matcher:
         """full per-row resolution: (candidate_code|None, status, how).
         Same decision order as 01's assign(): year/source-conditional alias first,
         then cached family + year containment."""
+        year = _coerce_year(year)
         alias_rule = self.match_alias_rule(name, source, year)
         ac = alias_rule["code"] if alias_rule else None
         if ac:
@@ -1112,7 +1230,7 @@ class Matcher:
             # representative — fall back to year-containment within the family
             rec, st = self.pick_by_year(self.fam_for_code(ac), year)
             if rec is not None: return (rec[0], "matched", "applied_alias")
-        key = (name, iso if isinstance(iso, str) else None)
+        key = (None if _is_missing(name) else name, iso if isinstance(iso, str) else None)
         if fam_cache is not None and key in fam_cache:
             fam, how = fam_cache[key]
         else:
