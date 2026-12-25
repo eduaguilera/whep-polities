@@ -919,7 +919,7 @@ def test_no_function_reads_a_name_it_never_defines():
     """
     import ast, builtins
 
-    for mod in ("harness.py", "runner.py", "repair.py"):
+    for mod in ("harness.py", "runner.py", "repair.py", "derive_aliases.py"):
         src = (HERE / mod).read_text(encoding="utf-8")
         tree = ast.parse(src)
         # MODULE LEVEL MEANS MODULE LEVEL. This used to be `for x in tree.body for n in
@@ -1655,6 +1655,942 @@ def test_derive_blocks_an_unroutable_segment_the_units_own_polities_account_for(
     assert "unroutable_owned" in derive.BLOCKING
 
 
+# ---------------------------------------------------------------------------
+# Mechanical audit regressions (runner, repair, derive_aliases, harness)
+# ---------------------------------------------------------------------------
+
+def _minimal_schema(path: Path) -> Path:
+    schema = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["ok"],
+        "additionalProperties": False,
+        "properties": {"ok": {"type": "boolean"}},
+    }
+    path.write_text(json.dumps(schema), encoding="utf-8")
+    return path
+
+
+def _fake_page(code: str, name: str, *, ptype: str = "subnational",
+               start: int = 1833, end: int = 2025,
+               psrc: str = "none", fid: str | None = None,
+               pstatus: str = "unassigned",
+               container: list[dict] | None = None) -> dict:
+    return {
+        "polity_code": code,
+        "frontmatter": {
+            "polity_name": name,
+            "start_year": start,
+            "end_year": end,
+            "type": ptype,
+            "iso3": code.split("-")[0],
+            "continent": "Europe",
+            "polygon_source": psrc,
+            "polygon_feature_id": fid,
+            "polygon_status": pstatus,
+            "predecessor": [],
+            "successor": [],
+            "container": container or [],
+        },
+        "summary": "S" * 310,
+        "why_this_entry_exists": "W" * 260,
+        "territorial_extent": "T" * 310,
+        "predecessors_and_successors": "P" * 90,
+        "sourced_claims": ["C" * 50, "D" * 50],
+        "decisions": [{"anchor": "d-span-basis", "title": "Span choice", "body": "B" * 130}],
+        "open_questions": [{"anchor": "oq-boundary", "title": "Boundary check", "body": "Q" * 130}],
+        "area_km2_measured": None,
+    }
+
+
+def test_runner_tracks_throttle_and_schema_retries_separately():
+    """BUG: ClaudeRunner.call() lumped throttle and schema retry limits into one range(), so
+    max_schema_retries=0 still ran max_throttle_retries+1 attempts on invalid JSON, and
+    max_throttle_retries=0 still slept and retried on throttle (including sleeping after the last
+    failed attempt)."""
+    import tempfile
+    from unittest import mock
+
+    class _FakeProc:
+        def __init__(self, out_fh, err_fh, stdout_text: str, stderr_text: str, rc: int = 1):
+            self.returncode = rc
+            self.pid = 999999
+            self.stdin = None
+            out_fh.write(stdout_text)
+            out_fh.flush()
+            err_fh.write(stderr_text)
+            err_fh.flush()
+
+        def communicate(self, prompt, timeout=None):
+            return ("", "")
+
+        def poll(self):
+            return self.returncode
+
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        sp = _minimal_schema(tmp / "s.json")
+
+        # 1) max_schema_retries=0 with max_throttle_retries=2 must stop after 1 bad-schema attempt
+        calls_bad = []
+
+        def popen_bad(cmd, stdin=None, stdout=None, stderr=None, **kw):
+            calls_bad.append(cmd)
+            return _FakeProc(stdout, stderr, "not json", "validation error", rc=1)
+
+        r1 = runner.ClaudeRunner(run_dir=tmp / "r1", max_throttle_retries=2,
+                                 max_schema_retries=0, throttle_backoff_seconds=1.0)
+        with mock.patch.object(runner.subprocess, "Popen", side_effect=popen_bad), \
+                mock.patch.object(runner.time, "sleep") as slp:
+            res1 = r1.call("job-bad", "prompt", sp)
+        assert not res1.ok
+        assert len(calls_bad) == 1, f"expected 1 attempt with max_schema_retries=0, got {len(calls_bad)}"
+        assert slp.call_count == 0
+
+        # 2) max_throttle_retries=1 with max_schema_retries=2 must retry throttle once and NOT
+        # sleep after the final failed attempt
+        calls_thr = []
+
+        def popen_thr(cmd, stdin=None, stdout=None, stderr=None, **kw):
+            calls_thr.append(cmd)
+            return _FakeProc(stdout, stderr, "", "HTTP 429 Too Many Requests", rc=1)
+
+        r2 = runner.ClaudeRunner(run_dir=tmp / "r2", max_throttle_retries=1,
+                                 max_schema_retries=2, throttle_backoff_seconds=2.0)
+        with mock.patch.object(runner.subprocess, "Popen", side_effect=popen_thr), \
+                mock.patch.object(runner.time, "sleep") as slp2:
+            res2 = r2.call("job-thr", "prompt", sp)
+        assert not res2.ok and res2.error == "throttled"
+        assert len(calls_thr) == 2, f"expected 2 attempts with max_throttle_retries=1, got {len(calls_thr)}"
+        assert slp2.call_count == 1, f"must sleep only before actual retries, slept {slp2.call_count}x"
+
+
+def test_runner_does_not_serve_stale_result_after_failed_refresh():
+    """BUG: a failed --refresh wrote meta.json with ok=False and the same fingerprint while
+    leaving the old result.json on disk; the next non-refresh call never checked meta['ok'] and
+    returned the stale pre-refresh result as a cache hit. Non-dict meta.json also crashed."""
+    import tempfile
+    from unittest import mock
+
+    class _FakeProc:
+        def __init__(self, out_fh, err_fh, stdout_text: str, stderr_text: str, rc: int):
+            self.returncode = rc
+            self.pid = 999999
+            self.stdin = None
+            out_fh.write(stdout_text)
+            out_fh.flush()
+            err_fh.write(stderr_text)
+            err_fh.flush()
+
+        def communicate(self, prompt, timeout=None):
+            return ("", "")
+
+        def poll(self):
+            return self.returncode
+
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        sp = _minimal_schema(tmp / "s.json")
+        r = runner.ClaudeRunner(run_dir=tmp, max_throttle_retries=0, max_schema_retries=0)
+
+        # Initial valid run
+        with mock.patch.object(
+            runner.subprocess, "Popen",
+            side_effect=lambda cmd, stdout=None, stderr=None, **kw: _FakeProc(
+                stdout, stderr, json.dumps({"ok": True}), "", 0)):
+            first = r.call("job1", "prompt", sp)
+        assert first.ok and first.result == {"ok": True}
+
+        # Failed refresh on the same prompt/fingerprint
+        with mock.patch.object(
+            runner.subprocess, "Popen",
+            side_effect=lambda cmd, stdout=None, stderr=None, **kw: _FakeProc(
+                stdout, stderr, "You've hit your session limit · resets 4pm", "", 1)):
+            failed_ref = r.call("job1", "prompt", sp, refresh=True)
+        assert not failed_ref.ok
+
+        # Subsequent non-refresh call must NOT serve stale result from before the failed refresh
+        rerun_called = []
+
+        def popen_second(cmd, stdout=None, stderr=None, **kw):
+            rerun_called.append(True)
+            return _FakeProc(stdout, stderr, json.dumps({"ok": False}), "", 0)
+
+        with mock.patch.object(runner.subprocess, "Popen", side_effect=popen_second):
+            after = r.call("job1", "prompt", sp, refresh=False)
+        assert rerun_called, "cache served a stale result after a failed refresh"
+        assert after.ok and after.result == {"ok": False} and not after.cached
+
+        # Non-dict meta.json must not crash with AttributeError
+        (tmp / "agents" / "job1" / "meta.json").write_text("null", encoding="utf-8")
+        with mock.patch.object(runner.subprocess, "Popen", side_effect=popen_second):
+            recovered = r.call("job1", "prompt", sp, refresh=False)
+        assert recovered.ok
+
+
+def test_runner_rejects_path_traversal_in_job_name():
+    """BUG: ClaudeRunner.call() joined job directly onto run_dir/'agents', allowing '../escape'
+    or absolute '/...' paths to write outside the run directory."""
+    import tempfile
+    from unittest import mock
+
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        sp = _minimal_schema(tmp / "s.json")
+        r = runner.ClaudeRunner(run_dir=tmp / "runs")
+        with mock.patch.object(runner.subprocess, "Popen",
+                               side_effect=AssertionError("must reject before spawning")):
+            for bad_job in ("", ".", "..", "../escape", "a/b", str(tmp / "abs-escape")):
+                raised = False
+                try:
+                    r.call(bad_job, "prompt", sp)
+                except ValueError:
+                    raised = True
+                assert raised, f"unsafe job name {bad_job!r} was not rejected with ValueError"
+        assert not (tmp / "escape").exists()
+        assert not (tmp / "abs-escape").exists()
+
+
+def test_runner_cli_schema_strips_nested_conditionals_without_dropping_property_names():
+    """BUG: cli_schema() stripped CLI_UNSUPPORTED only at the top level, leaving nested
+    anyOf/allOf/if/then inside properties and items for the CLI to reject."""
+    schema = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+            "not": {"type": "string", "allOf": [{"minLength": 1}]},
+            "nested": {
+                "type": "array",
+                "items": {"type": "object", "anyOf": [{"required": ["a"]}],
+                          "properties": {"a": {"type": "string"}}},
+            },
+        },
+        "allOf": [{"required": ["not"]}],
+    }
+    out = runner.cli_schema(schema)
+    assert "$schema" not in out and "allOf" not in out
+    assert "not" in out["properties"], "a JSON property named 'not' must be preserved"
+    assert "allOf" not in out["properties"]["not"], "nested allOf inside property schema must be stripped"
+    assert "anyOf" not in out["properties"]["nested"]["items"], "nested anyOf inside items must be stripped"
+
+
+def test_runner_limit_signal_reads_plain_text_stdout():
+    """BUG: limit_signal() dropped stdout completely on JSONDecodeError, missing plain-text
+    usage-limit messages written to stdout when stderr was empty."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "stdout.txt"
+        p.write_text("You've hit your session limit · resets 5:15pm (UTC)\n", encoding="utf-8")
+        got = runner.limit_signal(p, "")
+        assert got and "usage limit reached" in got and "5:15pm (UTC)" in got, got
+
+
+def test_repair_run_gates_detail_splits_stdout_stderr_and_matches_exact_codes():
+    """BUG: run_gates_detail() concatenated stdout+stderr with no newline (gluing the first
+    stderr FAIL line onto stdout), used substring `c in s` (matching empty codes and superstrings),
+    and hardcoded 'python3' instead of sys.executable."""
+    from types import SimpleNamespace
+    from unittest import mock
+
+    seen_cmds = []
+
+    def fake_run(cmd, **kw):
+        seen_cmds.append(cmd)
+        return SimpleNamespace(
+            returncode=1,
+            stdout="summary line without trailing newline",
+            stderr="FAIL: ESP-1-1833-2025 bad span\n  A: X-ESP-1-1833-2025 -> missing\n",
+        )
+
+    with mock.patch.object(repair, "PAGE_GATES", ("scripts/validate_polity_containment.py",)), \
+            mock.patch.object(repair.subprocess, "run", side_effect=fake_run):
+        fails_exact, red = repair.run_gates_detail(codes=("ESP-1-1833-2025",))
+        fails_empty, _ = repair.run_gates_detail(codes=("",))
+
+    assert seen_cmds and seen_cmds[0][0] == sys.executable, f"used {seen_cmds[0][0]!r}, not sys.executable"
+    assert red == ["validate_polity_containment.py"]
+    lines = [f.line for f in fails_exact]
+    assert any("FAIL: ESP-1-1833-2025" in ln for ln in lines), f"stdout+stderr glue dropped FAIL line: {lines}"
+    assert not any("X-ESP-1-1833-2025" in ln for ln in lines), f"substring matched wrong polity code: {lines}"
+    assert not fails_empty, f"empty code string matched failures: {fails_empty}"
+
+
+def test_repair_mechanical_fixes_checks_subprocess_exit_code():
+    """BUG: mechanical_fixes() never checked subprocess.run().returncode, reporting 'rebuilt site/'
+    and 'regenerated derived tables' even when the scripts exited non-zero."""
+    from types import SimpleNamespace
+    from unittest import mock
+
+    seen_cmds = []
+
+    def fake_fail(cmd, **kw):
+        seen_cmds.append(cmd)
+        return SimpleNamespace(returncode=1, stdout="", stderr="boom")
+
+    fails = [
+        repair.Failure("g.py", "site stale", "MECHANICAL", "rebuild the site"),
+        repair.Failure("g.py", "table stale", "MECHANICAL", "regenerate the derived table"),
+    ]
+    with mock.patch.object(repair.subprocess, "run", side_effect=fake_fail):
+        done = repair.mechanical_fixes(fails)
+    assert done == [], f"failed commands must not be reported as done: {done}"
+    py_cmds = [c for c in seen_cmds if c[0] != "bash"]
+    assert py_cmds and all(c[0] == sys.executable for c in py_cmds), py_cmds
+
+
+def test_repair_learn_arm_cleans_tmp_and_classify_unknown_arms_handles_short_and_limit():
+    """BUG: learn_arm() used a shared .json.tmp without cleanup on failure; classify_unknown_arms()
+    crashed on 2-element banked entries and kept burning calls after a usage limit."""
+    import tempfile
+    from unittest import mock
+
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        saved = repair.LEARNED_ARMS
+        repair.LEARNED_ARMS = tmp / "gate_arm_kinds.json"
+        try:
+            with mock.patch.object(repair.os, "replace", side_effect=OSError("disk full")):
+                try:
+                    repair.learn_arm("validate_foo.py", "B", "ARITHMETIC", "fix span", "reason")
+                except OSError:
+                    pass
+            assert not list(tmp.glob("*.tmp")), f"leaked temp file: {list(tmp.glob('*.tmp'))}"
+
+            # 2-element banked entry must not crash with ValueError
+            repair.LEARNED_ARMS.write_text(
+                json.dumps({"validate_foo.py|B": ["ARITHMETIC", "fix span"]}), encoding="utf-8")
+            f1 = repair.Failure("validate_foo.py", "B: span bad", "UNKNOWN", "unclassified")
+            f2 = repair.Failure("validate_bar.py", "C: thing 1", "UNKNOWN", "unclassified")
+            f3 = repair.Failure("validate_baz.py", "D: thing 2", "UNKNOWN", "unclassified")
+
+            calls = []
+
+            class _LimitRunner:
+                def call(self, job, prompt, schema):
+                    calls.append(job)
+                    return runner.JobResult(job, False, None, [], "usage limit reached; resets 5pm")
+
+            out = repair.classify_unknown_arms([f1, f2, f3], _LimitRunner())
+            assert out[0].kind == "ARITHMETIC" and out[0].operation == "fix span"
+            assert len(calls) == 1, f"must stop calling runner after usage limit, called {calls}"
+        finally:
+            repair.LEARNED_ARMS = saved
+
+
+def test_derive_write_mode_exits_nonzero_on_unroutable_owned():
+    """BUG: BLOCKING includes unroutable_owned so --check exits 1, but --write forgot
+    unroutable_owned in its exit check and returned 0."""
+    import contextlib
+    import csv as _csv
+    import io as _io
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        led = tmp / "ledger.csv"
+        fields = list(harness.LEDGER_FIELDS)
+        with open(led, "w", newline="", encoding="utf-8") as fh:
+            w = _csv.DictWriter(fh, fieldnames=fields)
+            w.writeheader()
+            u = _unit("CHL-AP", "Arica", [_seg(1900, 2006, "unroutable"),
+                                          _seg(2007, 2023, "proposed")], page="CHL-AP-2007-2025")
+            w.writerow({f: u.get(f, "") for f in fields})
+        al = tmp / "aliases.csv"
+        derive.write_atomic(al, [_alias("Arica", "juan-subnational", 2007, 2023, "CHL-AP-2007-2025")])
+        db = tmp / "db.csv"
+        db.write_text("polity_code,polity_name,start_year,end_year,wiki_status\n"
+                      "CHL-AP-2007-2025,Arica y Parinacota,2007,2025,draft\n", encoding="utf-8")
+        saved = (derive.LEDGER, derive.ALIASES, derive.DB, derive.NAMES)
+        derive.LEDGER, derive.ALIASES, derive.DB, derive.NAMES = led, al, db, tmp / "absent.csv"
+        try:
+            with contextlib.redirect_stdout(_io.StringIO()):
+                assert derive.run(check=True, verbose=False) == 1
+                assert derive.run(check=False, verbose=False, regenerate=False) == 1, \
+                    "--write must exit 1 when unroutable_owned remains unresolved"
+        finally:
+            derive.LEDGER, derive.ALIASES, derive.DB, derive.NAMES = saved
+
+
+def test_derive_respects_unranged_aliases_without_emitting_overlap():
+    """BUG: unranged aliases (blank year_start / year_end) raised ValueError on int('') and were
+    silently skipped, causing derive() to emit an overlapping duplicate alias row or miss a
+    conflict."""
+    ledger = [_unit("USA-CALIFORNIA", "California", [_seg(1866, 2024, "proposed")],
+                    page="CAL-1850-2025")]
+    unranged_ok = [_alias("California", "juan-subnational", "", "", "CAL-1850-2025")]
+    res = derive.derive(ledger, unranged_ok, _LIVE, derive.name_owners(ledger))
+    assert not res["missing"], f"unranged alias already covers these years: {res['missing']}"
+    assert not res["conflict"], res["conflict"]
+
+    unranged_conflict = [_alias("California", "juan-subnational", "", "", "CHL-1902-2025")]
+    res2 = derive.derive(ledger, unranged_conflict, _LIVE, derive.name_owners(ledger))
+    assert not res2["missing"]
+    assert len(res2["conflict"]) == 1, f"unranged conflicting alias must report conflict: {res2}"
+
+
+def test_derive_handles_malformed_backwards_overlapping_and_empty_span_inputs():
+    """BUG: malformed coverage_json ('null', non-dict items), backwards segments (lo > hi),
+    conflicting overlapping segments, non-list extra_pages, blank live_polities code, and empty
+    [2025, 2025) spans crashed or were silently dropped."""
+    # Empty degenerate interval [2025, 2025) must not contain 2025
+    assert not derive.in_span(2025, 2025, 2025), "empty [2025, 2025) span cannot cover 2025"
+
+    # extra_codes with non-list JSON must return [] without crashing
+    assert derive.extra_codes("null") == []
+    assert derive.extra_codes("123") == []
+
+    # live_polities with blank code or missing keys must skip safely
+    lp = derive.live_polities([
+        {"polity_code": "", "start_year": "1800", "end_year": "2025", "wiki_status": "draft"},
+        {"wiki_status": "draft"},
+        {"polity_code": "CAL-1850-2025", "start_year": "1850", "end_year": "2025",
+         "wiki_status": "draft", "polity_name": "California"},
+    ])
+    assert list(lp.keys()) == ["CAL-1850-2025"], lp
+
+    # Non-list / malformed coverage_json must return a refusal instead of crashing
+    for bad_cov in ("null", '{"segments": null}', '["not-a-dict"]'):
+        u = _unit("U1", "Name", [])
+        u["coverage_json"] = bad_cov
+        plan, findings = derive.intended(u, _LIVE)
+        assert not plan and any(k == "refused" for k, _ in findings), (bad_cov, findings)
+
+    # Backwards segment must be refused rather than silently dropped
+    u_back = _unit("U2", "Name", [_seg(1990, 1950, "matched", "CAL-1850-2025")])
+    plan_b, findings_b = derive.intended(u_back, _LIVE)
+    assert not plan_b and any(k == "refused" for k, _ in findings_b), findings_b
+
+    # Conflicting overlapping segments in the same unit must not silently overwrite each other
+    u_ov = _unit("U3", "Name", [
+        _seg(1900, 1955, "matched", "CAL-1850-2025"),
+        _seg(1951, 1960, "matched", "ARG-H-1951-2025"),
+    ])
+    plan_o, findings_o = derive.intended(u_ov, _LIVE)
+    assert any(k == "refused" for k, _ in findings_o), f"overlapping segments silently overwrote: {findings_o}"
+
+
+def test_derive_label_forms_rejects_punctuation_only_name():
+    """BUG: admin_name='---' has norm('')=='' so owners.get('')<=set() was True and derive()
+    wrote source_label='---' instead of falling back to unit_id."""
+    u = _unit("ESP-15", "---", [_seg(1866, 2024, "proposed")], page="CAL-1850-2025")
+    forms = derive.label_forms(u, derive.name_owners([u]))
+    assert forms == ["ESP-15"], f"punctuation-only name must not be a label form: {forms}"
+    res = derive.derive([u], [_alias("---", "juan-subnational", 1866, 2024, "CHL-1902-2025")],
+                        _LIVE, derive.name_owners([u]))
+    assert [r["source_label"] for r in res["missing"]] == ["ESP-15"], res["missing"]
+
+
+def test_derive_append_atomic_writes_header_when_empty_and_cleans_tmp_on_error():
+    """BUG: append_atomic() wrote data rows with NO header onto an empty file, and both
+    write_atomic() and append_atomic() leaked *.tmp files if os.replace failed."""
+    import tempfile
+    from unittest import mock
+
+    row = _alias("California", "juan-subnational", 1866, 2024, "CAL-1850-2025")
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        al = tmp / "aliases.csv"
+        al.write_bytes(b"")
+        derive.append_atomic(al, [row])
+        back = derive.read_csv(al)
+        assert len(back) == 1 and back[0]["source_label"] == "California", back
+
+        with mock.patch.object(derive.os, "replace", side_effect=OSError("boom")):
+            for fn in (derive.write_atomic, derive.append_atomic):
+                try:
+                    fn(al, [row])
+                except OSError:
+                    pass
+        assert not list(tmp.glob("*.tmp")), f"leaked temp file(s): {list(tmp.glob('*.tmp'))}"
+
+
+def test_harness_verdict_change_clears_downstream_stage_fields():
+    """BUG: main() ran row.update({'verdict': v['verdict'], ...}) BEFORE checking
+    `if row.get('verdict') != v['verdict']:`, making the invalidation block dead code so stale
+    polygon_*, page_*, extra_pages, and repair_* fields survived a verdict change."""
+    import contextlib
+    import io as _io
+    import tempfile
+    from unittest import mock
+
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        saved_repo, saved_panel, saved_ledger, saved_runs = (
+            harness.REPO, harness.PANEL, harness.LEDGER, harness.RUNS)
+        harness.REPO = tmp
+        harness.PANEL = tmp / "panel.parquet"
+        harness.PANEL.write_text("stub", encoding="utf-8")
+        harness.LEDGER = tmp / "ledger.csv"
+        harness.RUNS = tmp / "runs"
+        harness.DIRTY.clear()
+        try:
+            old_row = {f: "" for f in harness.LEDGER_FIELDS}
+            old_row.update({
+                "unit_id": "USA-ALASKA", "country": "United States of America",
+                "admin_name": "Alaska", "verdict": "create_new",
+                "polygon_route": "registered_source_feature",
+                "polygon_source_slug": "gadm-4.1-adm1", "polygon_feature_id": "USA.2_1",
+                "page_written": "wiki/polities/usa-ak-1959-2025.md",
+                "page_polity_code": "USA-AK-1959-2025",
+                "extra_pages": '[{"segment": 1, "polity_code": "ALK-1867-1959"}]',
+                "repair_status": "clean",
+            })
+            harness.mark("USA-ALASKA")
+            harness.write_ledger({"USA-ALASKA": old_row})
+
+            new_verdict = {
+                "unit_id": "USA-ALASKA", "verdict": "match_existing",
+                "matched_polity_code": "ALK-1867-1959", "proposed": None,
+                "confidence": "high", "reasoning": "R" * 50,
+                "evidence_used": ["ev"], "concerns": [],
+                "coverage": [{"start_year": 1900, "end_year": 1950, "disposition": "matched",
+                              "polity_code": "ALK-1867-1959", "basis": "B" * 25}],
+            }
+            fake_unit = {"unit_id": "USA-ALASKA", "country": "United States of America",
+                         "admin_name": "Alaska", "admin_level": "state", "y0": 1900, "y1": 1950,
+                         "rows": 10, "indicators": "area", "source": "s"}
+            fake_pols = [{"polity_code": "ALK-1867-1959", "polity_name": "Territory of Alaska",
+                          "iso3_code": "USA", "polity_type": "subnational",
+                          "start_year": "1867", "end_year": "1959"}]
+
+            with mock.patch.object(sys, "argv", ["harness.py", "--country",
+                                                 "United States of America", "--refresh"]), \
+                    mock.patch.object(harness, "polities", return_value=fake_pols), \
+                    mock.patch.object(harness, "resolve_iso", return_value="USA"), \
+                    mock.patch.object(harness, "gadm_names", return_value=[]), \
+                    mock.patch.object(harness, "units_for_country", return_value=[fake_unit]), \
+                    mock.patch.object(harness, "country_convention", return_value=None), \
+                    mock.patch.object(harness.ClaudeRunner, "call",
+                                      return_value=runner.JobResult("j", True, new_verdict)), \
+                    contextlib.redirect_stdout(_io.StringIO()):
+                rc = harness.main()
+            assert rc == 0
+            back = harness.read_ledger()["USA-ALASKA"]
+            assert back["verdict"] == "match_existing"
+            for cleared in ("polygon_route", "polygon_source_slug", "polygon_feature_id",
+                            "page_written", "page_polity_code", "extra_pages", "repair_status"):
+                assert back[cleared] == "", f"stale {cleared}={back[cleared]!r} survived verdict change"
+        finally:
+            harness.REPO, harness.PANEL, harness.LEDGER, harness.RUNS = (
+                saved_repo, saved_panel, saved_ledger, saved_runs)
+            harness.DIRTY.clear()
+
+
+def test_harness_structural_and_duplicate_checks_read_frontmatter_polity_name():
+    """BUG: wiki_page.schema.json puts polity_name ONLY inside frontmatter, yet both
+    structural_page_objection() and duplicate_territory_objection() read top-level
+    page.get('polity_name'), making both checks completely dead in production! Container edges also
+    did not validate s >= en, self-containment, or member span bounds."""
+    pols = [{"polity_code": "CHL-1902-2025", "polity_name": "Chile", "iso3_code": "CHL",
+             "polity_type": "national", "start_year": "1902", "end_year": "2025"}]
+
+    # 1) Schema-valid page mistyped as national with "Region of" inside frontmatter.polity_name
+    mistyped = _fake_page("CHL-LI-1976-2025", "Region of O'Higgins", ptype="national",
+                          start=1976, end=2025)
+    obj = harness.structural_page_objection(mistyped, pols, "CHL")
+    assert obj and "Use `type: subnational`" in obj, f"mistyped region missed: {obj}"
+
+    # 2) Container edge bugs: reversed/empty [s, en), self-containment, outside member span
+    rev = _fake_page("CHL-LI-1976-2025", "O'Higgins", start=1976, end=2025,
+                     container=[{"code": "CHL-1902-2025", "start_year": 1976, "end_year": 1976,
+                                 "basis": "basis text here"}])
+    assert harness.structural_page_objection(rev, pols, "CHL"), "empty container interval missed"
+
+    self_c = _fake_page("CHL-LI-1976-2025", "O'Higgins", start=1976, end=2025,
+                        container=[{"code": "CHL-LI-1976-2025", "start_year": 1976, "end_year": 2025,
+                                    "basis": "basis text here"}])
+    pols_with_self = pols + [{"polity_code": "CHL-LI-1976-2025", "polity_name": "O'Higgins",
+                              "iso3_code": "CHL", "polity_type": "subnational",
+                              "start_year": "1976", "end_year": "2025"}]
+    assert harness.structural_page_objection(self_c, pols_with_self, "CHL"), "self-containment missed"
+
+    out_member = _fake_page("CHL-LI-1976-2025", "O'Higgins", start=1976, end=2025,
+                            container=[{"code": "CHL-1902-2025", "start_year": 1950,
+                                        "end_year": 2025, "basis": "basis text here"}])
+    assert harness.structural_page_objection(out_member, pols, "CHL"), \
+        "container edge outside member span missed"
+
+    # 3) duplicate_territory_objection with schema-valid page + ledger row (no official_name key)
+    dup = _fake_page("ESP-ACORUNA-1833-2025", "A Coruña (province of Spain)")
+    ledger_row = {"unit_id": "ESP-ES111", "admin_name": "ES111"}
+    existing = [("ESP-15-1833-2025", "A Coruña (province of Spain)")]
+    dobj = harness.duplicate_territory_objection(dup, ledger_row, existing)
+    assert dobj and "ESP-15-1833-2025" in dobj, f"duplicate territory missed on schema-valid page: {dobj}"
+
+
+def test_harness_render_page_emits_valid_yaml_and_preserves_leading_zero_ids():
+    """BUG: render_page() emitted unquoted polity_name/basis (breaking PyYAML on ': '), emitted
+    unquoted leading-zero polygon_feature_id ('06' -> int 6, '010' -> octal 8), and duplicated the
+    'container:' key if identical dict references appeared."""
+    import yaml
+
+    edge = {"code": "CHL-1902-2025", "start_year": 1976, "end_year": 2025,
+            "basis": "1976 reform: regionalisation (Law #123)"}
+    for fid in ("06", "010"):
+        pg = _fake_page("CHL-OTR-1976-2025", "Chile: other regions",
+                        start=1976, end=2025, psrc="gadm-4.1-adm1", fid=fid,
+                        pstatus="assigned", container=[edge, edge])
+        md = harness.render_page(pg)
+        fm_text = md.split("---\n", 2)[1]
+        assert fm_text.count("\ncontainer:\n") == 1, f"duplicate container key:\n{fm_text}"
+        parsed = yaml.safe_load(fm_text)
+        assert parsed["polity_name"] == "Chile: other regions", parsed
+        assert parsed["polygon_feature_id"] == fid and isinstance(parsed["polygon_feature_id"], str), \
+            f"feature_id {fid!r} corrupted to {parsed['polygon_feature_id']!r}"
+        assert parsed["container"][0]["basis"] == edge["basis"], parsed
+
+
+def test_harness_wiki_stage_refuses_code_clash_overwrite_and_fixes_retry_prompt_and_extra_pages():
+    """BUG: run_wiki_stage() inverted `not (...).exists()` so an unresolved code collision
+    OVERWROTE the other polity's existing wiki page on disk; non-clash objections told the agent
+    'Choose a code that is free. Change nothing else.'; and deleted extra_pages files were still
+    counted as done."""
+    import contextlib
+    import io as _io
+    import tempfile
+    from types import SimpleNamespace
+    from unittest import mock
+
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        (tmp / "wiki" / "polities").mkdir(parents=True)
+        existing_md = tmp / "wiki" / "polities" / "esp-15-1833-2025.md"
+        existing_md.write_text("ORIGINAL OTHER POLITY CONTENT\n", encoding="utf-8")
+
+        saved_repo, saved_ledger = harness.REPO, harness.LEDGER
+        harness.REPO = tmp
+        harness.LEDGER = tmp / "ledger.csv"
+        harness.DIRTY.clear()
+        try:
+            # 1) Unresolved code collision must NEVER overwrite existing_md
+            clash_page = _fake_page("ESP-15-1833-2025", "Sevilla (province of Spain)")
+            prompts_seen = []
+
+            class _ClashRunner:
+                def call(self, job, prompt, schema, refresh=False):
+                    prompts_seen.append(prompt)
+                    return runner.JobResult(job, True, clash_page)
+
+            row1 = {f: "" for f in harness.LEDGER_FIELDS}
+            row1.update({
+                "unit_id": "ESP-ES618", "country": "Spain", "admin_name": "Sevilla",
+                "verdict": "create_new", "polygon_route": "none_available",
+                "coverage_json": json.dumps([_seg(1860, 2023, "proposed")]),
+            })
+            ledger = {"ESP-ES618": row1}
+            args = SimpleNamespace(country="Spain", only=["ESP-ES618"], refresh=False)
+            pols = [{"polity_code": "ESP-15-1833-2025", "polity_name": "A Coruña",
+                     "iso3_code": "ESP", "polity_type": "subnational",
+                     "start_year": "1833", "end_year": "2025"}]
+            with mock.patch.object(harness, "polygon_slugs", return_value={"gadm-4.1-adm1"}), \
+                    contextlib.redirect_stdout(_io.StringIO()):
+                harness.run_wiki_stage(args, _ClashRunner(), ledger, pols, "ESP")
+            assert existing_md.read_text(encoding="utf-8") == "ORIGINAL OTHER POLITY CONTENT\n", \
+                "unresolved code collision overwrote another polity's wiki page!"
+            assert any("Choose a code that is free. Change nothing else." in p for p in prompts_seen[1:])
+
+            # 2) Non-clash objection (bad polygon_source) must NOT tell agent to only change code
+            bad_src_page = _fake_page("ESP-41-1833-2025", "Sevilla (province of Spain)",
+                                      psrc="new_source_needed")
+            non_clash_prompts = []
+
+            class _BadSrcRunner:
+                def call(self, job, prompt, schema, refresh=False):
+                    non_clash_prompts.append(prompt)
+                    return runner.JobResult(job, True, bad_src_page)
+
+            with mock.patch.object(harness, "polygon_slugs", return_value={"gadm-4.1-adm1"}), \
+                    contextlib.redirect_stdout(_io.StringIO()):
+                harness.run_wiki_stage(args, _BadSrcRunner(), ledger, pols, "ESP")
+            assert len(non_clash_prompts) >= 2
+            assert "Choose a code that is free. Change nothing else." not in non_clash_prompts[1], \
+                "non-clash objection sent code-clash-only instruction"
+
+            # 3) Deleted extra_pages file must be re-authored
+            first_md = tmp / "wiki" / "polities" / "arg-h-1884-1951.md"
+            first_md.write_text("FIRST ERA\n", encoding="utf-8")
+            row2 = {f: "" for f in harness.LEDGER_FIELDS}
+            row2.update({
+                "unit_id": "ARG-CHACO", "country": "Argentina", "admin_name": "Chaco",
+                "verdict": "create_new", "polygon_route": "none_available",
+                "page_written": "wiki/polities/arg-h-1884-1951.md",
+                "page_polity_code": "ARG-H-1884-1951",
+                "extra_pages": json.dumps([{"segment": 1, "polity_code": "ARG-H-1951-2025",
+                                            "page_written": "wiki/polities/arg-h-1951-2025.md",
+                                            "span": [1951, 2023]}]),
+                "coverage_json": json.dumps([_seg(1900, 1950, "proposed"),
+                                             _seg(1951, 2023, "proposed")]),
+            })
+            second_page = _fake_page("ARG-H-1951-2025", "Chaco (province of Argentina)",
+                                     start=1951, end=2025)
+            called_extra = []
+
+            class _ExtraRunner:
+                def call(self, job, prompt, schema, refresh=False):
+                    called_extra.append(job)
+                    return runner.JobResult(job, True, second_page)
+
+            ledger2 = {"ARG-CHACO": row2}
+            args2 = SimpleNamespace(country="Argentina", only=["ARG-CHACO"], refresh=False)
+            with mock.patch.object(harness, "polygon_slugs", return_value={"gadm-4.1-adm1"}), \
+                    contextlib.redirect_stdout(_io.StringIO()):
+                harness.run_wiki_stage(args2, _ExtraRunner(), ledger2, [], "ARG")
+            assert called_extra, "deleted extra_pages file was treated as still written"
+            assert (tmp / "wiki" / "polities" / "arg-h-1951-2025.md").is_file()
+        finally:
+            harness.REPO, harness.LEDGER = saved_repo, saved_ledger
+            harness.DIRTY.clear()
+
+
+def test_harness_coverage_and_predating_align_on_ceiling_and_partial_carried_runs():
+    """BUG: coverage_objection() rejected ceiling year 2025 on live polities (disagreeing with
+    derive_aliases and validate_alias_year_coverage), allowed backwards unroutable segments to
+    subtract from unroutable total, and predating_problems() missed uncarried predating years when
+    the segment's first year was carried (and missed ceiling year 2025)."""
+    pols = [
+        {"polity_code": "USA-1959-2025", "polity_name": "United States", "iso3_code": "USA",
+         "polity_type": "national", "start_year": "1959", "end_year": "2025"},
+        {"polity_code": "COLONY-1860-1901", "polity_name": "Colony", "iso3_code": "AUS",
+         "polity_type": "colonial", "start_year": "1860", "end_year": "1901"},
+    ]
+    # 1) Ceiling year 2025 is valid for a live 2025 polity; 2026 is still rejected
+    u25 = {"unit_id": "USA-NATIONAL", "y0": 1960, "y1": 2025}
+    v25 = {"coverage": [_seg(1960, 2025, "matched", "USA-1959-2025")]}
+    assert harness.coverage_objection(v25, u25, pols) is None, \
+        harness.coverage_objection(v25, u25, pols)
+    u26 = {"unit_id": "USA-NATIONAL", "y0": 1960, "y1": 2026}
+    v26 = {"coverage": [_seg(1960, 2026, "matched", "USA-1959-2025")]}
+    assert harness.coverage_objection(v26, u26, pols) is not None
+
+    # 2) Backwards unroutable segment must not cancel positive unroutable count
+    u_bw = {"unit_id": "X", "y0": 1900, "y1": 1999}
+    v_bw = {"coverage": [
+        _seg(1900, 1950, "unroutable"),
+        _seg(1999, 1900, "unroutable"),  # backwards (-98 years if unclamped!)
+        _seg(1951, 1999, "proposed"),
+    ]}
+    obj_bw = harness.coverage_objection(v_bw, u_bw, []) or ""
+    assert "marked\n`unroutable`" in obj_bw or "marked `unroutable`" in obj_bw, obj_bw
+
+    # 3) Partial carried run: 1895-1900 carried by COLONY-1860-1901, 1901-1909 predates own 1910
+    by_code = {p["polity_code"]: p for p in pols}
+    u_part = {"unit_id": "AUS-X", "y0": 1860, "y1": 1950}
+    v_part = {
+        "coverage": [
+            _seg(1860, 1894, "matched", "COLONY-1860-1901"),
+            _seg(1895, 1909, "unroutable"),
+            _seg(1910, 1950, "proposed"),
+        ],
+        "proposed": {"start_year": 1910, "end_year": 2025},
+    }
+    probs = harness.predating_problems(v_part, u_part, v_part["coverage"], by_code)
+    joined = "\n".join(probs)
+    assert "1895-1900 lies inside COLONY-1860-1901" in joined, joined
+    assert "1901-1909 only PREDATES" in joined, f"missed uncarried predating years: {joined}"
+
+    # 4) Ceiling year 2025 marked unroutable beside live USA-1959-2025 must be flagged
+    v_ceil = {"coverage": [_seg(1960, 2024, "matched", "USA-1959-2025"),
+                           _seg(2025, 2025, "unroutable")]}
+    probs_c = harness.predating_problems(v_ceil, u25, v_ceil["coverage"], by_code)
+    assert any("2025-2025 lies inside USA-1959-2025" in p for p in probs_c), probs_c
+
+
+def test_harness_polygon_stage_refuses_unresolved_route_and_bad_polygon_source_knows_all_routes():
+    """BUG: bad_polygon_source() omitted registered_source_unfetched and construct_from_registered;
+    run_polygon_stage() wrote the rejected route into the ledger after 2 failed retries."""
+    import contextlib
+    import io as _io
+    import tempfile
+    from types import SimpleNamespace
+    from unittest import mock
+
+    slugs = {"gadm-4.1-adm1", "mapspain-ign"}
+    for rt in ("registered_source_unfetched", "construct_from_registered"):
+        obj = harness.bad_polygon_source({"polity_code": "X",
+                                          "frontmatter": {"polygon_source": rt}}, slugs)
+        assert obj and "That is a polygon ROUTE, not a source." in obj, (rt, obj)
+
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        saved_ledger = harness.LEDGER
+        harness.LEDGER = tmp / "ledger.csv"
+        harness.DIRTY.clear()
+        try:
+            row = {f: "" for f in harness.LEDGER_FIELDS}
+            row.update({
+                "unit_id": "ESP-ES111", "country": "Spain", "admin_name": "ES111",
+                "verdict": "create_new", "proposed_json": "{}",
+            })
+            ledger = {"ESP-ES111": row}
+            bad_route = {
+                "unit_id": "ESP-ES111", "route": "registered_source_feature",
+                "source_slug": "mapspain-ign", "feature_id": "",
+                "confidence": "high", "reasoning": "R" * 50, "evidence_used": ["ev"],
+            }
+
+            class _StubRunner:
+                def call(self, job, prompt, schema, refresh=False):
+                    return runner.JobResult(job, True, bad_route)
+
+            args = SimpleNamespace(country="Spain", only=["ESP-ES111"], refresh=False)
+            with mock.patch.object(harness, "polygon_slugs", return_value=slugs), \
+                    mock.patch.object(harness, "registered_sources", return_value=[]), \
+                    contextlib.redirect_stdout(_io.StringIO()):
+                harness.run_polygon_stage(args, _StubRunner(), [], "ESP", [], ledger)
+            assert ledger["ESP-ES111"]["polygon_route"] == "", \
+                f"unresolved route objection was written to ledger: {ledger['ESP-ES111']['polygon_route']}"
+        finally:
+            harness.LEDGER = saved_ledger
+            harness.DIRTY.clear()
+
+
+def test_harness_evidence_size_and_input_guards():
+    """BUG: empty/non-ASCII admin_name caused '' substring matches against every polity and GADM
+    feature; double_claim_objection crashed on dict/null coverage_json; polities() leaked
+    whitespace-padded dead rows; page_size_objection ignored feature_km2=0.0."""
+    import tempfile
+
+    pols = [{"polity_code": "ESP-1800-2025", "polity_name": "Spain", "iso3_code": "ESP",
+             "polity_type": "national", "start_year": "1800", "end_year": "2025"}]
+    feats = [("ESP.1_1", "Andalucía"), ("ESP.2_1", "Aragón")]
+    blank_u = {"unit_id": "JPN-01", "admin_name": "北海道", "country": "Japan",
+               "admin_level": "prefecture", "y0": 1900, "y1": 2020, "rows": 10,
+               "indicators": "area", "source": "s"}
+    ev = harness.build_evidence(blank_u, pols, "JPN", feats, wide=False, sibling_verdicts=[])
+    assert "CANDIDATE POLITIES BY NAME (0)" in ev, f"blank norm matched polities:\n{ev}"
+    assert "BOUNDARY FEATURES matching the name in gadm-4.1-adm1 (0)" in ev, ev
+
+    pev = harness.polygon_evidence(blank_u, {}, "JPN", feats, pols)
+    assert "0 matching this name" in pev, f"blank norm matched GADM features:\n{pev}"
+
+    # double_claim_objection with malformed coverage_json in ledger must not crash
+    bad_ledger = {
+        "OTHER1": {"country": "Australia", "unit_id": "OTHER1", "coverage_json": "null"},
+        "OTHER2": {"country": "Australia", "unit_id": "OTHER2",
+                   "coverage_json": '{"segments": [{"disposition": "matched", "polity_code": "AUS-1901-2025", "start_year": 1901, "end_year": 2022}]}'},
+    }
+    v = {"coverage": [_seg(1901, 2022, "matched", "AUS-1901-2025")]}
+    obj = harness.double_claim_objection(v, {"unit_id": "AUS-VIC"}, bad_ledger, "Australia")
+    assert obj and "OTHER2" in obj, obj
+
+    # polities() must strip wiki_status whitespace so ' retired ' is excluded
+    with tempfile.TemporaryDirectory() as d:
+        saved_db = harness.DB
+        harness.DB = Path(d) / "db.csv"
+        harness.DB.write_text(
+            "polity_code,polity_name,start_year,end_year,wiki_status\n"
+            "DEAD-1800-1900,Dead,1800,1900, retired \n"
+            "LIVE-1800-2025,Live,1800,2025,draft\n", encoding="utf-8")
+        try:
+            got_pols = harness.polities()
+            assert [p["polity_code"] for p in got_pols] == ["LIVE-1800-2025"], got_pols
+        finally:
+            harness.DB = saved_db
+
+    # page_size_objection with feature_km2 == 0.0 must flag 0 km2 rather than fall back
+    unit_sz = {"unit_id": "ITA-ITH1", "size_km2": 13600.0, "size_spread": 1.0, "size_years": 10}
+    pg_sz = {"polity_code": "ITA-BZ-1919-2025", "area_km2_measured": 13600.0,
+             "frontmatter": {"polygon_source": "gadm-4.1-adm1", "polygon_feature_id": "ITA.17_1"}}
+    assert harness.page_size_objection(pg_sz, unit_sz, feature_km2=0.0) is not None
+
+
+def test_harness_repair_stage_handles_missing_result_build_failure_unautomated_mech_and_tmp():
+    """BUG: run_repair_stage() crashed with FileNotFoundError when result.json was absent,
+    ignored build_database.py failure and marked pages clean, marked unresolved MECHANICAL failures
+    as clean_for_code; write_ledger/save_convention leaked *.tmp on failure."""
+    import contextlib
+    import io as _io
+    import tempfile
+    from types import SimpleNamespace
+    from unittest import mock
+
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        (tmp / "wiki" / "polities").mkdir(parents=True)
+        page_md = tmp / "wiki" / "polities" / "esp-15-1833-2025.md"
+        page_md.write_text("---\npolity_code: ESP-15-1833-2025\n---\n", encoding="utf-8")
+        saved = (harness.REPO, harness.LEDGER, harness.CONVENTION_LEDGER)
+        harness.REPO = tmp
+        harness.LEDGER = tmp / "ledger.csv"
+        harness.CONVENTION_LEDGER = tmp / "conventions.json"
+        harness.DIRTY.clear()
+        try:
+            # 1) Temp file cleanup on os.replace failure for write_ledger & save_convention
+            harness.mark("U")
+            with mock.patch.object(harness.os, "replace", side_effect=OSError("disk full")):
+                try:
+                    harness.write_ledger({"U": {"unit_id": "U", "country": "Spain"}})
+                except OSError:
+                    pass
+                try:
+                    harness.save_convention("Spain", {"country": "Spain"})
+                except OSError:
+                    pass
+            assert not list(tmp.glob("*.tmp")), f"leaked tmp files: {list(tmp.glob('*.tmp'))}"
+
+            # 2) build_database failure in triage must NOT mark page clean
+            row = {f: "" for f in harness.LEDGER_FIELDS}
+            row.update({
+                "unit_id": "ESP-ES111", "country": "Spain",
+                "page_written": "wiki/polities/esp-15-1833-2025.md",
+                "page_polity_code": "ESP-15-1833-2025",
+            })
+            ledger = {"ESP-ES111": dict(row)}
+            args = SimpleNamespace(country="Spain", only=["ESP-ES111"])
+            r_obj = runner.ClaudeRunner(run_dir=tmp / "runs")
+            with mock.patch.object(harness.subprocess, "run",
+                                   return_value=SimpleNamespace(returncode=1, stdout="", stderr="yaml err")), \
+                    contextlib.redirect_stdout(_io.StringIO()):
+                harness.run_repair_stage(args, r_obj, ledger, max_attempts=1)
+            assert ledger["ESP-ES111"]["repair_status"] == "", \
+                f"build failure marked page {ledger['ESP-ES111']['repair_status']!r}"
+
+            # 3) Missing result.json must skip cleanly instead of crashing with FileNotFoundError
+            ledger2 = {"ESP-ES111": dict(row)}
+            fail_item = harness._repair.Failure(
+                "validate_chain_integrity.py",
+                "ASYMMETRY: 84 predecessor-only chain edges ESP-15-1833-2025",
+                "MECHANICAL",
+                "add the reciprocal chain edge on the neighbour's page",
+            )
+            with mock.patch.object(harness.subprocess, "run",
+                                   return_value=SimpleNamespace(returncode=0, stdout="", stderr="")), \
+                    mock.patch.object(harness._repair, "run_gates_detail",
+                                      return_value=([fail_item], ["validate_chain_integrity.py"])), \
+                    contextlib.redirect_stdout(_io.StringIO()):
+                harness.run_repair_stage(args, r_obj, ledger2, max_attempts=1)
+
+            # 4) Unautomated MECHANICAL failure still naming code must be 'exhausted', not 'clean_for_code'
+            res_path = r_obj.run_dir / "agents" / "wiki-espes111" / "result.json"
+            res_path.parent.mkdir(parents=True, exist_ok=True)
+            res_path.write_text(json.dumps(_fake_page("ESP-15-1833-2025", "A Coruña")),
+                                encoding="utf-8")
+            ledger3 = {"ESP-ES111": dict(row)}
+            with mock.patch.object(harness.subprocess, "run",
+                                   return_value=SimpleNamespace(returncode=0, stdout="", stderr="")), \
+                    mock.patch.object(harness._repair, "run_gates_detail",
+                                      return_value=([fail_item], ["validate_chain_integrity.py"])), \
+                    mock.patch.object(harness._repair, "mechanical_fixes", return_value=[]), \
+                    contextlib.redirect_stdout(_io.StringIO()):
+                harness.run_repair_stage(args, r_obj, ledger3, max_attempts=2)
+            assert ledger3["ESP-ES111"]["repair_status"] == "exhausted", \
+                f"unresolved mechanical failure marked {ledger3['ESP-ES111']['repair_status']!r}"
+        finally:
+            harness.REPO, harness.LEDGER, harness.CONVENTION_LEDGER = saved
+            harness.DIRTY.clear()
+
+
+def load_tests(loader, standard_tests, pattern):
+    import unittest
+
+    suite = unittest.TestSuite()
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            suite.addTest(unittest.FunctionTestCase(fn))
+    return suite
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):
@@ -1663,8 +2599,8 @@ if __name__ == "__main__":
         try:
             fn()
             print(f"  PASS  {name}")
-        except AssertionError as exc:
+        except Exception as exc:
             failed += 1
-            print(f"  FAIL  {name}: {exc}")
+            print(f"  FAIL  {name}: {type(exc).__name__}: {exc}")
     print(f"\n{'FAIL' if failed else 'PASS'}: {failed} failing")
     sys.exit(1 if failed else 0)

@@ -81,13 +81,19 @@ def limit_signal(stdout_path: Path, stderr_text: str) -> str | None:
     Reads the payload as well as stderr because that is where it actually appeared.
     """
     blobs = [stderr_text]
+    text = ""
     try:
-        raw = json.loads(stdout_path.read_text(encoding="utf-8"))
-        if isinstance(raw, dict):
-            blobs.append(str(raw.get("result", "")))
-            blobs.append(str(raw.get("error", "")))
-    except (OSError, json.JSONDecodeError):
-        pass
+        text = stdout_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        text = ""
+    if text:
+        try:
+            raw = json.loads(text)
+            if isinstance(raw, dict):
+                blobs.append(str(raw.get("result", "")))
+                blobs.append(str(raw.get("error", "")))
+        except json.JSONDecodeError:
+            blobs.append(text[-4000:])
     for b in blobs:
         if b and LIMIT_RE.search(b):
             m = RESET_RE.search(b)
@@ -112,8 +118,41 @@ CLI_UNSUPPORTED = ("$schema", "allOf", "anyOf", "oneOf", "not", "if", "then", "e
 
 
 def cli_schema(schema: dict[str, Any]) -> dict[str, Any]:
-    """The schema as the CLI will accept it: conditionals stripped, shape kept."""
-    return {k: v for k, v in schema.items() if k not in CLI_UNSUPPORTED}
+    """The schema as the CLI will accept it: conditionals stripped recursively, shape kept."""
+    out: dict[str, Any] = {}
+    for k, v in schema.items():
+        if k in CLI_UNSUPPORTED:
+            continue
+        if k in ("properties", "patternProperties", "$defs", "definitions") and isinstance(v, dict):
+            out[k] = {pk: (cli_schema(pv) if isinstance(pv, dict) else pv) for pk, pv in v.items()}
+        elif k in ("items", "additionalProperties") and isinstance(v, dict):
+            out[k] = cli_schema(v)
+        elif k == "prefixItems" and isinstance(v, list):
+            out[k] = [cli_schema(it) if isinstance(it, dict) else it for it in v]
+        else:
+            out[k] = v
+    return out
+
+
+def _write_json_atomic(path: Path, payload: Any) -> None:
+    tmp = path.with_suffix(f".{os.getpid()}.json.tmp")
+    try:
+        tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def _validate_job_dir(run_dir: Path, job: str) -> Path:
+    if (not isinstance(job, str) or not job.strip() or job in (".", "..")
+            or "/" in job or "\\" in job or "\x00" in job):
+        raise ValueError(f"unsafe job name: {job!r}")
+    agents_dir = (run_dir / "agents").resolve()
+    job_dir = (agents_dir / job).resolve()
+    if job_dir.parent != agents_dir:
+        raise ValueError(f"job name escapes agents directory: {job!r}")
+    return job_dir
 
 GRACE_SECONDS = 10
 
@@ -202,7 +241,7 @@ class ClaudeRunner:
         return None
 
     def call(self, job: str, prompt: str, schema_path: Path, *, refresh: bool = False) -> JobResult:
-        job_dir = self.run_dir / "agents" / job
+        job_dir = _validate_job_dir(self.run_dir, job)
         job_dir.mkdir(parents=True, exist_ok=True)
         result_path = job_dir / "result.json"
         meta_path = job_dir / "meta.json"
@@ -222,7 +261,9 @@ class ClaudeRunner:
                 cached = json.loads(result_path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 meta, cached = {}, None
-            if meta.get("fingerprint") == fingerprint and validator.is_valid(cached):
+            if (isinstance(meta, dict) and meta.get("ok") is True
+                    and meta.get("fingerprint") == fingerprint
+                    and isinstance(cached, dict) and validator.is_valid(cached)):
                 return JobResult(job, True, cached, meta.get("attempts", []), cached=True)
 
         (job_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
@@ -230,14 +271,19 @@ class ClaudeRunner:
         attempts: list[dict[str, Any]] = []
         result: dict[str, Any] | None = None
         error = ""
+        attempt_no = 0
+        throttle_retries = 0
+        schema_retries = 0
 
-        for attempt_no in range(1, self.max_throttle_retries + self.max_schema_retries + 2):
+        while True:
+            attempt_no += 1
             stdout_path = job_dir / f"stdout.attempt-{attempt_no:02d}.json"
             stderr_path = job_dir / f"stderr.attempt-{attempt_no:02d}.log"
             started = utc_now()
             timed_out = False
             # Files, not pipes: see the module docstring.
-            with open(stdout_path, "w") as out, open(stderr_path, "w") as err:
+            with open(stdout_path, "w", encoding="utf-8") as out, \
+                    open(stderr_path, "w", encoding="utf-8") as err:
                 proc = subprocess.Popen(
                     command, stdin=subprocess.PIPE, stdout=out, stderr=err,
                     text=True, cwd=str(REPO), start_new_session=True,
@@ -263,6 +309,9 @@ class ClaudeRunner:
                 break
             if timed_out:
                 error = f"timed out after {self.timeout}s with no schema-valid result"
+                schema_retries += 1
+                if schema_retries > self.max_schema_retries:
+                    break
                 continue
             limit = limit_signal(stdout_path, stderr_text)
             if limit:
@@ -272,32 +321,47 @@ class ClaudeRunner:
                 break
             if THROTTLE_RE.search(stderr_text):
                 error = "throttled"
-                time.sleep(self.throttle_backoff_seconds * attempt_no)
+                throttle_retries += 1
+                if throttle_retries > self.max_throttle_retries:
+                    break
+                time.sleep(self.throttle_backoff_seconds * throttle_retries)
                 continue
             error = f"return code {rc}, no schema-valid result"
+            schema_retries += 1
+            if schema_retries > self.max_schema_retries:
+                break
 
         meta = {"job": job, "fingerprint": fingerprint, "model": self.model,
                 "effort": self.effort, "attempts": attempts, "finished": utc_now(),
                 "ok": result is not None, "error": error if result is None else ""}
-        meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
         if result is not None:
-            result_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+            _write_json_atomic(result_path, result)
+        else:
+            result_path.unlink(missing_ok=True)
+        _write_json_atomic(meta_path, meta)
         return JobResult(job, result is not None, result, attempts, error)
 
     @staticmethod
     def _terminate(proc: subprocess.Popen) -> None:
         """Reap the agent and every command it launched."""
+        if proc.stdin is not None:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
         if proc.poll() is not None:
             return
         try:
             os.killpg(proc.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            return
+        except (ProcessLookupError, PermissionError):
+            if proc.poll() is None:
+                proc.terminate()
         try:
             proc.wait(timeout=GRACE_SECONDS)
         except subprocess.TimeoutExpired:
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            except (ProcessLookupError, PermissionError):
+                if proc.poll() is None:
+                    proc.kill()
             proc.wait()

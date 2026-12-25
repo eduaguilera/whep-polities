@@ -121,7 +121,7 @@ CEILING = 2025
 
 def in_span(y: int, start: int, end: int) -> bool:
     """Whether year `y` lies inside a polity running `start` to EXCLUSIVE `end`, the ceiling aside."""
-    return start <= y < end or (end >= CEILING and start <= y <= CEILING)
+    return start < end and (start <= y < end or (end >= CEILING and start <= y <= CEILING))
 
 
 def norm(s: str) -> str:
@@ -149,10 +149,13 @@ def live_polities(rows: Iterable[dict[str, str]]) -> dict[str, dict[str, Any]]:
     for r in rows:
         if (r.get("wiki_status") or "").strip() in DEAD:
             continue
+        code = (r.get("polity_code") or "").strip()
+        if not code:
+            continue
         try:
-            out[r["polity_code"]] = {"start": int(r["start_year"]), "end": int(r["end_year"]),
-                                     "name": r.get("polity_name", "")}
-        except (TypeError, ValueError):
+            out[code] = {"start": int(r["start_year"]), "end": int(r["end_year"]),
+                         "name": r.get("polity_name", "")}
+        except (KeyError, TypeError, ValueError):
             continue
     return out
 
@@ -172,7 +175,8 @@ def label_forms(unit: dict[str, str], owners: dict[str, set[str]]) -> list[str]:
     """The labels a source may use for this unit: its id always, its name only if nobody shares it."""
     forms = [unit["unit_id"]]
     name = (unit.get("admin_name") or "").strip()
-    if name and norm(name) != norm(unit["unit_id"]) and owners.get(norm(name), set()) <= {
+    nn = norm(name)
+    if name and nn and nn != norm(unit["unit_id"]) and owners.get(nn, set()) <= {
             unit["unit_id"]}:
         forms.append(name)
     return forms
@@ -183,14 +187,31 @@ def extra_codes(raw: str) -> list[str]:
         parsed = json.loads(raw or "[]")
     except json.JSONDecodeError:
         return []
+    if not isinstance(parsed, list):
+        return []
     return [str(e.get("polity_code") or "").strip() for e in parsed
             if isinstance(e, dict) and (e.get("polity_code") or "").strip()]
 
 
+def _alias_bounds(a: dict[str, str]) -> tuple[int | None, int | None] | None:
+    """Return inclusive (lo, hi) where None means open-ended, or None if malformed."""
+    raw_lo = str(a.get("year_start") if a.get("year_start") is not None else "").strip()
+    raw_hi = str(a.get("year_end") if a.get("year_end") is not None else "").strip()
+    try:
+        lo = int(raw_lo) if raw_lo else None
+        hi = int(raw_hi) if raw_hi else None
+    except ValueError:
+        return None
+    if lo is not None and hi is not None and lo > hi:
+        return None
+    return (lo, hi)
+
+
 def _years(a: dict[str, str]) -> range:
     try:
-        return range(int(a["year_start"]), int(a["year_end"]) + 1)
-    except (TypeError, ValueError):
+        lo, hi = int(a["year_start"]), int(a["year_end"])
+        return range(lo, hi + 1) if lo <= hi else range(0)
+    except (KeyError, TypeError, ValueError):
         return range(0)
 
 
@@ -214,17 +235,36 @@ def intended(unit: dict[str, str], live: dict[str, dict[str, Any]]):
     """
     plan: dict[int, tuple[str, str, str]] = {}
     findings: list[tuple[str, str]] = []
+    uid = unit["unit_id"]
     try:
         segs = json.loads(unit.get("coverage_json") or "[]")
     except json.JSONDecodeError:
-        return plan, [("refused", f"{unit['unit_id']}: coverage_json does not parse")]
+        return plan, [("refused", f"{uid}: coverage_json does not parse")]
     if isinstance(segs, dict):
         segs = segs.get("segments", [])
-    uid = unit["unit_id"]
+    if not isinstance(segs, list):
+        return plan, [("refused", f"{uid}: coverage_json must be a list of segments")]
     page_codes = [c for c in [(unit.get("page_polity_code") or "").strip()]
                   + extra_codes(unit.get("extra_pages") or "") if c]
+    clashed_years: set[int] = set()
+    dict_segs: list[dict[str, Any]] = []
+
+    def _assign(y: int, target_code: str, alias_disp: str, seg_basis: str, where: str) -> None:
+        if y in clashed_years:
+            return
+        if y in plan and plan[y][:2] != (target_code, alias_disp):
+            findings.append(("refused", f"{where}: {y} already routed to {plan[y][0]} "
+                                        f"by another overlapping segment"))
+            del plan[y]
+            clashed_years.add(y)
+            return
+        plan[y] = (target_code, alias_disp, seg_basis)
 
     for s in segs:
+        if not isinstance(s, dict):
+            findings.append(("refused", f"{uid}: coverage_json contains a non-object segment"))
+            continue
+        dict_segs.append(s)
         disp = s.get("disposition")
         if disp not in ("matched", "proposed", "back_cast"):
             continue
@@ -232,6 +272,9 @@ def intended(unit: dict[str, str], live: dict[str, dict[str, Any]]):
             lo, hi = int(s["start_year"]), int(s["end_year"])
         except (KeyError, TypeError, ValueError):
             findings.append(("refused", f"{uid}: a {disp} segment has no usable years"))
+            continue
+        if lo > hi:
+            findings.append(("refused", f"{uid}: a {disp} segment runs backwards ({lo}-{hi})"))
             continue
         where = f"{uid} {lo}-{hi} ({disp})"
         basis = (s.get("basis") or "").strip()
@@ -254,7 +297,7 @@ def intended(unit: dict[str, str], live: dict[str, dict[str, Any]]):
             for y in range(lo, hi + 1):
                 alive = [c for c in cands if in_span(y, live[c]["start"], live[c]["end"])]
                 if len(alive) == 1:
-                    plan[y] = (alive[0], "", basis)
+                    _assign(y, alive[0], "", basis, where)
                 elif not alive:
                     clipped.append(y)
                 else:
@@ -278,7 +321,7 @@ def intended(unit: dict[str, str], live: dict[str, dict[str, Any]]):
             inside = [y for y in range(lo, hi + 1) if in_span(y, p0, p1)]
             after = [y for y in range(lo, hi + 1) if y >= p0 and not in_span(y, p0, p1)]
             for y in before:
-                plan[y] = (code, "back_cast", basis)
+                _assign(y, code, "back_cast", basis, where)
             for a, b in runs(inside):
                 findings.append(("back_cast_inside", f"{where}: {a}-{b} is inside {code}'s own "
                                                      f"span ({p0}-{p1}); a back_cast there is the "
@@ -289,11 +332,11 @@ def intended(unit: dict[str, str], live: dict[str, dict[str, Any]]):
         # matched, or proposed naming its polity: observed, clipped to the target's span
         for y in range(lo, hi + 1):
             if in_span(y, p0, p1):
-                plan[y] = (code, "", basis)
+                _assign(y, code, "", basis, where)
         out = [y for y in range(lo, hi + 1) if not in_span(y, p0, p1)]
         for a, b in runs(out):
             findings.append(("clipped", f"{where}: {a}-{b} is outside {code}'s span {p0}-{p1}"))
-    findings += unroutable_owned(uid, segs, page_codes, unit, live)
+    findings += unroutable_owned(uid, dict_segs, page_codes, unit, live)
     return plan, findings
 
 
@@ -376,7 +419,9 @@ def derive(ledger: list[dict[str, str]], aliases: list[dict[str, str]],
                             "unrecorded": [], "scoped": []}
     by_label: dict[str, list[dict[str, str]]] = collections.defaultdict(list)
     for a in aliases:
-        by_label[norm(a["source_label"])].append(a)
+        k = norm(a.get("source_label") or "")
+        if k:
+            by_label[k].append(a)
 
     for unit in ledger:
         if country and unit.get("country") != country:
@@ -394,8 +439,9 @@ def derive(ledger: list[dict[str, str]], aliases: list[dict[str, str]],
         # shared-name rule naming something else is most likely the other unit's rule, which is
         # the name gates' business rather than a conflict for this one.
         name = (unit.get("admin_name") or "").strip()
-        shared = ([a for a in by_label.get(norm(name), [])]
-                  if name and name not in forms and norm(name) != norm(unit["unit_id"]) else [])
+        nn = norm(name)
+        shared = ([a for a in by_label.get(nn, [])]
+                  if name and nn and name not in forms and nn != norm(unit["unit_id"]) else [])
         agreeing_shared = [a for a in shared if any(
             c == a["polity_code"] for c, _d, _b in plan.values())]
         for slug in slugs_for(existing + agreeing_shared, cfg):
@@ -406,17 +452,18 @@ def derive(ledger: list[dict[str, str]], aliases: list[dict[str, str]],
             scopes: dict[int, set[str]] = collections.defaultdict(set)
             unscoped: set[int] = set()
             for a in mine:
-                try:
-                    a0, a1 = int(a["year_start"]), int(a["year_end"])
-                except (TypeError, ValueError):
+                bounds = _alias_bounds(a)
+                if bounds is None:
                     continue
+                a0, a1 = bounds
                 ind = (a.get("indicator") or "").strip()
-                for y in range(a0, a1 + 1):
-                    covered[y].add(a["polity_code"])
-                    if ind:
-                        scopes[y].add(ind)
-                    else:
-                        unscoped.add(y)
+                for y in plan:
+                    if (a0 is None or y >= a0) and (a1 is None or y <= a1):
+                        covered[y].add(a["polity_code"])
+                        if ind:
+                            scopes[y].add(ind)
+                        else:
+                            unscoped.add(y)
             split = {}
             for y in sorted(set(scopes) - unscoped):
                 if y in plan:
@@ -429,12 +476,13 @@ def derive(ledger: list[dict[str, str]], aliases: list[dict[str, str]],
             for a in shared:
                 if a["source"] not in (slug, ""):
                     continue
-                try:
-                    a0, a1 = int(a["year_start"]), int(a["year_end"])
-                except (TypeError, ValueError):
+                bounds = _alias_bounds(a)
+                if bounds is None:
                     continue
-                for y in range(a0, a1 + 1):
-                    if y in plan and plan[y][0] == a["polity_code"]:
+                a0, a1 = bounds
+                for y in plan:
+                    if (a0 is None or y >= a0) and (a1 is None or y <= a1) \
+                            and plan[y][0] == a["polity_code"]:
                         covered[y].add(a["polity_code"])
             # The label this slug already uses for the unit; else the unit's own name when nobody
             # shares it (the panel slug files 493 of its 502 rules by name); else the id, which
@@ -487,9 +535,13 @@ def write_atomic(path: Path, rows: list[dict[str, str]]) -> None:
     w.writeheader()
     w.writerows({f: r.get(f, "") for f in ALIAS_FIELDS} for r in rows)
     tmp = path.with_suffix(f".{os.getpid()}.tmp")
-    with open(tmp, "w", encoding="utf-8", newline="") as fh:
-        fh.write(sio.getvalue())
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="") as fh:
+            fh.write(sio.getvalue())
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def append_atomic(path: Path, rows: list[dict[str, str]]) -> None:
@@ -499,15 +551,23 @@ def append_atomic(path: Path, rows: list[dict[str, str]]) -> None:
     registry rows written without a trailing empty `disposition` field came back with one, so a
     52-row append showed up as a 650-line diff that buried the rows actually added.
     """
-    old = path.read_bytes()
+    if not rows and path.exists():
+        return
+    old = path.read_bytes() if path.exists() else b""
     sio = io.StringIO()
     w = csv.DictWriter(sio, fieldnames=list(ALIAS_FIELDS), lineterminator="\r\n")
+    if not old:
+        w.writeheader()
     w.writerows({f: r.get(f, "") for f in ALIAS_FIELDS} for r in rows)
     sep = b"" if not old or old.endswith(b"\n") else b"\r\n"
     tmp = path.with_suffix(f".{os.getpid()}.tmp")
-    with open(tmp, "wb") as fh:
-        fh.write(old + sep + sio.getvalue().encode("utf-8"))
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "wb") as fh:
+            fh.write(old + sep + sio.getvalue().encode("utf-8"))
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def report(res: dict[str, list], verbose: bool = True) -> None:
@@ -565,9 +625,10 @@ def run(check: bool, country: str | None = None, verbose: bool = True,
             for script in ("write_label_alias_map.py", "write_manifest.py"):
                 subprocess.run([sys.executable, str(REPO / "scripts" / script)],
                                cwd=str(REPO), check=True)
-    if res["conflict"] or res["refused"] or res["back_cast_inside"]:
-        print("NOT RESOLVED: conflicts, refusals and back_cast-inside segments above were left "
-              "alone -- each needs a decision")
+    unresolved = [k for k in BLOCKING if k != "missing" and res[k]]
+    if unresolved:
+        print(f"NOT RESOLVED: {', '.join(unresolved)} above were left "
+              f"alone -- each needs a decision")
         return 1
     return 0
 
