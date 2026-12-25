@@ -87,6 +87,7 @@ Usage:
 Exit 1 if any hard check fails.
 """
 import argparse
+import ast
 import csv
 import glob
 import os
@@ -95,41 +96,40 @@ import sys
 
 import yaml
 
+from _common import DEAD_STATUS as DEAD_STATUSES, load_baseline
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLITIES = os.path.join(REPO, "wiki/polities")
 CSV_PATH = os.path.join(REPO, "data/final/polities_database.csv")
 BASELINE = os.path.join(REPO, "scripts/validate_references_baseline.txt")
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--warnings", action="store_true",
-                help="list every symmetry/dead-target/prose warning, not just counts")
-ap.add_argument("--no-baseline", action="store_true",
-                help="ignore the baseline file and report the full legacy backlog")
-A = ap.parse_args()
 
 # ---------------------------------------------------------------------------
 # The legal frontmatter key set, taken from the builder itself
 # ---------------------------------------------------------------------------
-# Read out of build_database.py's source rather than imported: importing it pulls
+# Read out of build_database.py's AST rather than imported: importing it pulls
 # in osgeo, and this check needs nothing but text. Either way the key set is the
 # builder's, so the two cannot drift.
 def builder_key_map():
-    src = open(os.path.join(REPO, "scripts/build_database.py"), encoding="utf-8").read()
-    try:
-        body = src.split("CSV_COLUMN_TO_FM_KEY = {", 1)[1].split("}", 1)[0]
-    except IndexError:
-        sys.exit("scripts/build_database.py no longer declares CSV_COLUMN_TO_FM_KEY; "
-                 "this check reads its key set from there")
-    return {m.group(1): m.group(2)
-            for m in re.finditer(r'"([^"]+)"\s*:\s*"([^"]+)"', body)}
+    path = os.path.join(REPO, "scripts/build_database.py")
+    with open(path, encoding="utf-8") as fh:
+        src = fh.read()
+    tree = ast.parse(src, filename=path)
+    for node in tree.body:
+        value = None
+        if isinstance(node, ast.Assign):
+            if any(isinstance(t, ast.Name) and t.id == "CSV_COLUMN_TO_FM_KEY" for t in node.targets):
+                value = node.value
+        elif isinstance(node, ast.AnnAssign):
+            if isinstance(node.target, ast.Name) and node.target.id == "CSV_COLUMN_TO_FM_KEY":
+                value = node.value
+        if value is not None:
+            parsed = ast.literal_eval(value)
+            if isinstance(parsed, dict):
+                return {str(k): str(v) for k, v in parsed.items()}
+    sys.exit("scripts/build_database.py no longer declares CSV_COLUMN_TO_FM_KEY; "
+             "this check reads its key set from there")
 
-
-CSV_COLUMN_TO_FM_KEY = builder_key_map()
-BUILDER_KEYS = set(CSV_COLUMN_TO_FM_KEY.values())
-
-# CSV column names that are NOT the frontmatter key: writing one of these is the
-# typo class this check exists for, so name it explicitly rather than as "unknown".
-CSV_ONLY_KEYS = {c: k for c, k in CSV_COLUMN_TO_FM_KEY.items() if c != k}
 
 # Descriptive keys the builder ignores by design. They document a decision on the
 # page (why a polygon is a proxy, why a row was retired) and are not written to
@@ -157,7 +157,6 @@ DESCRIPTIVE_KEYS = frozenset({
     "polygon_vintage", "polygon_vintage_note", "polygon_vintage_proxy",
     "polygon_vintage_drift", "polygon_vintage_drift_note",
 })
-ALLOWED_KEYS = BUILDER_KEYS | DESCRIPTIVE_KEYS
 
 # A FOUR-PART CODE WAS INVISIBLE AND A PHANTOM WAS REPORTED IN ITS PLACE. The pattern was
 # `\b[A-Z][A-Z0-9]{1,9}-\d{4}-\d{4}\b`, which has no optional subunit segment, and a hyphen
@@ -168,10 +167,11 @@ ALLOWED_KEYS = BUILDER_KEYS | DESCRIPTIVE_KEYS
 # lookbehind refuses a match that starts mid-code, and the optional group admits the
 # <ISO3>-<SUBUNIT>-<start>-<end> shape that 50 of 60 subnational rows use.
 CODE_RE = re.compile(r"(?<![A-Z0-9-])[A-Z][A-Z0-9]{1,9}(?:-[A-Z0-9]{1,12})?-\d{4}-\d{4}\b")
-# a link to another polity page, e.g. [CAN-1886-1948](can-1886-1948.md)
-PAGE_LINK_RE = re.compile(r"\]\((?!\.\.|https?:)([a-z0-9][a-z0-9_-]*\.md)(?:#[^)]*)?\)")
+# a link to another polity page, e.g. [CAN-1886-1948](can-1886-1948.md) or (./can-1886-1948.md)
+PAGE_LINK_RE = re.compile(
+    r"\]\((?!\.\.|https?:)(?:\./)?([A-Za-z0-9][A-Za-z0-9_-]*\.md)(?:#[^)]*)?\)"
+)
 CHAIN_LINE_RE = re.compile(r"^\s*[-*>]?\s*\**\s*(?:Predecessor|Successor)s?\b", re.I)
-from _common import DEAD_STATUS as DEAD_STATUSES, load_baseline
 
 # check 5: a period claimed inside a parenthesis, e.g. "Gambia (to 1889)"
 PAREN_RE = re.compile(r"\(([^()]*)\)")
@@ -183,6 +183,12 @@ PERIOD_FORMS = (
 )
 # a parenthesis that redirects rather than dates the row
 BANNER_WORDS = re.compile(r"SUPERSEDED|RETIRED|REPLACED|MERGED|SPLIT", re.I)
+FM_RE = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
+EMPTY_FM_RE = re.compile(r"\A---[ \t]*\r?\n---[ \t]*(?:\r?\n|\Z)")
+FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+HISTORY_MARKER = re.compile(
+    r"retired|superseded|redirect|replaced|former(?:ly)?|split (?:from|of|into|at)|merged|renamed|"
+    r"deleted|historical|legacy|~~|no longer|previously", re.I)
 
 
 def period_claims(text):
@@ -228,296 +234,336 @@ def as_codes(value):
     return out
 
 
-def split_page(path):
-    text = open(path, encoding="utf-8").read()
-    if not text.startswith("---\n"):
-        return {}, text
-    end = text.find("\n---\n", 4)
-    if end == -1:
-        return {}, text
+def _split_page_checked(path):
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    m_empty = EMPTY_FM_RE.match(text)
+    if m_empty:
+        return {}, text[m_empty.end():], None
+    m = FM_RE.match(text)
+    if not m:
+        return {}, text, None
     try:
-        fm = yaml.safe_load(text[4:end]) or {}
-    except yaml.YAMLError:
-        fm = {}
-    return fm, text[end + 5:]
+        fm = yaml.safe_load(m.group(1))
+    except yaml.YAMLError as exc:
+        return {}, text[m.end():], f"invalid YAML frontmatter: {exc}"
+    if fm is None:
+        return {}, text[m.end():], None
+    if not isinstance(fm, dict):
+        return {}, text[m.end():], f"frontmatter must be a YAML mapping, got {type(fm).__name__}"
+    return fm, text[m.end():], None
+
+
+def split_page(path):
+    fm, body, _err = _split_page_checked(path)
+    return fm, body
 
 
 def body_lines(body):
     """Body lines outside fenced code blocks, as (lineno, text)."""
-    out, fenced = [], False
-    for i, line in enumerate(body.split("\n"), 1):
-        if line.strip().startswith("```"):
-            fenced = not fenced
+    out = []
+    fence_char = ""
+    fence_len = 0
+    for i, line in enumerate(body.splitlines(), 1):
+        if fence_char:
+            if re.match(rf"^ {{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$", line):
+                fence_char = ""
+                fence_len = 0
             continue
-        if not fenced:
-            out.append((i, line))
+        m = FENCE_OPEN_RE.match(line)
+        if m:
+            marker, info = m.group(1), m.group(2)
+            if not (marker[0] == "`" and "`" in info):
+                fence_char = marker[0]
+                fence_len = len(marker)
+                continue
+        out.append((i, line))
     return out
 
 
-# ---------------------------------------------------------------------------
-# Load the database and the pages
-# ---------------------------------------------------------------------------
-db_status = {}
-with open(CSV_PATH, encoding="utf-8") as f:
-    for row in csv.DictReader(f):
-        db_status[row["polity_code"]] = (row.get("wiki_status") or "").strip()
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--warnings", action="store_true",
+                    help="list every symmetry/dead-target/prose warning, not just counts")
+    ap.add_argument("--no-baseline", action="store_true",
+                    help="ignore the baseline file and report the full legacy backlog")
+    args = ap.parse_args(argv)
 
-pages = [p for p in sorted(glob.glob(os.path.join(POLITIES, "*.md")))
-         if not os.path.basename(p).startswith("_")]  # _template.md holds placeholders
-page_files = {os.path.basename(p) for p in glob.glob(os.path.join(POLITIES, "*.md"))}
-baseline = (
-    set()
-    if A.no_baseline
-    else {
-        (parts[0], parts[1])
-        for line in load_baseline(BASELINE)
-        if len(parts := line.split()) >= 2
-    }
-)
-BASELINE_USED = set()
+    csv_col_to_fm_key = builder_key_map()
+    builder_keys = set(csv_col_to_fm_key.values())
+    csv_only_keys = {c: k for c, k in csv_col_to_fm_key.items() if c != k}
+    allowed_keys = builder_keys | DESCRIPTIVE_KEYS
 
+    # ---------------------------------------------------------------------------
+    # Load the database and the pages
+    # ---------------------------------------------------------------------------
+    db_status = {}
+    with open(CSV_PATH, encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            db_status[row["polity_code"]] = (row.get("wiki_status") or "").strip()
+    if not db_status:
+        print(f"FAIL: {CSV_PATH} holds no polity rows")
+        return 1
 
-def baselined(slug, target):
-    """True if this finding is baselined, recording that the line was needed."""
-    if (slug, target) in baseline:
-        BASELINE_USED.add((slug, target))
-        return True
-    return False
+    all_page_paths = sorted(glob.glob(os.path.join(POLITIES, "*.md")))
+    pages = [p for p in all_page_paths
+             if not os.path.basename(p).startswith("_")]  # _template.md holds placeholders
+    if not pages:
+        print(f"FAIL: no polity pages found under {POLITIES}")
+        return 1
+    page_files = {os.path.basename(p) for p in all_page_paths}
+    baseline = (
+        set()
+        if args.no_baseline
+        else {
+            (parts[0], parts[1])
+            for line in load_baseline(BASELINE)
+            if len(parts := line.split()) >= 2
+        }
+    )
+    baseline_used = set()
 
-parsed = {}
-for path in pages:
-    fm, body = split_page(path)
-    parsed[os.path.basename(path)[:-3]] = (fm, body)
+    def baselined(slug, target):
+        """True if this finding is baselined, recording that the line was needed."""
+        if (slug, target) in baseline:
+            baseline_used.add((slug, target))
+            return True
+        return False
 
-by_code = {fm.get("polity_code"): (slug, fm)
-           for slug, (fm, _) in parsed.items() if fm.get("polity_code")}
-
-print(f"{len(pages)} polity pages; {len(db_status):,} database rows; "
-      f"{len(ALLOWED_KEYS)} legal frontmatter keys "
-      f"({len(BUILDER_KEYS)} from the builder)")
-
-# ---------------------------------------------------------------------------
-# 1. Frontmatter keys the builder does not read
-# ---------------------------------------------------------------------------
-csv_name_typos, unknown_keys = [], []
-for slug, (fm, _) in sorted(parsed.items()):
-    for key in fm:
-        if key in ALLOWED_KEYS:
+    parsed = {}
+    bad_frontmatter = []
+    page_status = {}
+    for path in all_page_paths:
+        base = os.path.basename(path)
+        fm, body, fm_err = _split_page_checked(path)
+        page_status[base] = str(fm.get("status") or "").strip()
+        if base.startswith("_"):
             continue
-        if key in CSV_ONLY_KEYS:
-            csv_name_typos.append((slug, key, CSV_ONLY_KEYS[key]))
-        else:
-            unknown_keys.append((slug, key))
+        slug = base[:-3]
+        if fm_err:
+            bad_frontmatter.append((slug, fm_err))
+        parsed[slug] = (fm, body)
 
-print(f"\n1. FRONTMATTER KEYS: {len(csv_name_typos)} CSV column name(s) used as a "
-      f"key, {len(unknown_keys)} unrecognised key(s)")
-for slug, key, want in csv_name_typos:
-    print(f"   FAIL {slug:26s} `{key}:` is a CSV column name; the builder reads "
-          f"`{want}:` and drops this")
-for slug, key in unknown_keys:
-    print(f"   FAIL {slug:26s} `{key}:` is read by nothing — a typo, or add it to "
-          f"DESCRIPTIVE_KEYS")
+    by_code = {fm.get("polity_code"): (slug, fm)
+               for slug, (fm, _) in parsed.items() if fm.get("polity_code")}
 
-# ---------------------------------------------------------------------------
-# 2. predecessor / successor codes must resolve
-# ---------------------------------------------------------------------------
-dangling, dangling_baselined = [], 0
-for slug, (fm, _) in sorted(parsed.items()):
-    for field in ("predecessor", "successor"):
-        for code in as_codes(fm.get(field)):
-            if code in db_status:
+    print(f"{len(pages)} polity pages; {len(db_status):,} database rows; "
+          f"{len(allowed_keys)} legal frontmatter keys "
+          f"({len(builder_keys)} from the builder)")
+
+    if bad_frontmatter:
+        print(f"\n0. MALFORMED FRONTMATTER YAML: {len(bad_frontmatter)} page(s)")
+        for slug, err in bad_frontmatter:
+            print(f"   FAIL {slug:26s} {err}")
+
+    # ---------------------------------------------------------------------------
+    # 1. Frontmatter keys the builder does not read
+    # ---------------------------------------------------------------------------
+    csv_name_typos, unknown_keys = [], []
+    for slug, (fm, _) in sorted(parsed.items()):
+        for key in fm:
+            if key in allowed_keys:
                 continue
-            if baselined(slug, code):
-                dangling_baselined += 1
-                continue
-            dangling.append((slug, field, code))
-
-print(f"\n2. DANGLING PREDECESSOR/SUCCESSOR: {len(dangling)} new "
-      f"({dangling_baselined} baselined)")
-for slug, field, code in dangling:
-    print(f"   FAIL {slug:26s} {field}: {code}  (no such row)")
-
-# ---------------------------------------------------------------------------
-# 3. symmetry and dead targets — WARNINGS, never fail
-# ---------------------------------------------------------------------------
-asymmetric, dead = [], []
-for slug, (fm, _) in sorted(parsed.items()):
-    me = fm.get("polity_code")
-    for field, mirror in (("successor", "predecessor"), ("predecessor", "successor")):
-        for code in as_codes(fm.get(field)):
-            other = by_code.get(code)
-            if other is not None and me not in as_codes(other[1].get(mirror)):
-                asymmetric.append((slug, field, code, mirror))
-    if str(fm.get("status")) in DEAD_STATUSES:
-        continue
-    for field in ("predecessor", "successor"):
-        for code in as_codes(fm.get(field)):
-            if db_status.get(code) in DEAD_STATUSES:
-                dead.append((slug, field, code, db_status[code]))
-
-print(f"\n3. SYMMETRY AND DEAD TARGETS (warnings, do not fail): "
-      f"{len(asymmetric)} one-sided link(s), {len(dead)} link(s) into a "
-      f"retired/superseded row")
-shown = asymmetric if A.warnings else asymmetric[:5]
-for slug, field, code, mirror in shown:
-    print(f"   warn {slug:26s} {field}: {code}, but {code} does not list it as "
-          f"{mirror}")
-if len(shown) < len(asymmetric):
-    print(f"   ... {len(asymmetric) - len(shown)} more (--warnings to list all)")
-for slug, field, code, status in (dead if A.warnings else dead[:8]):
-    print(f"   warn {slug:26s} {field}: {code} is {status}")
-if not A.warnings and len(dead) > 8:
-    print(f"   ... {len(dead) - 8} more (--warnings to list all)")
-
-# ---------------------------------------------------------------------------
-# 4. codes and page links in bodies
-# ---------------------------------------------------------------------------
-asserted, broken_links, prose = [], [], []
-asserted_baselined = broken_baselined = 0
-for slug, (fm, body) in sorted(parsed.items()):
-    # a retired/superseded page's banner deliberately names its replacements
-    banner_codes = set()
-    if str(fm.get("status")) in DEAD_STATUSES:
-        banner_codes = {str(c) for c in
-                        as_codes(fm.get("redirect")) + as_codes(fm.get("superseded_by"))}
-    for lineno, line in body_lines(body):
-        for m in PAGE_LINK_RE.finditer(line):
-            target = m.group(1)
-            if target in page_files:
-                continue
-            if baselined(slug, target):
-                broken_baselined += 1
-                continue
-            broken_links.append((slug, lineno, target))
-        for m in CODE_RE.finditer(line):
-            code = m.group(0)
-            if code in db_status or code in banner_codes:
-                continue
-            if CHAIN_LINE_RE.match(line):
-                if baselined(slug, code):
-                    asserted_baselined += 1
-                else:
-                    asserted.append((slug, lineno, code, line.strip()[:70]))
+            if key in csv_only_keys:
+                csv_name_typos.append((slug, key, csv_only_keys[key]))
             else:
-                prose.append((slug, lineno, code))
+                unknown_keys.append((slug, key))
 
-print(f"\n4. CODES IN PAGE BODIES: {len(asserted)} new code(s) asserted as a chain "
-      f"neighbour ({asserted_baselined} baselined), {len(broken_links)} broken page "
-      f"link(s) ({broken_baselined} baselined)")
-for slug, lineno, code, ctx in asserted:
-    print(f"   FAIL {slug:26s} L{lineno}: {code} does not exist — {ctx}")
-for slug, lineno, target in broken_links:
-    print(f"   FAIL {slug:26s} L{lineno}: link to {target}, which is not in "
-          f"wiki/polities/")
+    print(f"\n1. FRONTMATTER KEYS: {len(csv_name_typos)} CSV column name(s) used as a "
+          f"key, {len(unknown_keys)} unrecognised key(s)")
+    for slug, key, want in csv_name_typos:
+        print(f"   FAIL {slug:26s} `{key}:` is a CSV column name; the builder reads "
+              f"`{want}:` and drops this")
+    for slug, key in unknown_keys:
+        print(f"   FAIL {slug:26s} `{key}:` is read by nothing — a typo, or add it to "
+              f"DESCRIPTIVE_KEYS")
 
-print(f"\n   {len(prose)} bare prose mention(s) of a nonexistent code "
-      f"(warning: deleted rows, rejected splits and hypothetical rows are "
-      f"legitimately named)")
-for slug, lineno, code in (prose if A.warnings else prose[:5]):
-    print(f"   warn {slug:26s} L{lineno}: {code}")
-if not A.warnings and len(prose) > 5:
-    print(f"   ... {len(prose) - 5} more (--warnings to list all)")
+    # ---------------------------------------------------------------------------
+    # 2. predecessor / successor codes must resolve
+    # ---------------------------------------------------------------------------
+    dangling, dangling_baselined = [], 0
+    for slug, (fm, _) in sorted(parsed.items()):
+        for field in ("predecessor", "successor"):
+            for code in as_codes(fm.get(field)):
+                if code in db_status:
+                    continue
+                if baselined(slug, code):
+                    dangling_baselined += 1
+                    continue
+                dangling.append((slug, field, code))
 
-# ---------------------------------------------------------------------------
-# 4b. live links into retired/superseded rows
-# ---------------------------------------------------------------------------
-# Check 3 WARNS about a frontmatter predecessor/successor that names a dead row, and stays a
-# warning because fixing frontmatter changes the published CSV. The same defect in PROSE changes
-# nothing published, so there is no reason to tolerate it. An audit on 2026-09-24 found 51 body
-# lines on live pages whose Predecessor:/Successor: line or markdown link pointed a reader at a
-# retired or superseded page -- e.g. five Italian pre-unification states naming ITA-1861-1919 as
-# their successor two months after it was split in three -- with no word on the line saying so.
-# A reader following the chain lands on a row the database no longer uses.
-#
-# What fails, on a live page and outside fenced code:
-#   - a markdown link to a wiki/polities page whose frontmatter status is retired/superseded, and
-#   - a Predecessor:/Successor: line naming a retired/superseded code,
-# unless the SAME line says the target is dead (retired, superseded, replaced, split, merged,
-# renamed, redirect, historical, ...). Repointing at the live row and naming the one it replaced
-# satisfies it; so does keeping a deliberate reference ("see the note on the superseded row").
-HISTORY_MARKER = re.compile(
-    r"retired|superseded|redirect|replaced|former(?:ly)?|split (?:from|of|into|at)|merged|renamed|"
-    r"deleted|historical|legacy|~~|no longer|previously", re.I)
-page_status = {os.path.basename(p): str(split_page(p)[0].get("status"))
-               for p in glob.glob(os.path.join(POLITIES, "*.md"))}
-dead_links, dead_links_baselined = [], 0
-for slug, (fm, body) in sorted(parsed.items()):
-    if str(fm.get("status")) in DEAD_STATUSES:
-        continue
-    for lineno, line in body_lines(body):
-        targets = [m.group(1) for m in PAGE_LINK_RE.finditer(line)
-                   if page_status.get(m.group(1)) in DEAD_STATUSES]
-        if CHAIN_LINE_RE.match(line):
-            targets += [m.group(0) for m in CODE_RE.finditer(line)
-                        if db_status.get(m.group(0)) in DEAD_STATUSES]
-        if not targets or HISTORY_MARKER.search(line):
+    print(f"\n2. DANGLING PREDECESSOR/SUCCESSOR: {len(dangling)} new "
+          f"({dangling_baselined} baselined)")
+    for slug, field, code in dangling:
+        print(f"   FAIL {slug:26s} {field}: {code}  (no such row)")
+
+    # ---------------------------------------------------------------------------
+    # 3. symmetry and dead targets — WARNINGS, never fail
+    # ---------------------------------------------------------------------------
+    asymmetric, dead = [], []
+    for slug, (fm, _) in sorted(parsed.items()):
+        me = fm.get("polity_code")
+        for field, mirror in (("successor", "predecessor"), ("predecessor", "successor")):
+            for code in as_codes(fm.get(field)):
+                other = by_code.get(code)
+                if other is not None and me not in as_codes(other[1].get(mirror)):
+                    asymmetric.append((slug, field, code, mirror))
+        if str(fm.get("status") or "").strip() in DEAD_STATUSES:
             continue
-        for target in dict.fromkeys(targets):
-            if baselined(slug, target):
-                dead_links_baselined += 1
+        for field in ("predecessor", "successor"):
+            for code in as_codes(fm.get(field)):
+                if db_status.get(code) in DEAD_STATUSES:
+                    dead.append((slug, field, code, db_status[code]))
+
+    print(f"\n3. SYMMETRY AND DEAD TARGETS (warnings, do not fail): "
+          f"{len(asymmetric)} one-sided link(s), {len(dead)} link(s) into a "
+          f"retired/superseded row")
+    shown = asymmetric if args.warnings else asymmetric[:5]
+    for slug, field, code, mirror in shown:
+        print(f"   warn {slug:26s} {field}: {code}, but {code} does not list it as "
+              f"{mirror}")
+    if len(shown) < len(asymmetric):
+        print(f"   ... {len(asymmetric) - len(shown)} more (--warnings to list all)")
+    for slug, field, code, status in (dead if args.warnings else dead[:8]):
+        print(f"   warn {slug:26s} {field}: {code} is {status}")
+    if not args.warnings and len(dead) > 8:
+        print(f"   ... {len(dead) - 8} more (--warnings to list all)")
+
+    # ---------------------------------------------------------------------------
+    # 4. codes and page links in bodies
+    # ---------------------------------------------------------------------------
+    asserted, broken_links, prose = [], [], []
+    asserted_baselined = broken_baselined = 0
+    for slug, (fm, body) in sorted(parsed.items()):
+        # a retired/superseded page's banner deliberately names its replacements
+        banner_codes = set()
+        if str(fm.get("status") or "").strip() in DEAD_STATUSES:
+            banner_codes = {str(c) for c in
+                            as_codes(fm.get("redirect")) + as_codes(fm.get("superseded_by"))}
+        for lineno, line in body_lines(body):
+            for m in PAGE_LINK_RE.finditer(line):
+                target = m.group(1)
+                if target in page_files:
+                    continue
+                if baselined(slug, target):
+                    broken_baselined += 1
+                    continue
+                broken_links.append((slug, lineno, target))
+            for m in CODE_RE.finditer(line):
+                code = m.group(0)
+                if code in db_status or code in banner_codes:
+                    continue
+                if CHAIN_LINE_RE.match(line):
+                    if baselined(slug, code):
+                        asserted_baselined += 1
+                    else:
+                        asserted.append((slug, lineno, code, line.strip()[:70]))
+                else:
+                    prose.append((slug, lineno, code))
+
+    print(f"\n4. CODES IN PAGE BODIES: {len(asserted)} new code(s) asserted as a chain "
+          f"neighbour ({asserted_baselined} baselined), {len(broken_links)} broken page "
+          f"link(s) ({broken_baselined} baselined)")
+    for slug, lineno, code, ctx in asserted:
+        print(f"   FAIL {slug:26s} L{lineno}: {code} does not exist — {ctx}")
+    for slug, lineno, target in broken_links:
+        print(f"   FAIL {slug:26s} L{lineno}: link to {target}, which is not in "
+              f"wiki/polities/")
+
+    print(f"\n   {len(prose)} bare prose mention(s) of a nonexistent code "
+          f"(warning: deleted rows, rejected splits and hypothetical rows are "
+          f"legitimately named)")
+    for slug, lineno, code in (prose if args.warnings else prose[:5]):
+        print(f"   warn {slug:26s} L{lineno}: {code}")
+    if not args.warnings and len(prose) > 5:
+        print(f"   ... {len(prose) - 5} more (--warnings to list all)")
+
+    # ---------------------------------------------------------------------------
+    # 4b. live links into retired/superseded rows
+    # ---------------------------------------------------------------------------
+    dead_links, dead_links_baselined = [], 0
+    for slug, (fm, body) in sorted(parsed.items()):
+        if str(fm.get("status") or "").strip() in DEAD_STATUSES:
+            continue
+        for lineno, line in body_lines(body):
+            targets = [m.group(1) for m in PAGE_LINK_RE.finditer(line)
+                       if page_status.get(m.group(1)) in DEAD_STATUSES]
+            if CHAIN_LINE_RE.match(line):
+                targets += [m.group(0) for m in CODE_RE.finditer(line)
+                            if db_status.get(m.group(0)) in DEAD_STATUSES]
+            if not targets or HISTORY_MARKER.search(line):
                 continue
-            dead_links.append((slug, lineno, target, line.strip()[:70]))
+            for target in dict.fromkeys(targets):
+                if baselined(slug, target):
+                    dead_links_baselined += 1
+                    continue
+                dead_links.append((slug, lineno, target, line.strip()[:70]))
 
-print(f"\n4b. LIVE LINKS INTO DEAD ROWS: {len(dead_links)} link(s) or chain line(s) pointing at a "
-      f"retired/superseded page without saying so ({dead_links_baselined} baselined)")
-for slug, lineno, target, ctx in dead_links:
-    print(f"   FAIL {slug:26s} L{lineno}: {target} is retired/superseded — point at its "
-          f"redirect/superseded_by, or say on the line that it is dead — {ctx}")
+    print(f"\n4b. LIVE LINKS INTO DEAD ROWS: {len(dead_links)} link(s) or chain line(s) pointing at a "
+          f"retired/superseded page without saying so ({dead_links_baselined} baselined)")
+    for slug, lineno, target, ctx in dead_links:
+        print(f"   FAIL {slug:26s} L{lineno}: {target} is retired/superseded — point at its "
+              f"redirect/superseded_by, or say on the line that it is dead — {ctx}")
 
-# ---------------------------------------------------------------------------
-# 5. periods claimed by the page title / polity_name
-# ---------------------------------------------------------------------------
-bad_titles, title_baselined = [], 0
-for slug, (fm, body) in sorted(parsed.items()):
-    try:
-        start = int(fm["start_year"])
-        end = int(fm["end_year"])
-    except (KeyError, TypeError, ValueError):
-        continue
-    ok_start, ok_end = {start}, {end, end - 1}
-    embedded = code_years(fm.get("polity_code"))
-    if embedded:                       # code/columns disagreement is another gate's
-        ok_start.add(embedded[0])
-        ok_end.update((embedded[1], embedded[1] - 1))
+    # ---------------------------------------------------------------------------
+    # 5. periods claimed by the page title / polity_name
+    # ---------------------------------------------------------------------------
+    bad_titles, title_baselined = [], 0
+    for slug, (fm, body) in sorted(parsed.items()):
+        try:
+            start = int(fm["start_year"])
+            end = int(fm["end_year"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        ok_start, ok_end = {start}, {end, end - 1}
+        embedded = code_years(fm.get("polity_code"))
+        if embedded:                       # code/columns disagreement is another gate's
+            ok_start.add(embedded[0])
+            ok_end.update((embedded[1], embedded[1] - 1))
 
-    heading = next((line.strip() for _, line in body_lines(body)
-                    if line.startswith("# ")), "")
-    for where, text in (("title", heading), ("polity_name", fm.get("polity_name"))):
-        for form, cs, ce, raw in period_claims(text):
-            wrong = ((cs is not None and cs not in ok_start)
-                     or (ce is not None and ce not in ok_end))
-            if not wrong:
-                continue
-            if baselined(slug, f"({raw})"):
-                title_baselined += 1
-                continue
-            bad_titles.append((slug, where, raw, start, end))
+        heading = next((line.strip() for _, line in body_lines(body)
+                        if line.startswith("# ")), "")
+        for where, text in (("title", heading), ("polity_name", fm.get("polity_name"))):
+            for form, cs, ce, raw in period_claims(text):
+                wrong = ((cs is not None and cs not in ok_start)
+                         or (ce is not None and ce not in ok_end))
+                if not wrong:
+                    continue
+                if baselined(slug, f"({raw})"):
+                    title_baselined += 1
+                    continue
+                bad_titles.append((slug, where, raw, start, end))
 
-print(f"\n5. TITLE PERIODS: {len(bad_titles)} claimed period(s) the row does not "
-      f"have ({title_baselined} baselined)")
-for slug, where, raw, start, end in bad_titles:
-    print(f"   FAIL {slug:26s} {where} claims ({raw}), but the row is "
-          f"{start}-{end}")
+    print(f"\n5. TITLE PERIODS: {len(bad_titles)} claimed period(s) the row does not "
+          f"have ({title_baselined} baselined)")
+    for slug, where, raw, start, end in bad_titles:
+        print(f"   FAIL {slug:26s} {where} claims ({raw}), but the row is "
+              f"{start}-{end}")
 
-# ---------------------------------------------------------------------------
-# 6. baseline lines nothing matched — warnings: a dead line hides no defect, but
-#    it records work already done as if it were outstanding
-# ---------------------------------------------------------------------------
-stale = sorted(baseline - BASELINE_USED)
-print(f"\n6. STALE BASELINE LINES (warnings, do not fail): {len(stale)} of "
-      f"{len(baseline)} line(s) matched nothing in this run")
-for slug, target in (stale if A.warnings else stale[:8]):
-    print(f"   warn {slug:26s} {target} is no longer named by the page — delete "
-          f"the baseline line")
-if not A.warnings and len(stale) > 8:
-    print(f"   ... {len(stale) - 8} more (--warnings to list all)")
+    # ---------------------------------------------------------------------------
+    # 6. baseline lines nothing matched — warnings: a dead line hides no defect, but
+    #    it records work already done as if it were outstanding
+    # ---------------------------------------------------------------------------
+    stale = sorted(baseline - baseline_used)
+    print(f"\n6. STALE BASELINE LINES (warnings, do not fail): {len(stale)} of "
+          f"{len(baseline)} line(s) matched nothing in this run")
+    for slug, target in (stale if args.warnings else stale[:8]):
+        print(f"   warn {slug:26s} {target} is no longer named by the page — delete "
+              f"the baseline line")
+    if not args.warnings and len(stale) > 8:
+        print(f"   ... {len(stale) - 8} more (--warnings to list all)")
 
-# ---------------------------------------------------------------------------
-fail = bool(csv_name_typos or unknown_keys or dangling or asserted or broken_links
-            or dead_links or bad_titles)
-print(f"\n{'FAIL' if fail else 'PASS'}: {len(csv_name_typos) + len(unknown_keys)} "
-      f"bad frontmatter key(s), {len(dangling)} dangling chain ref(s), "
-      f"{len(asserted)} asserted-but-absent code(s), {len(broken_links)} broken "
-      f"page link(s), {len(dead_links)} live link(s) into a dead row, {len(bad_titles)} bad title period(s); "
-      f"{len(asymmetric) + len(dead) + len(prose) + len(stale)} warning(s) ignored")
-sys.exit(1 if fail else 0)
+    # ---------------------------------------------------------------------------
+    fail = bool(bad_frontmatter or csv_name_typos or unknown_keys or dangling
+                or asserted or broken_links or dead_links or bad_titles)
+    print(f"\n{'FAIL' if fail else 'PASS'}: {len(csv_name_typos) + len(unknown_keys)} "
+          f"bad frontmatter key(s), {len(dangling)} dangling chain ref(s), "
+          f"{len(asserted)} asserted-but-absent code(s), {len(broken_links)} broken "
+          f"page link(s), {len(dead_links)} live link(s) into a dead row, {len(bad_titles)} bad title period(s)"
+          + (f", {len(bad_frontmatter)} malformed frontmatter file(s)" if bad_frontmatter else "")
+          + f"; {len(asymmetric) + len(dead) + len(prose) + len(stale)} warning(s) ignored")
+    return 1 if fail else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

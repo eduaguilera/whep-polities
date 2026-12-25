@@ -25,7 +25,9 @@ IMPORTANT — this script REWRITES constructed.gpkg from scratch every run
     derived artifact (gitignored). Add the recipe here instead.
 """
 from __future__ import annotations
+import os
 import sys
+import tempfile
 from pathlib import Path
 from osgeo import ogr, osr
 
@@ -227,8 +229,10 @@ def _keep_parts_within(geom: ogr.Geometry, lon_min: float, lat_min: float,
         f"POLYGON(({lon_min} {lat_min},{lon_max} {lat_min},{lon_max} {lat_max},"
         f"{lon_min} {lat_max},{lon_min} {lat_min}))"
     )
-    if geom.GetGeometryType() not in (ogr.wkbMultiPolygon, ogr.wkbMultiPolygon25D):
-        return geom.Clone() if geom.Intersects(env) else None
+    if ogr.GT_Flatten(geom.GetGeometryType()) != ogr.wkbMultiPolygon:
+        if geom.Intersects(env):
+            return _only_polygons(geom.Clone())
+        return ogr.Geometry(ogr.wkbMultiPolygon)
     out = ogr.Geometry(ogr.wkbMultiPolygon)
     for i in range(geom.GetGeometryCount()):
         part = geom.GetGeometryRef(i)
@@ -270,14 +274,17 @@ def _crownland(feature_id: str) -> ogr.Geometry:
     ds = ogr.Open(str(CROWNLANDS))
     lyr = ds.GetLayer()
     src_srs = lyr.GetSpatialRef()
-    transform = (
-        osr.CoordinateTransformation(src_srs, wgs84_lonlat())
-        if src_srs is not None
-        else None
-    )
+    transform = None
+    if src_srs is not None:
+        src_trad = src_srs.Clone()
+        src_trad.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+        transform = osr.CoordinateTransformation(src_trad, wgs84_lonlat())
     for f in lyr:
         if str(f.GetField("id")) == str(feature_id):
-            g = f.GetGeometryRef().Clone()
+            raw = f.GetGeometryRef()
+            if raw is None or raw.IsEmpty():
+                raise ValueError(f"crownlands feature id={feature_id!r} has null/empty geometry")
+            g = raw.Clone()
             if transform is not None:
                 g.Transform(transform)
             return g
@@ -374,10 +381,12 @@ def _valid(g: ogr.Geometry, label: str) -> ogr.Geometry:
     territory rather than fixing the encoding, and the builder should say so instead of
     silently publishing the difference.
     """
+    if g is None or g.IsEmpty():
+        raise ValueError(f"{label}: source geometry is null or empty")
     if g.IsValid():
         return g
     fixed = g.MakeValid()
-    if fixed is None or not fixed.IsValid():
+    if fixed is None or fixed.IsEmpty() or not fixed.IsValid():
         raise ValueError(f"{label}: MakeValid produced nothing usable")
     before = g.GetArea()
     if before > 0:
@@ -396,18 +405,16 @@ def _difference(base: ogr.Geometry, *subtract: ogr.Geometry) -> ogr.Geometry:
     acc = base.Clone()
     for g in subtract:
         acc = acc.Difference(g)
-    if acc.GetGeometryType() != ogr.wkbMultiPolygon:
-        acc = ogr.ForceToMultiPolygon(acc)
-    return acc
+    return _only_polygons(acc)
 
 
 def _union(*geoms: ogr.Geometry) -> ogr.Geometry:
+    if not geoms:
+        raise ValueError("_union requires at least one geometry")
     acc = geoms[0].Clone()
     for g in geoms[1:]:
         acc = acc.Union(g)
-    if acc.GetGeometryType() != ogr.wkbMultiPolygon:
-        acc = ogr.ForceToMultiPolygon(acc)
-    return acc
+    return _only_polygons(acc)
 
 
 def _eurostat_gisco_country(iso3: str) -> ogr.Geometry:
@@ -1935,8 +1942,14 @@ def _drop_holes_below(geom: ogr.Geometry, max_deg2: float) -> ogr.Geometry:
     two rings, the 0.01-degree step loads in s2. The area moved is the rings' own, 0.00028 km2.
     """
     out = ogr.Geometry(ogr.wkbMultiPolygon)
-    for i in range(geom.GetGeometryCount()):
-        part = geom.GetGeometryRef(i)
+    parts = (
+        [geom]
+        if ogr.GT_Flatten(geom.GetGeometryType()) == ogr.wkbPolygon
+        else [geom.GetGeometryRef(i) for i in range(geom.GetGeometryCount())]
+    )
+    for part in parts:
+        if part is None or part.GetGeometryCount() == 0:
+            continue
         poly = ogr.Geometry(ogr.wkbPolygon)
         poly.AddGeometry(part.GetGeometryRef(0).Clone())
         for j in range(1, part.GetGeometryCount()):
@@ -2965,14 +2978,17 @@ def _memel_territory() -> ogr.Geometry:
 def _shifted_south(geom: ogr.Geometry, dlat: float) -> ogr.Geometry:
     """`geom` moved `dlat` degrees south (a copy)."""
     g = geom.Clone()
-    for i in range(g.GetGeometryCount()):
-        poly = g.GetGeometryRef(i)
-        rings = [poly] if poly.GetGeometryType() == ogr.wkbLinearRing else [
-            poly.GetGeometryRef(j) for j in range(poly.GetGeometryCount())]
-        for ring in rings:
-            for k in range(ring.GetPointCount()):
-                x, y = ring.GetX(k), ring.GetY(k)
-                ring.SetPoint_2D(k, x, y - dlat)
+
+    def _shift(part: ogr.Geometry) -> None:
+        if part.GetGeometryCount() == 0:
+            for k in range(part.GetPointCount()):
+                x, y = part.GetX(k), part.GetY(k)
+                part.SetPoint_2D(k, x, y - dlat)
+        else:
+            for i in range(part.GetGeometryCount()):
+                _shift(part.GetGeometryRef(i))
+
+    _shift(g)
     return g
 
 
@@ -4320,7 +4336,10 @@ def _ohm_json_to_shapely(fname: str):
     if not path.exists():
         raise FileNotFoundError(f"{path} missing - run scripts/sources/openhistoricalmap/fetch.sh first.")
     data = json.loads(path.read_text(encoding="utf-8"))
-    el = data["elements"][0]
+    elements = data.get("elements") or []
+    if not elements:
+        raise LookupError(f"{path.name} has no elements")
+    el = elements[0]
     if el.get("type") == "way":
         coords = [(p["lon"], p["lat"]) for p in el["geometry"]]
         return shapely.make_valid(Polygon(coords))
@@ -6383,35 +6402,86 @@ BUILDERS = [
 ]
 
 
+def _cleanup_gpkg_tmp(tmp_path: str) -> None:
+    for p in (tmp_path, f"{tmp_path}-wal", f"{tmp_path}-shm"):
+        if os.path.exists(p):
+            os.unlink(p)
+
+
 def main() -> int:
+    seen_codes: set[str] = set()
+    duplicates: list[str] = []
+    for code, _name, _builder, _provenance in BUILDERS:
+        if code in seen_codes:
+            duplicates.append(code)
+        seen_codes.add(code)
+    if duplicates:
+        print(
+            f"FAIL: duplicate polity_code entries in BUILDERS: {sorted(set(duplicates))}",
+            file=sys.stderr,
+        )
+        return 1
+
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    if OUT.exists():
-        OUT.unlink()
-
-    drv = ogr.GetDriverByName("GPKG")
-    ds = drv.CreateDataSource(str(OUT))
-    srs = wgs84_lonlat()
-    layer = ds.CreateLayer("constructed", srs, ogr.wkbMultiPolygon)
-    layer.CreateField(ogr.FieldDefn("polity_code", ogr.OFTString))
-    layer.CreateField(ogr.FieldDefn("polity_name", ogr.OFTString))
-    layer.CreateField(ogr.FieldDefn("provenance", ogr.OFTString))
-
-    defn = layer.GetLayerDefn()
-    for code, name, builder, provenance in BUILDERS:
-        try:
-            geom = builder()
-        except Exception as e:
-            print(f"  FAIL {code}: {e}", file=sys.stderr)
-            continue
-        feat = ogr.Feature(defn)
-        feat.SetField("polity_code", code)
-        feat.SetField("polity_name", name)
-        feat.SetField("provenance", provenance)
-        feat.SetGeometry(geom)
-        layer.CreateFeature(feat)
-        print(f"  OK   {code}: {name}")
+    fd, tmp_path = tempfile.mkstemp(prefix=".constructed-", suffix=".gpkg", dir=str(OUT.parent))
+    os.close(fd)
+    os.unlink(tmp_path)
 
     ds = None
+    failures: list[str] = []
+    try:
+        drv = ogr.GetDriverByName("GPKG")
+        ds = drv.CreateDataSource(tmp_path)
+        if ds is None:
+            raise RuntimeError(f"Could not create temporary GeoPackage at {tmp_path}")
+        srs = wgs84_lonlat()
+        layer = ds.CreateLayer("constructed", srs, ogr.wkbMultiPolygon)
+        layer.CreateField(ogr.FieldDefn("polity_code", ogr.OFTString))
+        layer.CreateField(ogr.FieldDefn("polity_name", ogr.OFTString))
+        layer.CreateField(ogr.FieldDefn("provenance", ogr.OFTString))
+
+        defn = layer.GetLayerDefn()
+        for code, name, builder, provenance in BUILDERS:
+            try:
+                geom = builder()
+            except Exception as e:
+                print(f"  FAIL {code}: {e}", file=sys.stderr)
+                failures.append(code)
+                continue
+            if geom is None or geom.IsEmpty():
+                print(f"  FAIL {code}: builder returned null or empty geometry", file=sys.stderr)
+                failures.append(code)
+                continue
+            geom = _only_polygons(geom)
+            if geom.IsEmpty():
+                print(f"  FAIL {code}: builder produced no polygonal geometry", file=sys.stderr)
+                failures.append(code)
+                continue
+            feat = ogr.Feature(defn)
+            feat.SetField("polity_code", code)
+            feat.SetField("polity_name", name)
+            feat.SetField("provenance", provenance)
+            feat.SetGeometry(geom)
+            layer.CreateFeature(feat)
+            print(f"  OK   {code}: {name}")
+
+        ds = None
+        if failures:
+            _cleanup_gpkg_tmp(tmp_path)
+            print(
+                f"FAIL: {len(failures)} builder(s) failed ({', '.join(failures[:10])}); "
+                f"{OUT} left unchanged",
+                file=sys.stderr,
+            )
+            return 1
+        os.replace(tmp_path, str(OUT))
+    except BaseException:
+        ds = None
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        _cleanup_gpkg_tmp(tmp_path)
+        raise
+
     print(f"Wrote: {OUT}")
     return 0
 

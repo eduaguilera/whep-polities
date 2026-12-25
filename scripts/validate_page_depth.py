@@ -76,15 +76,16 @@ def page_depth(code: str):
     fp = os.path.join(PAGES, f"{code.lower()}.md")
     if not os.path.exists(fp):
         return None
-    txt = open(fp, encoding="utf-8").read()
+    with open(fp, encoding="utf-8") as fh:
+        txt = fh.read()
     return len(txt), len(CITE.findall(txt))
 
 
-def main() -> int:
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--list", action="store_true",
                     help="print every stub with its row count, worst first")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     if not os.path.exists(BASIS):
         print(f"FAIL: {BASIS} not found (run pipelines/polity-autoimprove/04_territory_basis.py)")
@@ -118,6 +119,10 @@ def main() -> int:
             stubs[code] = (rows_n, nbytes)
 
     total_rows = sum(receiving.values())
+    if total_rows <= 0:
+        print("FAIL: territory_basis.csv has no data-receiving polities (all layerb_data_rows <= 0)")
+        return 1
+
     stub_rows = sum(v[0] for v in stubs.values())
     print(f"{len(receiving)} data-receiving polities, {total_rows:,} layer-B rows")
     print(f"stubs (<{BYTE_FLOOR} bytes AND zero ../sources/ citations): "
@@ -130,6 +135,7 @@ def main() -> int:
             mark = " " if code in baseline else "N"
             print(f"  {mark} {code:16s} rows={rows_n:6d} {nbytes:5d}B")
 
+    missing_page_set = set(missing_page)
     new = sorted(set(stubs) - baseline)
     print(f"\nUNBASELINED STUB PAGES: {len(new)}")
     for code in new:
@@ -139,7 +145,9 @@ def main() -> int:
               f"thinness is accepted for now, add it to "
               f"scripts/validate_page_depth_baseline.txt with a reason")
 
-    graduated = sorted(c for c in baseline if c in receiving and c not in stubs)
+    graduated = sorted(
+        c for c in baseline if c in receiving and c not in stubs and c not in missing_page_set
+    )
     print(f"\nBASELINED PAGES THAT ARE NO LONGER STUBS: {len(graduated)}")
     for code in graduated:
         depth = page_depth(code)
@@ -148,8 +156,8 @@ def main() -> int:
               f"its line from scripts/validate_page_depth_baseline.txt and say in the "
               f"commit what was documented")
 
-    stale = sorted(c for c in baseline if c not in receiving)
-    print(f"\nBASELINED PAGES THAT NO LONGER RECEIVE DATA: {len(stale)}")
+    stale = sorted(c for c in baseline if c not in receiving or c in missing_page_set)
+    print(f"\nBASELINED PAGES THAT NO LONGER RECEIVE DATA OR ARE MISSING: {len(stale)}")
     for code in stale:
         why = "page missing" if page_depth(code) is None else "0 layer-B rows"
         print(f"   FAIL {code:16s} {why} -- this gate no longer covers it; delete its "

@@ -36,6 +36,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+import re
 import subprocess
 import tempfile
 
@@ -105,24 +106,6 @@ def dead_codes_in_pre1961() -> list[str]:
     """
     if not os.path.isdir(SITE_PRE1961):
         return []
-    dead = set()
-    with open(DB_CSV, encoding="utf-8") as fh:
-        for r in csv.DictReader(fh):
-            if (r.get("wiki_status") or "") in DEAD:
-                dead.add(r["polity_code"])
-    if not dead:
-        return []
-    found: dict[str, set[str]] = {}
-    for root, _dirs, files in os.walk(SITE_PRE1961):
-        for name in files:
-            path = os.path.join(root, name)
-            try:
-                text = open(path, encoding="utf-8").read()
-            except (OSError, UnicodeDecodeError):
-                continue
-            for code in dead:
-                if code in text:
-                    found.setdefault(code, set()).add(name)
     out = []
     for name in ("summary_by_polity.json", "by_item_index.json"):
         if not os.path.exists(os.path.join(SITE_PRE1961, name)):
@@ -133,11 +116,43 @@ def dead_codes_in_pre1961() -> list[str]:
                 f"Regenerate it (Rscript pipelines/pre1961-matching/match.R) before rebuilding"
             )
     by_item = os.path.join(SITE_PRE1961, "by_item")
-    if os.path.isdir(by_item) and not [f for f in os.listdir(by_item) if f.endswith(".json")]:
+    if not os.path.isdir(by_item):
+        out.append(
+            "site/pre1961/by_item directory is missing while site/pre1961 exists — the deployed "
+            "per-item files were removed without being replaced (same cause as above)"
+        )
+    elif not [f for f in os.listdir(by_item) if f.endswith(".json")]:
         out.append(
             "site/pre1961/by_item is empty while the directory exists — the deployed per-item "
             "files were removed without being replaced (same cause as above)"
         )
+
+    dead = set()
+    with open(DB_CSV, encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            code = (r.get("polity_code") or "").strip()
+            if code and (r.get("wiki_status") or "").strip() in DEAD:
+                dead.add(code)
+    if not dead:
+        return out
+
+    dead_pat = re.compile(
+        r"(?<![A-Za-z0-9_-])(?:"
+        + "|".join(re.escape(c) for c in sorted(dead, key=len, reverse=True))
+        + r")(?![A-Za-z0-9_-])"
+    )
+    found: dict[str, set[str]] = {}
+    for root, _dirs, files in os.walk(SITE_PRE1961):
+        for name in files:
+            path = os.path.join(root, name)
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    text = fh.read()
+            except (OSError, UnicodeDecodeError):
+                continue
+            for m in dead_pat.finditer(text):
+                found.setdefault(m.group(0), set()).add(name)
+
     for code in sorted(found):
         files = found[code]
         out.append(
@@ -178,12 +193,17 @@ def check_built_site(build_dir: str) -> list[str]:
         with open(site_geojson, encoding="utf-8") as fh:
             geo = json.load(fh)
         feats = geo.get("features", [])
-        shown, withdrawn = set(), []
+        shown, duplicates, withdrawn, missing_code = set(), [], [], 0
         for f in feats:
             props = f.get("properties") or {}
             code = props.get("polity_code")
             if code:
-                shown.add(code)
+                if code in shown:
+                    duplicates.append(code)
+                else:
+                    shown.add(code)
+            else:
+                missing_code += 1
             if (props.get("wiki_status") or "").strip() in DEAD:
                 withdrawn.append(code)
 
@@ -196,6 +216,17 @@ def check_built_site(build_dir: str) -> list[str]:
         print(f"missing from the site:           {len(missing)}")
         print(f"present but not expected:        {len(extra)}")
         print(f"retired/superseded drawn:        {len(withdrawn)}")
+
+        if duplicates:
+            dup_unique = sorted(set(duplicates))
+            problems.append(
+                f"{len(duplicates)} duplicate feature(s) in site/polities.geojson, e.g. "
+                f"{', '.join(dup_unique[:5])} -- each live polity may appear only once"
+            )
+        if missing_code:
+            problems.append(
+                f"{missing_code} feature(s) in site/polities.geojson have no polity_code"
+            )
 
         if missing:
             problems.append(

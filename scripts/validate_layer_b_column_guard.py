@@ -40,6 +40,7 @@ makes the wrong join unwritable: the name is not there to join on.
 Usage:
   python3 scripts/validate_layer_b_column_guard.py
 """
+import ast
 import csv
 import os
 import re
@@ -56,7 +57,7 @@ RENAMED_TO = "iso3_lower"
 # How a file says "this path is layer B". The env var name, the file's own basename, and the
 # module-level constants that hold them.
 PANEL_ENV_NAMES = ("WHEP_LAYERB", "WHEP_LAYER_B")
-LAYER_B_MARKERS = ("WHEP_LAYERB", "consolidated_layer_b")
+LAYER_B_MARKERS = ("WHEP_LAYERB", "WHEP_LAYER_B", "consolidated_layer_b")
 
 # Any ONE of these in the same file counts as passing the column through the guard:
 # the Python helpers, or an explicit rename in R, which has no import of them.
@@ -66,6 +67,7 @@ GUARD_TOKENS = (
     f'{RENAMED_TO} = "{MISNAMED}"',      # R: dplyr::rename(iso3_lower = "polity_code")
     f"{RENAMED_TO} = '{MISNAMED}'",
     f'"{MISNAMED}": "{RENAMED_TO}"',     # Python: an explicit rename mapping
+    f"'{MISNAMED}': '{RENAMED_TO}'",
 )
 
 # Files whose only mention of layer B is documentation -- they read a DERIVED table, not the
@@ -75,8 +77,98 @@ SKIP = frozenset({
     "scripts/validate_schema_contract.py",        # documents the schema, reads no parquet
 })
 
-READ_CALL = re.compile(r"read_parquet\(\s*([A-Za-z_][\w.$]*|['\"][^'\"]+['\"])")
+READ_CALL_HEAD = re.compile(r"\b(?:read_parquet|read_table|ParquetFile)\s*\(")
 ASSIGN = re.compile(r"^\s*([A-Za-z_][\w.]*)\s*(?:=|<-)\s*(.+)$")
+
+
+def _strip_hash_comments(text: str) -> str:
+    """Strip `#` line comments outside string literals (works for both Python and R)."""
+    out_lines = []
+    for line in text.splitlines():
+        quote = ""
+        escaped = False
+        cut = len(line)
+        for i, ch in enumerate(line):
+            if escaped:
+                escaped = False
+                continue
+            if quote:
+                if ch == "\\":
+                    escaped = True
+                elif ch == quote:
+                    quote = ""
+            else:
+                if ch in ("'", '"'):
+                    quote = ch
+                elif ch == "#":
+                    cut = i
+                    break
+        out_lines.append(line[:cut])
+    return "\n".join(out_lines)
+
+
+def _extract_call_args(text: str, open_paren_end: int) -> str:
+    """Return balanced argument list substring starting right after `(`."""
+    depth = 1
+    quote = ""
+    escaped = False
+    i = open_paren_end
+    n = len(text)
+    while i < n and depth > 0:
+        ch = text[i]
+        if escaped:
+            escaped = False
+        elif quote:
+            if ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = ""
+        else:
+            if ch in ("'", '"'):
+                quote = ch
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+        i += 1
+    return text[open_paren_end : max(open_paren_end, i - 1)]
+
+
+def _split_top_level_args(arg_str: str) -> list[str]:
+    parts, cur = [], []
+    depth = 0
+    quote = ""
+    escaped = False
+    for ch in arg_str:
+        if escaped:
+            cur.append(ch)
+            escaped = False
+            continue
+        if quote:
+            cur.append(ch)
+            if ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = ""
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            cur.append(ch)
+        elif ch in "([{":
+            depth += 1
+            cur.append(ch)
+        elif ch in ")]}":
+            depth -= 1
+            cur.append(ch)
+        elif ch == "," and depth == 0:
+            parts.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(ch)
+    tail = "".join(cur).strip()
+    if tail:
+        parts.append(tail)
+    return parts
 
 
 def source_files() -> list:
@@ -129,15 +221,68 @@ def layer_b_variables(text: str) -> set:
 
 
 def reads_layer_b(text: str) -> list:
-    """The read_parquet arguments in `text` that resolve to layer B."""
-    variables = layer_b_variables(text)
+    """The parquet-read arguments in `text` that resolve to layer B."""
+    code = _strip_hash_comments(text)
+    variables = layer_b_variables(code)
     hits = []
-    for m in READ_CALL.finditer(text):
-        arg = m.group(1)
-        literal = arg.strip("'\"")
-        if arg in variables or any(k in literal for k in LAYER_B_MARKERS):
-            hits.append(arg)
+    for m in READ_CALL_HEAD.finditer(code):
+        arg_list = _split_top_level_args(_extract_call_args(code, m.end()))
+        if not arg_list:
+            continue
+        # Target is either a named path/file/source kwarg or the first positional argument.
+        target_expr = None
+        for a in arg_list:
+            km = re.match(r"^(?:path|file|source)\s*=\s*(.+)$", a, re.S)
+            if km:
+                target_expr = km.group(1).strip()
+                break
+        if target_expr is None:
+            if not re.match(r"^[A-Za-z_]\w*\s*=", arg_list[0]):
+                target_expr = arg_list[0]
+            else:
+                continue
+        if any(k in target_expr for k in LAYER_B_MARKERS):
+            hits.append(target_expr)
+            continue
+        for var in sorted(variables):
+            if re.search(rf"(?<!\.)\b{re.escape(var)}\b", target_expr):
+                hits.append(var)
+                break
     return hits
+
+
+def _env_names(tree: ast.AST) -> set[str]:
+    found: set[str] = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call):
+            fn = n.func
+            is_env_call = False
+            if isinstance(fn, ast.Attribute):
+                if fn.attr == "getenv":
+                    is_env_call = True
+                elif fn.attr == "get" and (
+                    (isinstance(fn.value, ast.Attribute) and fn.value.attr == "environ")
+                    or (isinstance(fn.value, ast.Name) and fn.value.id == "environ")
+                ):
+                    is_env_call = True
+            elif isinstance(fn, ast.Name) and fn.id == "getenv":
+                is_env_call = True
+            if is_env_call:
+                key_node = (
+                    n.args[0]
+                    if n.args
+                    else next((kw.value for kw in n.keywords if kw.arg == "key"), None)
+                )
+                if isinstance(key_node, ast.Constant) and key_node.value in PANEL_ENV_NAMES:
+                    found.add(key_node.value)
+        elif isinstance(n, ast.Subscript):
+            v = n.value
+            if (isinstance(v, ast.Attribute) and v.attr == "environ") or (
+                isinstance(v, ast.Name) and v.id == "environ"
+            ):
+                if isinstance(n.slice, ast.Constant) and n.slice.value in PANEL_ENV_NAMES:
+                    found.add(n.slice.value)
+    return found
 
 
 def main() -> int:
@@ -148,16 +293,18 @@ def main() -> int:
         if rel in SKIP:
             continue
         try:
-            text = open(os.path.join(REPO, rel), encoding="utf-8").read()
+            with open(os.path.join(REPO, rel), encoding="utf-8") as fh:
+                text = fh.read()
         except (OSError, UnicodeDecodeError):
             continue
-        if not any(k in text for k in LAYER_B_MARKERS):
+        code = _strip_hash_comments(text)
+        if not any(k in code for k in LAYER_B_MARKERS):
             continue
-        hits = reads_layer_b(text)
+        hits = reads_layer_b(code)
         if not hits:
             continue                      # mentions layer B, reads something else
         readers.append((rel, hits))
-        if not any(tok in text for tok in GUARD_TOKENS):
+        if not any(tok in code for tok in GUARD_TOKENS):
             problems.append(
                 f"{rel}: reads layer B ({', '.join(sorted(set(hits)))}) but never renames "
                 f"{MISNAMED!r} to {RENAMED_TO!r}.\n"
@@ -180,27 +327,31 @@ def main() -> int:
     if not os.path.exists(ext):
         problems.append("pipelines/polity-autoimprove/extdata.py: missing -- the rename lives there")
     else:
-        etext = open(ext, encoding="utf-8").read()
+        with open(ext, encoding="utf-8") as fh:
+            etext = fh.read()
         if f'LAYER_B_MISNAMED = {{"{MISNAMED}": "{RENAMED_TO}"}}' not in etext:
             problems.append(
                 f"extdata.py no longer declares LAYER_B_MISNAMED = "
                 f'{{"{MISNAMED}": "{RENAMED_TO}"}} -- the rename every reader relies on'
             )
-        # Looked for INSIDE load_layer_b, not anywhere in the file: the first version of this
-        # check searched the whole text and passed on a copy where the default had been
-        # removed from the loader but the helper was still called in the module's selftest.
-        loader = etext.split("def load_layer_b(", 1)[-1].split("\ndef ", 1)[0]
-        if "polity_codes_from_database()" not in loader:
-            problems.append(
-                "extdata.load_layer_b no longer defaults `polity_codes` to the published "
-                "codes, so its reverse guard compares against an empty set and passes for "
-                "that reason rather than because the column is still misnamed"
-            )
+        # Looked for INSIDE load_layer_b, not anywhere in the file.
+        if "def load_layer_b(" not in etext:
+            problems.append("extdata.py no longer declares def load_layer_b(...)")
+        else:
+            loader = etext.split("def load_layer_b(", 1)[-1].split("\ndef ", 1)[0]
+            if "polity_codes_from_database()" not in _strip_hash_comments(loader):
+                problems.append(
+                    "extdata.load_layer_b no longer defaults `polity_codes` to the published "
+                    "codes, so its reverse guard compares against an empty set and passes for "
+                    "that reason rather than because the column is still misnamed"
+                )
 
     # And the codes it compares against must exist, or the same guard is inert.
     csvp = os.path.join(REPO, "data/final/polities_database.csv")
     codes = set()
-    if os.path.exists(csvp):
+    if not os.path.exists(csvp):
+        problems.append("data/final/polities_database.csv is missing -- reverse guard has no polity codes")
+    else:
         with open(csvp, newline="", encoding="utf-8") as fh:
             codes = {r["polity_code"] for r in csv.DictReader(fh) if r.get("polity_code")}
         if not codes:
@@ -211,54 +362,30 @@ def main() -> int:
         print(f"  {rel}  <- {', '.join(sorted(set(hits)))}")
     print(f"polity codes available to the reverse guard: {len(codes):,}")
 
-    # ONE PANEL, EITHER SPELLING (issue 629). The panel's location is read from an environment
-    # variable, and for a long time there were TWO of them: WHEP_LAYERB in 01_match_and_findings.py
-    # and extdata.py, WHEP_LAYER_B in the other 17 tools. Neither redirected the whole pipeline, so
-    # pointing it at a different panel left stage 01 -- which produces matched_rows.parquet that
-    # everything downstream consumes -- matching against one panel while the analysis stages
-    # measured another, silently, whenever both paths happened to exist.
-    #
-    # THIS ARM ENUMERATES THE SITES ITSELF rather than reusing `readers` above. It has to: `readers`
-    # finds 3 files (build.R, 01_match_and_findings.py, extdata.py) because it looks for the RENAME
-    # pattern this gate's other arms are about, and 17 of the 19 environment reads are not in it.
-    # The first version of this arm did reuse `readers`, reported "3 of 3", and could not have seen
-    # a regression in any of the 17 -- a check scoped to the wrong population passes for the wrong
-    # reason. build.R is excluded on purpose: it takes the panel path as argv[1], not from the
-    # environment, so it is not part of this split.
-    #
-    # Source text only -- no existence check on the panel, which is outside the repo and absent in
-    # CI. A tool may read either spelling; it may not read only one, because that is the split.
-    import ast as _ast
-
-    def _env_names(tree):
-        found = set()
-        for n in _ast.walk(tree):
-            if (isinstance(n, _ast.Call) and isinstance(n.func, _ast.Attribute)
-                    and n.func.attr == "get"
-                    and isinstance(n.func.value, _ast.Attribute)
-                    and n.func.value.attr == "environ"
-                    and n.args and isinstance(n.args[0], _ast.Constant)
-                    and n.args[0].value in PANEL_ENV_NAMES):
-                found.add(n.args[0].value)
-        return found
-
+    # ONE PANEL, EITHER SPELLING (issue 629).
     split, total = [], 0
     for sub in ("pipelines", "scripts"):
         base = os.path.join(REPO, sub)
+        if not os.path.isdir(base):
+            continue
         for dirpath, _dirs, files in os.walk(base):
             for fn in sorted(files):
                 if not fn.endswith(".py"):
                     continue
                 full = os.path.join(dirpath, fn)
+                rel = os.path.relpath(full, REPO)
+                if rel in SKIP:
+                    continue
                 try:
-                    names = _env_names(_ast.parse(open(full, encoding="utf-8").read()))
-                except (SyntaxError, UnicodeDecodeError):
+                    with open(full, encoding="utf-8") as fh:
+                        names = _env_names(ast.parse(fh.read()))
+                except (SyntaxError, UnicodeDecodeError, OSError):
                     continue
                 if not names:
                     continue
                 total += 1
                 if len(names) == 1:
-                    split.append((os.path.relpath(full, REPO), names.pop()))
+                    split.append((rel, names.pop()))
     if not total:
         problems.append(
             "no module reads the panel path from the environment at all, which cannot be right -- "
