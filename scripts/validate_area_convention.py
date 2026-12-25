@@ -18,6 +18,7 @@ This gate holds both invariants:
 """
 from __future__ import annotations
 
+import math
 import os
 import statistics
 import sys
@@ -73,6 +74,10 @@ def main() -> int:
               "measurable here, or this gate cannot tell which one the published figures follow")
         return 1
 
+    if not os.path.exists(GPKG):
+        print(f"FAIL: {os.path.relpath(GPKG, REPO)} missing; run scripts/build_database.py first")
+        return 1
+
     geod = pyproj.Geod(ellps="WGS84")
     frame = gpd.read_file(GPKG)
     frame = frame[frame.geometry.notna() & ~frame.geometry.is_empty].copy()
@@ -87,7 +92,14 @@ def main() -> int:
             g = float(s2_area_km2(r.geometry))
         except Exception:
             continue
-        if p > 0 and w > 0 and g > 0:
+        if (
+            math.isfinite(p)
+            and math.isfinite(w)
+            and math.isfinite(g)
+            and p > 0
+            and w > 0
+            and g > 0
+        ):
             rows.append((float(lat.loc[idx]), p / g, r["polity_code"], p, w, g))
     if not rows:
         print("FAIL: no polygon could be measured both ways")
@@ -110,12 +122,21 @@ def main() -> int:
     print("B. by |centroid latitude| -- the WGS84-ellipsoid-versus-s2-sphere signature:")
     medians = []
     for b0, b1 in LAT_BANDS:
-        v = [x[1] for x in rows if b0 <= x[0] < b1]
+        v = [
+            x[1]
+            for x in rows
+            if (b0 <= x[0] <= b1 if b1 == 90 else b0 <= x[0] < b1)
+        ]
         if len(v) < 5:
             continue
         m = statistics.median(v)
         medians.append(((b0, b1), m, len(v)))
         print(f"     {b0:2}-{b1:2} deg  n={len(v):4}  median {m:.5f}")
+    if len(medians) < 2:
+        problems.append(
+            f"only {len(medians)} latitude band(s) have >= 5 polygons, so monotonicity across "
+            "latitude bands could not be verified"
+        )
     breaks = [f"{a[0][0]}-{a[0][1]} ({a[1]:.5f}) > {b[0][0]}-{b[0][1]} ({b[1]:.5f})"
               for a, b in zip(medians, medians[1:]) if a[1] > b[1]]
     if breaks:
@@ -131,7 +152,7 @@ def main() -> int:
             v = float(r.get("polygon_area_km2"))
         except (TypeError, ValueError):
             continue
-        if v > 0:
+        if math.isfinite(v) and v > 0:
             published[r["polity_code"]] = v
     dw = [abs(published[c] / w - 1) for _, _, c, _, w, _ in rows if c in published]
     dg = [abs(published[c] / g - 1) for _, _, c, _, _, g in rows if c in published]

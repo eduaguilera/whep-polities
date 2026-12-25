@@ -29,6 +29,7 @@ Usage:
 """
 import argparse
 import csv
+import math
 import os
 import re
 import sys
@@ -63,6 +64,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ratio", type=float, default=5.0)
     args = ap.parse_args()
+    if not math.isfinite(args.ratio) or args.ratio <= 0:
+        print(f"FAIL: --ratio must be a finite positive number (got {args.ratio!r})")
+        return 2
 
     try:
         import geopandas as gpd
@@ -70,15 +74,17 @@ def main() -> int:
     except ImportError as exc:
         print(f"FAIL: geopandas/shapely unavailable ({exc})")
         return 2
-    if not os.path.exists(POLITIES_GPKG):
-        print(f"FAIL: {POLITIES_GPKG} missing; run scripts/build_database.py first")
-        return 2
+    for path in (POLITIES_CSV, POLITIES_GPKG):
+        if not os.path.exists(path):
+            print(f"FAIL: {path} missing; run scripts/build_database.py first")
+            return 2
 
-    dead = {
-        r["polity_code"]
-        for r in csv.DictReader(open(POLITIES_CSV, encoding="utf-8"))
-        if (r.get("wiki_status") or "").strip() in DEAD_STATUS
-    }
+    with open(POLITIES_CSV, encoding="utf-8") as fh:
+        dead = {
+            r["polity_code"]
+            for r in csv.DictReader(fh)
+            if (r.get("wiki_status") or "").strip() in DEAD_STATUS
+        }
 
     frame = gpd.read_file(POLITIES_GPKG)
     frame = frame[~frame.geometry.isna() & ~frame.geometry.is_empty].copy()
@@ -97,10 +103,18 @@ def main() -> int:
     multi = {k: v for k, v in families.items() if len(v) > 1}
     observed = set()
     detail = {}
-    for items in multi.values():
+    problems = []
+    for fam_name, items in sorted(multi.items()):
         areas = sorted(a for _, a in items)
+        if any(not math.isfinite(a) for a in areas):
+            problems.append(f"NON-FINITE area in family {fam_name}: {items}")
+            continue
         median = areas[len(areas) // 2]
         if median <= 0:
+            problems.append(
+                f"ZERO-AREA family {fam_name}: median area is {median:.3f} km2 across "
+                f"{len(items)} periods ({[c for c, _ in items]})"
+            )
             continue
         for code, km2 in items:
             ratio = max(km2, median) / max(min(km2, median), 1e-9)
@@ -117,7 +131,6 @@ def main() -> int:
             f"  ({n} periods)"
         )
 
-    problems = []
     for code in sorted(observed - BASELINE):
         ratio, km2, median, _ = detail[code]
         problems.append(

@@ -256,7 +256,7 @@ def live_rows() -> list:
         return [
             r
             for r in csv.DictReader(fh)
-            if (r.get("wiki_status") or "") not in DEAD_STATUS
+            if (r.get("wiki_status") or "").strip() not in DEAD_STATUS
         ]
 
 
@@ -329,6 +329,16 @@ def covered_elsewhere(rows: list, smap: dict, keys: tuple, year: int, exclude: s
     return sorted(out)
 
 
+def _opt_year(val):
+    raw = (val or "").strip()
+    if not raw:
+        return True, None
+    try:
+        return True, int(raw)
+    except ValueError:
+        return False, None
+
+
 def alias_claims(year: int, iso3: str) -> int:
     """Alias rows claiming this year for a polity that itself spans it.
 
@@ -340,25 +350,35 @@ def alias_claims(year: int, iso3: str) -> int:
     with open(ALIAS, encoding="utf-8") as fh:
         n = 0
         for r in csv.DictReader(fh):
-            code = r.get("polity_code") or ""
-            if not code.startswith(iso3):
+            code = (r.get("polity_code") or "").strip()
+            if code != iso3 and not code.startswith(iso3 + "-"):
                 continue
-            try:
-                if int(r["year_start"]) <= year <= int(r["year_end"]):
-                    n += 1
-            except (KeyError, TypeError, ValueError):
+            ok0, y0 = _opt_year(r.get("year_start"))
+            ok1, y1 = _opt_year(r.get("year_end"))
+            if not (ok0 and ok1):
                 continue
+            if y0 is not None and y1 is not None and y0 > y1:
+                continue
+            if (y0 is None or y0 <= year) and (y1 is None or year <= y1):
+                n += 1
         return n
 
 
 def main() -> int:
+    if not os.path.exists(DB):
+        print(f"FAIL: {DB} missing; run scripts/build_database.py first")
+        return 2
     rows = live_rows()
     fam = defaultdict(list)
     for r in rows:
         m = CODE_RE.match(r["polity_code"])
         if m:
+            try:
+                start, end = int(r["start_year"]), int(r["end_year"])
+            except (KeyError, TypeError, ValueError):
+                start, end = int(m.group(2)), int(m.group(3))
             fam[m.group(1)].append(
-                (int(m.group(2)), int(m.group(3)), r["polity_code"], r.get("iso3_code") or "")
+                (start, end, r["polity_code"], r.get("iso3_code") or "")
             )
 
     observed = {}
@@ -366,15 +386,16 @@ def main() -> int:
         if len(periods) < 2:
             continue
         periods.sort()
-        for i in range(1, len(periods)):
-            prev_end = periods[i - 1][1]
-            start = periods[i][0]
-            if start > prev_end:
-                observed[(periods[i - 1][2], periods[i][2])] = (
-                    prev_end,
+        max_end, max_code = periods[0][1], periods[0][2]
+        for start, end, code, iso3 in periods[1:]:
+            if start > max_end:
+                observed[(max_code, code)] = (
+                    max_end,
                     start - 1,
-                    periods[i][3],
+                    iso3,
                 )
+            if end > max_end:
+                max_end, max_code = end, code
 
     multi = sum(1 for v in fam.values() if len(v) > 1)
     print(f"live polities: {len(rows)} | multi-period families: {multi}")

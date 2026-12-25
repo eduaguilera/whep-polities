@@ -155,9 +155,15 @@ def main() -> int:
     problems = []
 
     # --- check R: the registry refers to real, live, contemporaneous rows -----------------
+    seen_pairs = set()
     for r in registry:
         whole, part = r["whole_code"].strip(), (r.get("part_code") or "").strip()
         tag = f"{whole} <- {part}"
+        if whole == part:
+            problems.append(f"R {tag}: a polity cannot be a composition part of itself")
+        if (whole, part) in seen_pairs:
+            problems.append(f"R {tag}: duplicate (whole_code, part_code) entry in registry")
+        seen_pairs.add((whole, part))
         if (r.get("relation") or "").strip() not in RELATIONS:
             problems.append(f"R {tag}: relation must be one of {RELATIONS}")
         if (r.get("disposition") or "").strip() not in DISPOSITIONS:
@@ -175,14 +181,22 @@ def main() -> int:
                 )
         wr, pr = rows.get(whole), rows.get(part)
         if wr and pr:
-            lo = max(year(wr["start_year"]), year(pr["start_year"]))
-            hi = min(year(wr["end_year"]), year(pr["end_year"]))
-            if lo >= hi:
+            ws, we = year(wr.get("start_year")), year(wr.get("end_year"))
+            ps, pe = year(pr.get("start_year")), year(pr.get("end_year"))
+            if None in (ws, we, ps, pe) or ws >= we or ps >= pe:
                 problems.append(
-                    f"R {tag}: spans {wr['start_year']}-{wr['end_year']} and "
-                    f"{pr['start_year']}-{pr['end_year']} do not overlap, so no part/whole "
-                    f"relation can hold between these two rows"
+                    f"R {tag}: invalid span(s) {wr.get('start_year')!r}-{wr.get('end_year')!r} / "
+                    f"{pr.get('start_year')!r}-{pr.get('end_year')!r} in polities_database.csv"
                 )
+            else:
+                lo = max(ws, ps)
+                hi = min(we, pe)
+                if lo >= hi:
+                    problems.append(
+                        f"R {tag}: spans {wr['start_year']}-{wr['end_year']} and "
+                        f"{pr['start_year']}-{pr['end_year']} do not overlap, so no part/whole "
+                        f"relation can hold between these two rows"
+                    )
 
     codes = {c for r in registry for c in (r["whole_code"].strip(), (r.get("part_code") or "").strip())}
     frame = gpd.read_file(POLITIES_GPKG)
@@ -233,9 +247,10 @@ def main() -> int:
     for whole in sorted(off - SUM_BASELINE):
         members = parts_of[whole]
         total = sum(area[m] for m in members)
+        ratio_text = f"{total / area[whole]:.4f}x" if area[whole] > 0 else "non-positive whole area"
         problems.append(
             f"A {whole}: its {len(members)} declared parts sum to {total:,.0f} km2 against the "
-            f"whole's {area[whole]:,.0f} ({total / area[whole]:.4f}x, {total - area[whole]:+,.0f}). "
+            f"whole's {area[whole]:,.0f} ({ratio_text}, {total - area[whole]:+,.0f}). "
             f"Either a part is bound to the wrong feature, two parts claim the same ground, or a "
             f"member is missing from the registry"
         )
@@ -249,7 +264,13 @@ def main() -> int:
     outside = set()
     for r in registry:
         whole, part = r["whole_code"].strip(), (r.get("part_code") or "").strip()
-        if whole not in geom or part not in geom or not area.get(part):
+        if whole not in geom or part not in geom:
+            continue
+        if area.get(part, 0.0) <= 0:
+            problems.append(
+                f"B {whole} <- {part}: part carries degenerate non-positive area "
+                f"({area.get(part, 0.0):,.3f} km2), so containment cannot hold"
+            )
             continue
         inside = geom[whole].intersection(geom[part]).area / 1e6
         share = inside / area[part]
@@ -373,10 +394,27 @@ def main() -> int:
         # sugar and population and `british west indies dominica` with limes only, and the Windward
         # sugar figure still contains Dominica's ground. Safe to add up; not safe to read as "these
         # are different territories".
-        measured = [t for (tw, tp, _s), t in table.items() if tw == whole and tp == part
-                    and t["shared_cells"] != ""]
+        measured = [
+            t
+            for (tw, tp, _s), t in table.items()
+            if tw == whole and tp == part and (t.get("shared_cells") or "").strip() != ""
+        ]
         if measured and disposition in ("separate_series", "sum_risk"):
-            worst = max(int(t["shared_cells"]) for t in measured)
+            cell_counts = []
+            bad_cells = False
+            for t in measured:
+                sc = year(t.get("shared_cells"))
+                if sc is None or sc < 0:
+                    problems.append(
+                        f"C {tag}: invalid shared_cells value {t.get('shared_cells')!r} in "
+                        f"composition_overlaps.csv"
+                    )
+                    bad_cells = True
+                else:
+                    cell_counts.append(sc)
+            if bad_cells or not cell_counts:
+                continue
+            worst = max(cell_counts)
             if worst > 0 and disposition == "separate_series":
                 problems.append(
                     f"C {tag}: disposition is `separate_series` but {worst} (item, unit, year) "

@@ -41,18 +41,29 @@ REQUIRED_DEAD_FILES = (
 )
 
 
+_COLLECTION_CTORS = ("frozenset", "set", "tuple", "list")
+
+
 def _eval_literal(node):
-    """Evaluate a literal AST node, including `frozenset(<literal>)`."""
+    """Evaluate a literal AST node, including `frozenset`/`set`/`tuple`/`list` constructors."""
     try:
         return ast.literal_eval(node)
     except ValueError:
         if (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Name)
-            and node.func.id == "frozenset"
-            and len(node.args) == 1
+            and node.func.id in _COLLECTION_CTORS
+            and not node.keywords
+            and len(node.args) <= 1
         ):
-            return ast.literal_eval(node.args[0])
+            ctor = {"frozenset": frozenset, "set": set, "tuple": tuple, "list": list}[
+                node.func.id
+            ]
+            if not node.args:
+                return ctor()
+            arg = ast.literal_eval(node.args[0])
+            if isinstance(arg, (tuple, list, set, frozenset)):
+                return ctor(arg)
         raise
 
 
@@ -84,7 +95,9 @@ def literal_assignments(path: str, names) -> list:
 
 def _iter_python_files() -> list[str]:
     """Repo-relative paths of all `.py` files under `scripts/` and `pipelines/`."""
-    paths = sorted(glob.glob(os.path.join(REPO, "scripts", "*.py"))) + sorted(
+    paths = sorted(
+        glob.glob(os.path.join(REPO, "scripts", "**", "*.py"), recursive=True)
+    ) + sorted(
         glob.glob(os.path.join(REPO, "pipelines", "**", "*.py"), recursive=True)
     )
     out = []
@@ -96,177 +109,227 @@ def _iter_python_files() -> list[str]:
     return out
 
 
-problems: list[str] = []
-all_py = _iter_python_files()
-
-# ---------- DEAD_STATUS agreement (full repo scan) ----------
-dead_sources: dict[str, tuple | None] = {}
-for rel in REQUIRED_DEAD_FILES:
-    path = os.path.join(REPO, rel)
-    if not os.path.exists(path):
-        problems.append(f"{rel}: file missing, cannot compare DEAD_STATUS")
-        continue
-    vals = literal_assignments(path, DEAD_NAMES)
-    if not vals:
-        problems.append(f"{rel}: no literal DEAD_STATUS found")
-        continue
-    dead_sources[rel] = tuple(sorted(vals[0]))
-
-for rel in all_py:
-    path = os.path.join(REPO, rel)
-    try:
-        vals = literal_assignments(path, DEAD_NAMES)
-    except SyntaxError:
-        continue
-    if not vals:
-        continue
-    norm_vals = [tuple(sorted(v)) for v in vals if isinstance(v, (tuple, list, set, frozenset))]
-    if not norm_vals:
-        continue
+def _normalize_collection_literals(rel: str, label: str, vals: list, problems: list[str]) -> list[tuple]:
+    norm_vals = []
+    for v in vals:
+        if not isinstance(v, (tuple, list, set, frozenset)):
+            problems.append(
+                f"{rel}: {label} literal must be a tuple/list/set/frozenset, got "
+                f"{type(v).__name__} ({v!r})"
+            )
+            continue
+        norm_vals.append(tuple(sorted(v)))
     if len(set(norm_vals)) > 1:
         problems.append(
-            f"{rel}: multiple conflicting DEAD_STATUS definitions in one file: "
+            f"{rel}: multiple conflicting {label} definitions in one file: "
             f"{sorted(set(norm_vals))}"
         )
-    dead_sources[rel] = norm_vals[0]
+    return norm_vals
 
-defined = {k: v for k, v in dead_sources.items() if v is not None}
-distinct = set(defined.values())
-print(f"DEAD_STATUS definitions found: {len(defined)}")
-for rel, val in sorted(defined.items()):
-    print(f"   {rel:<52}{val}")
-if len(distinct) > 1:
-    problems.append(
-        f"DEAD_STATUS disagrees across files: {sorted(distinct)} — every matcher and "
-        f"validator must agree on which rows may never receive data"
-    )
 
-# ---------- CLAIMS_POLYGON vs the enforced vocabulary ----------
-vocab = literal_assignments(
-    os.path.join(REPO, "scripts/build_database.py"), "POLYGON_STATUS_VOCABULARY"
-)
-claims_sources: dict[str, set] = {}
-common_claims = literal_assignments(os.path.join(REPO, "scripts/_common.py"), "CLAIMS_POLYGON")
-if not common_claims:
-    problems.append("scripts/_common.py: no literal CLAIMS_POLYGON found")
-else:
-    claims_sources["scripts/_common.py"] = set(common_claims[0])
+def main() -> int:
+    problems: list[str] = []
+    all_py = _iter_python_files()
 
-for rel in all_py:
-    if rel == "scripts/_common.py":
-        continue
-    try:
-        vals = literal_assignments(os.path.join(REPO, rel), "CLAIMS_POLYGON")
-    except SyntaxError:
-        continue
-    if vals:
-        claims_sources[rel] = set(vals[0])
+    # ---------- DEAD_STATUS agreement (full repo scan) ----------
+    dead_sources: dict[str, tuple | None] = {}
+    for rel in REQUIRED_DEAD_FILES:
+        path = os.path.join(REPO, rel)
+        if not os.path.exists(path):
+            problems.append(f"{rel}: file missing, cannot compare DEAD_STATUS")
+            continue
+        try:
+            vals = literal_assignments(path, DEAD_NAMES)
+        except SyntaxError as exc:
+            problems.append(f"{rel}: syntax error ({exc})")
+            continue
+        if not vals:
+            problems.append(f"{rel}: no literal DEAD_STATUS found")
+            continue
+        norm_vals = _normalize_collection_literals(rel, "DEAD_STATUS", vals, problems)
+        if norm_vals:
+            dead_sources[rel] = norm_vals[0]
 
-if not vocab:
-    problems.append(
-        "scripts/build_database.py: no literal POLYGON_STATUS_VOCABULARY found"
-    )
-elif claims_sources:
-    vocab_set = set(vocab[0])
-    expected = vocab_set - {"unassigned"}
-    print(f"\nCLAIMS_POLYGON definitions found: {len(claims_sources)}")
-    for rel, claims_set in sorted(claims_sources.items()):
-        print(f"   {rel:<52}{sorted(claims_set)}")
-        if claims_set != expected:
-            missing = sorted(expected - claims_set)
-            extra = sorted(claims_set - vocab_set)
-            detail = []
-            if missing:
-                detail.append(
-                    f"in the vocabulary but NOT claiming a polygon: {missing} — a consumer "
-                    f"would be told rows with these statuses do not claim one"
-                )
-            if extra:
-                detail.append(f"claiming a polygon but not in the vocabulary: {extra}")
-            problems.append(
-                f"{rel}: CLAIMS_POLYGON is not the vocabulary minus 'unassigned'; "
-                + "; ".join(detail)
-            )
-    print(f"POLYGON_STATUS_VOCABULARY: {sorted(vocab_set)}")
+    for rel in all_py:
+        if rel in REQUIRED_DEAD_FILES:
+            continue
+        path = os.path.join(REPO, rel)
+        try:
+            vals = literal_assignments(path, DEAD_NAMES)
+        except SyntaxError as exc:
+            problems.append(f"{rel}: syntax error ({exc})")
+            continue
+        if not vals:
+            continue
+        norm_vals = _normalize_collection_literals(rel, "DEAD_STATUS", vals, problems)
+        if norm_vals:
+            dead_sources[rel] = norm_vals[0]
 
-# ---------- the FAOSTAT aggregate constants vs match.R ----------
-# write_manifest.py publishes group_code_min and deliberate_area_codes so the consumer stops
-# re-deriving them. pipelines/faostat-era-matching/match.R acts on the same two values. Two copies of
-# one fact, which is what this script exists for.
-MATCH_R = os.path.join(REPO, "pipelines/faostat-era-matching/match.R")
-manifest_min = literal_assignments(
-    os.path.join(REPO, "scripts/write_manifest.py"), "FAOSTAT_GROUP_CODE_MIN"
-)
-manifest_codes = literal_assignments(
-    os.path.join(REPO, "scripts/write_manifest.py"), "FAOSTAT_AGGREGATE_CODES"
-)
-if os.path.exists(MATCH_R) and manifest_min and manifest_codes:
-    with open(MATCH_R, encoding="utf-8") as fh:
-        match_src = fh.read()
-    # `area_code >= 5000L` and `aggregate_codes <- c(351L)` in R source.
-    r_min = re.search(r"area_code\s*>=\s*(\d+)L", match_src)
-    r_codes = re.search(r"aggregate_codes\s*<-\s*c\(([^)]*)\)", match_src)
-    print(f"\nFAOSTAT group threshold: manifest {manifest_min[0]}", end="")
-    if r_min:
-        print(f", match.R {r_min.group(1)}")
-        if int(r_min.group(1)) != int(manifest_min[0]):
-            problems.append(
-                f"FAOSTAT group threshold disagrees: write_manifest.py has "
-                f"{manifest_min[0]}, match.R has {r_min.group(1)} — the published contract would "
-                f"tell consumers a different boundary than the matcher uses"
-            )
-    else:
-        print(" (match.R threshold not found)")
-    if r_codes:
-        parsed = tuple(
-            int(x.strip().rstrip("L"))
-            for x in r_codes.group(1).split(",")
-            if x.strip()
-        )
-        print(f"deliberate aggregate codes: manifest {tuple(manifest_codes[0])}, match.R {parsed}")
-        if parsed != tuple(manifest_codes[0]):
-            problems.append(
-                f"deliberate aggregate codes disagree: write_manifest.py has "
-                f"{tuple(manifest_codes[0])}, match.R has {parsed}"
-            )
-
-# ---------- the wiki's documented vocabulary vs the enforced one ----------
-# A third copy of the same fact, in prose. wiki/README.md carries a table of polygon_status
-# values, and build_database.py --check points readers at it by name when it rejects a value —
-# so if the two disagree, the error message sends people to the wrong list.
-#
-# It DID disagree. The table described four legacy values as "still present in the database"
-# after the migration had removed all of them, because the migration updated the data and the
-# gate but not the prose. That is the same defect this script exists for, one medium over.
-WIKI_README = os.path.join(REPO, "wiki/README.md")
-if vocab and os.path.exists(WIKI_README):
-    with open(WIKI_README, encoding="utf-8") as fh:
-        readme = fh.read()
-    documented = {
-        v for v in vocab[0]
-        if f"`{v}`" in readme
-    }
-    missing_from_readme = sorted(set(vocab[0]) - documented)
-    print(f"\npolygon_status values documented in wiki/README.md: {len(documented)} of {len(vocab[0])}")
-    if missing_from_readme:
+    defined = {k: v for k, v in dead_sources.items() if v is not None}
+    distinct = set(defined.values())
+    print(f"DEAD_STATUS definitions found: {len(defined)}")
+    for rel, val in sorted(defined.items()):
+        print(f"   {rel:<52}{val}")
+    if len(distinct) > 1:
         problems.append(
-            f"wiki/README.md does not document these enforced polygon_status values: "
-            f"{missing_from_readme} — build_database.py --check tells readers to consult that "
-            f"table, so it has to be complete"
+            f"DEAD_STATUS disagrees across files: {sorted(distinct)} — every matcher and "
+            f"validator must agree on which rows may never receive data"
         )
-    # And the removed legacy values must not be described as present.
-    for legacy in ("derived", "missing", "approximate", "excluded"):
-        if f"`{legacy}`" in readme and "no longer present" not in readme:
+
+    # ---------- CLAIMS_POLYGON vs the enforced vocabulary ----------
+    build_db_path = os.path.join(REPO, "scripts/build_database.py")
+    vocab = literal_assignments(build_db_path, "POLYGON_STATUS_VOCABULARY") if os.path.exists(build_db_path) else []
+    claims_sources: dict[str, set] = {}
+    common_path = os.path.join(REPO, "scripts/_common.py")
+    common_claims = literal_assignments(common_path, "CLAIMS_POLYGON") if os.path.exists(common_path) else []
+    if not common_claims:
+        problems.append("scripts/_common.py: no literal CLAIMS_POLYGON found")
+    else:
+        norm_common = _normalize_collection_literals(
+            "scripts/_common.py", "CLAIMS_POLYGON", common_claims, problems
+        )
+        if norm_common:
+            claims_sources["scripts/_common.py"] = set(norm_common[0])
+
+    for rel in all_py:
+        if rel == "scripts/_common.py":
+            continue
+        try:
+            vals = literal_assignments(os.path.join(REPO, rel), "CLAIMS_POLYGON")
+        except SyntaxError:
+            continue
+        if not vals:
+            continue
+        norm_vals = _normalize_collection_literals(rel, "CLAIMS_POLYGON", vals, problems)
+        if norm_vals:
+            claims_sources[rel] = set(norm_vals[0])
+
+    if not vocab:
+        problems.append(
+            "scripts/build_database.py: no literal POLYGON_STATUS_VOCABULARY found"
+        )
+    elif claims_sources:
+        vocab_set = set(vocab[0])
+        expected = vocab_set - {"unassigned"}
+        print(f"\nCLAIMS_POLYGON definitions found: {len(claims_sources)}")
+        for rel, claims_set in sorted(claims_sources.items()):
+            print(f"   {rel:<52}{sorted(claims_set)}")
+            if claims_set != expected:
+                missing = sorted(expected - claims_set)
+                extra = sorted(claims_set - vocab_set)
+                detail = []
+                if missing:
+                    detail.append(
+                        f"in the vocabulary but NOT claiming a polygon: {missing} — a consumer "
+                        f"would be told rows with these statuses do not claim one"
+                    )
+                if extra:
+                    detail.append(f"claiming a polygon but not in the vocabulary: {extra}")
+                problems.append(
+                    f"{rel}: CLAIMS_POLYGON is not the vocabulary minus 'unassigned'; "
+                    + "; ".join(detail)
+                )
+        print(f"POLYGON_STATUS_VOCABULARY: {sorted(vocab_set)}")
+
+    # ---------- the FAOSTAT aggregate constants vs match.R ----------
+    # write_manifest.py publishes group_code_min and deliberate_area_codes so the consumer stops
+    # re-deriving them. pipelines/faostat-era-matching/match.R acts on the same two values. Two copies of
+    # one fact, which is what this script exists for.
+    match_r_path = os.path.join(REPO, "pipelines/faostat-era-matching/match.R")
+    manifest_py = os.path.join(REPO, "scripts/write_manifest.py")
+    manifest_min = literal_assignments(manifest_py, "FAOSTAT_GROUP_CODE_MIN") if os.path.exists(manifest_py) else []
+    manifest_codes = literal_assignments(manifest_py, "FAOSTAT_AGGREGATE_CODES") if os.path.exists(manifest_py) else []
+    if os.path.exists(match_r_path) and manifest_min and manifest_codes:
+        with open(match_r_path, encoding="utf-8") as fh:
+            match_src = fh.read()
+        # `area_code >= 5000L` (or `area_code >= 5000`) and `aggregate_codes <- c(351L)` in R source.
+        r_min = re.search(r"area_code\s*>=\s*(\d+)L?\b", match_src)
+        r_codes = re.search(r"aggregate_codes\s*<-\s*c\(([^)]*)\)", match_src)
+        print(f"\nFAOSTAT group threshold: manifest {manifest_min[0]}", end="")
+        if r_min:
+            print(f", match.R {r_min.group(1)}")
+            if int(r_min.group(1)) != int(manifest_min[0]):
+                problems.append(
+                    f"FAOSTAT group threshold disagrees: write_manifest.py has "
+                    f"{manifest_min[0]}, match.R has {r_min.group(1)} — the published contract would "
+                    f"tell consumers a different boundary than the matcher uses"
+                )
+        else:
+            print(" (match.R threshold not found)")
             problems.append(
-                f"wiki/README.md mentions the legacy value {legacy!r} without saying it has "
-                f"been removed"
+                "pipelines/faostat-era-matching/match.R: FAOSTAT group threshold "
+                "(`area_code >= ...`) not found — cannot compare against write_manifest.py"
+            )
+        if r_codes:
+            try:
+                parsed = tuple(
+                    int(x.strip().rstrip("L"))
+                    for x in r_codes.group(1).split(",")
+                    if x.strip()
+                )
+            except ValueError as exc:
+                problems.append(
+                    f"pipelines/faostat-era-matching/match.R: unparseable aggregate_codes "
+                    f"({r_codes.group(1)!r}: {exc})"
+                )
+            else:
+                print(
+                    f"deliberate aggregate codes: manifest {tuple(manifest_codes[0])}, "
+                    f"match.R {parsed}"
+                )
+                if parsed != tuple(manifest_codes[0]):
+                    problems.append(
+                        f"deliberate aggregate codes disagree: write_manifest.py has "
+                        f"{tuple(manifest_codes[0])}, match.R has {parsed}"
+                    )
+        else:
+            problems.append(
+                "pipelines/faostat-era-matching/match.R: `aggregate_codes <- c(...)` "
+                "not found — cannot compare against write_manifest.py"
             )
 
-if problems:
-    print(f"\nFAIL: {len(problems)} constant disagreement(s)\n")
-    for p in problems:
-        print(f"  {p}")
-    sys.exit(1)
+    # ---------- the wiki's documented vocabulary vs the enforced one ----------
+    # A third copy of the same fact, in prose. wiki/README.md carries a table of polygon_status
+    # values, and build_database.py --check points readers at it by name when it rejects a value —
+    # so if the two disagree, the error message sends people to the wrong list.
+    #
+    # It DID disagree. The table described four legacy values as "still present in the database"
+    # after the migration had removed all of them, because the migration updated the data and the
+    # gate but not the prose. That is the same defect this script exists for, one medium over.
+    wiki_readme = os.path.join(REPO, "wiki/README.md")
+    if vocab and os.path.exists(wiki_readme):
+        with open(wiki_readme, encoding="utf-8") as fh:
+            readme = fh.read()
+        documented = {
+            v for v in vocab[0]
+            if f"`{v}`" in readme
+        }
+        missing_from_readme = sorted(set(vocab[0]) - documented)
+        print(f"\npolygon_status values documented in wiki/README.md: {len(documented)} of {len(vocab[0])}")
+        if missing_from_readme:
+            problems.append(
+                f"wiki/README.md does not document these enforced polygon_status values: "
+                f"{missing_from_readme} — build_database.py --check tells readers to consult that "
+                f"table, so it has to be complete"
+            )
+        # And the removed legacy values must not be described as present.
+        for legacy in ("derived", "missing", "approximate", "excluded"):
+            if f"`{legacy}`" in readme and "no longer present" not in readme:
+                problems.append(
+                    f"wiki/README.md mentions the legacy value {legacy!r} without saying it has "
+                    f"been removed"
+                )
 
-print("\nPASS: duplicated constants agree, and CLAIMS_POLYGON is the vocabulary "
-      "minus 'unassigned'")
+    if problems:
+        print(f"\nFAIL: {len(problems)} constant disagreement(s)\n")
+        for p in problems:
+            print(f"  {p}")
+        return 1
+
+    print("\nPASS: duplicated constants agree, and CLAIMS_POLYGON is the vocabulary "
+          "minus 'unassigned'")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

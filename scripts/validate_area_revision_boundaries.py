@@ -42,8 +42,11 @@ rest, one of the two figures is simply wrong (`LITHUANIE` 150,000 against a real
 point they leave here on their own.
 """
 import csv
+import math
 import os
 import sys
+
+from _common import DEAD_STATUS
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(REPO, "pipelines/polity-autoimprove/state/area_revision_boundaries.csv")
@@ -100,6 +103,13 @@ def main() -> int:
         print(f"FAIL: {os.path.relpath(BASIS, REPO)} missing — arm C cannot check the exclusion",
               file=sys.stderr)
         return 1
+    if not os.path.exists(POLITIES):
+        print(f"FAIL: {os.path.relpath(POLITIES, REPO)} missing — cannot verify polity spans",
+              file=sys.stderr)
+        return 1
+    with open(POLITIES, newline="", encoding="utf-8") as fh:
+        polities = {r["polity_code"].strip(): r for r in csv.DictReader(fh)}
+
     n_span = n_agree = 0
     for r in rows:
         who = f"{r['label']} / {r['source']}"
@@ -110,6 +120,9 @@ def main() -> int:
             ps, pe = int(r["polity_start"]), int(r["polity_end"])
         except (TypeError, ValueError) as e:
             problems.append(f"{who}: unparseable field ({e})")
+            continue
+        if not (math.isfinite(step) and math.isfinite(a0) and math.isfinite(a1)):
+            problems.append(f"{who}: non-finite numeric field ({step}, {a0}, {a1})")
             continue
         if r["verdict"] not in VERDICTS:                                          # vocabulary
             problems.append(f"{who}: verdict {r['verdict']!r} not in {sorted(VERDICTS)}")
@@ -129,7 +142,35 @@ def main() -> int:
                     f"revision is re-measurement or a boundary survey, not an event")
         if y1 <= y0:
             problems.append(f"{who}: year_after {y1} does not follow year_before {y0}")
-        spans = ps <= y0 and y1 <= pe
+        if ps >= pe:
+            problems.append(
+                f"{who}: {r['polity_code']} has empty or inverted exclusive span [{ps}, {pe})"
+            )
+        pol = polities.get((r.get("polity_code") or "").strip())
+        if pol is None:
+            problems.append(
+                f"{who}: {r['polity_code']} is not a polity in polities_database.csv"
+            )
+        else:
+            status = (pol.get("wiki_status") or "").strip()
+            if status in DEAD_STATUS:
+                problems.append(
+                    f"{who}: {r['polity_code']} is {status} in polities_database.csv"
+                )
+            else:
+                try:
+                    db_s, db_e = int(pol["start_year"]), int(pol["end_year"])
+                except (KeyError, TypeError, ValueError):
+                    problems.append(
+                        f"{who}: {r['polity_code']} has non-integer span in polities_database.csv"
+                    )
+                else:
+                    if (ps, pe) != (db_s, db_e):
+                        problems.append(
+                            f"{who}: recorded span {ps}-{pe} disagrees with "
+                            f"polities_database.csv {db_s}-{db_e}"
+                        )
+        spans = ps <= y0 and y1 < pe
         want = "one_polity_spans_the_revision" if spans else "our_boundary_falls_between"
         if r["verdict"] != want:                                                  # B
             problems.append(
@@ -148,7 +189,12 @@ def main() -> int:
     print(f"  ONE POLITY SPANS THE REVISION:          {n_span}")
     for r in rows[:8]:
         m = "SPANS" if r["verdict"] == "one_polity_spans_the_revision" else "boundary"
-        print(f"  {r['label'][:26]:28}{float(r['step_pct']):>6.0f}%  {r['year_before']}->"
+        try:
+            step_val = float(r["step_pct"])
+            step_str = f"{step_val:>6.0f}%" if math.isfinite(step_val) else f"{r['step_pct']:>7}"
+        except (TypeError, ValueError):
+            step_str = f"{str(r.get('step_pct')):>7}"
+        print(f"  {r['label'][:26]:28}{step_str}  {r['year_before']}->"
               f"{r['year_after']:<6}{r['polity_code']:20} {m}")
 
     seen = {}

@@ -55,6 +55,16 @@ def _int(val):
         return None
 
 
+def _opt_int(val):
+    raw = str(val or "").strip()
+    if not raw:
+        return True, None
+    try:
+        return True, int(raw)
+    except ValueError:
+        return False, None
+
+
 def main() -> int:
     sys.path.insert(0, os.path.join(REPO, "pipelines/polity-autoimprove"))
     import matchlib
@@ -85,9 +95,13 @@ def main() -> int:
             if (a.get("disposition") or "").strip() != "back_cast":
                 continue
             code = (a.get("polity_code") or "").strip()
-            back_cast_by_polity.setdefault(code, []).append(
-                (_int(a.get("year_start")), _int(a.get("year_end")))
-            )
+            ok0, y0 = _opt_int(a.get("year_start"))
+            ok1, y1 = _opt_int(a.get("year_end"))
+            if not (ok0 and ok1):
+                continue
+            if y0 is not None and y1 is not None and y0 > y1:
+                continue
+            back_cast_by_polity.setdefault(code, []).append((y0, y1))
 
     problems: list[str] = []
 
@@ -123,6 +137,12 @@ def main() -> int:
             continue
 
         db_s, db_e = _int(pol.get("start_year")), _int(pol.get("end_year"))
+        if db_s is None or db_e is None or db_s >= db_e:
+            problems.append(
+                f"A {tag}: {code} has invalid span {pol.get('start_year')!r}-{pol.get('end_year')!r} "
+                f"in polities_database.csv"
+            )
+            continue
         s, e = _int(r.get("start_year")), _int(r.get("end_year"))
         if (s, e) != (db_s, db_e):
             problems.append(

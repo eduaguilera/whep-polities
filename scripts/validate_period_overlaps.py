@@ -300,7 +300,9 @@ def territory_family_pairs() -> set:
                     continue
             except (KeyError, TypeError, ValueError):
                 continue
-            family = (r.get("polity_code") or "").rsplit("-", 2)[0]
+            code = (r.get("polity_code") or "").strip()
+            m = CODE_RE.match(code)
+            family = m.group(1) if m else ""
             modern = (r.get("modern_iso3") or "").strip()
             if family and modern and family != modern:
                 pairs.add(tuple(sorted((modern, family))))
@@ -314,9 +316,12 @@ def overlaps(items_a: list, items_b: list) -> dict:
     `hi > lo` rather than `hi >= lo` is that rule and nothing else.
     """
     found = {}
-    for a in items_a:
-        for b in items_b:
-            if a[2] == b[2]:
+    same_list = items_a is items_b
+    for i, a in enumerate(items_a):
+        start_j = i + 1 if same_list else 0
+        for j in range(start_j, len(items_b)):
+            b = items_b[j]
+            if not same_list and a[2] == b[2]:
                 continue
             lo, hi = max(a[0], b[0]), min(a[1], b[1])
             if hi > lo:
@@ -347,27 +352,41 @@ def report(title, observed, baseline, mapped, problems, new_msg) -> None:
 
 
 def main() -> int:
+    if not os.path.exists(POLITIES):
+        print(f"FAIL: {POLITIES} missing; run scripts/build_database.py first")
+        return 2
     families = defaultdict(list)
-    live = 0
-    for r in csv.DictReader(open(POLITIES, encoding="utf-8")):
-        if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
-            continue
-        live += 1
-        m = CODE_RE.match(r["polity_code"])
-        if not m:
-            # build_database.py gates the code shape, so this should be unreachable.
-            continue
-        # The period comes from the COLUMNS, not from the code's embedded years: two rows
-        # disagree with their own code (validate_code_year_agreement baselines both), and
-        # reading the code manufactured a TAN-1922-1964 / TZA-1961-1964 overlap that the
-        # declared periods do not contain.
-        try:
-            start, end = int(r["start_year"]), int(r["end_year"])
-        except (TypeError, ValueError, KeyError):
-            continue
-        families[m.group(1)].append((start, end, r["polity_code"]))
-
     problems = []
+    live = 0
+    with open(POLITIES, encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
+                continue
+            live += 1
+            m = CODE_RE.match(r["polity_code"])
+            if not m:
+                # build_database.py gates the code shape, so this should be unreachable.
+                continue
+            # The period comes from the COLUMNS, not from the code's embedded years: two rows
+            # disagree with their own code (validate_code_year_agreement baselines both), and
+            # reading the code manufactured a TAN-1922-1964 / TZA-1961-1964 overlap that the
+            # declared periods do not contain.
+            try:
+                start, end = int(r["start_year"]), int(r["end_year"])
+            except (TypeError, ValueError, KeyError):
+                problems.append(
+                    f"INVALID SPAN: {r['polity_code']} has non-integer start_year/end_year "
+                    f"({r.get('start_year')!r}, {r.get('end_year')!r})"
+                )
+                continue
+            if start >= end:
+                problems.append(
+                    f"INVALID SPAN: {r['polity_code']} has empty or inverted exclusive span "
+                    f"[{start}, {end})"
+                )
+                continue
+            families[m.group(1)].append((start, end, r["polity_code"]))
+
     mapped = faostat_mapped()
     print(f"live polities: {live}")
     print(f"exact-prefix families: {len(families)}")

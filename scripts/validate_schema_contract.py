@@ -57,6 +57,7 @@ the whole set.
 Usage:
   python3 scripts/validate_schema_contract.py
 """
+import contextlib
 import csv
 import json
 import os
@@ -317,7 +318,7 @@ def main() -> int:
         tracked = set(subprocess.run(
             ["git", "-C", REPO, "ls-files"],
             capture_output=True, text=True, timeout=60, check=True,
-        ).stdout.split())
+        ).stdout.splitlines())
         untracked = [rel for rel in CSV_CONTRACT if rel not in tracked]
         if untracked:
             problems.append(
@@ -351,41 +352,54 @@ def main() -> int:
                                 f"      actual   {actual}")
 
     mpath = os.path.join(REPO, "data/final/polities_manifest.json")
+    cols = CSV_CONTRACT["data/final/polities_database.csv"]
+    man = None
     if not os.path.exists(mpath):
         problems.append("data/final/polities_manifest.json: missing")
     else:
-        keys = sorted(json.load(open(mpath, encoding="utf-8")).keys())
-        checked += 1
-        if keys != sorted(MANIFEST_KEYS):
-            missing = [k for k in MANIFEST_KEYS if k not in keys]
-            added = [k for k in keys if k not in MANIFEST_KEYS]
-            problems.append(
-                "polities_manifest.json: top-level keys changed"
-                + (f"; GONE: {missing}" if missing else "")
-                + (f"; NEW: {added}" if added else "")
-            )
+        try:
+            with open(mpath, encoding="utf-8") as fh:
+                loaded = json.load(fh)
+        except Exception as exc:
+            problems.append(f"data/final/polities_manifest.json: unreadable ({exc})")
+        else:
+            if not isinstance(loaded, dict):
+                problems.append(
+                    "data/final/polities_manifest.json: expected a JSON object, got "
+                    f"{type(loaded).__name__}"
+                )
+            else:
+                man = loaded
+                keys = sorted(man.keys())
+                checked += 1
+                if keys != sorted(MANIFEST_KEYS):
+                    missing = [k for k in MANIFEST_KEYS if k not in keys]
+                    added = [k for k in keys if k not in MANIFEST_KEYS]
+                    problems.append(
+                        "polities_manifest.json: top-level keys changed"
+                        + (f"; GONE: {missing}" if missing else "")
+                        + (f"; NEW: {added}" if added else "")
+                    )
 
     # The explicit schema version (issue 600) and the GeoPackage's field list.
-    try:
-        man = json.load(open(mpath, encoding="utf-8"))
-    except Exception:
-        man = {}
-    sch = man.get("polities_schema")
-    cols = CSV_CONTRACT["data/final/polities_database.csv"]
-    checked += 1
-    if not isinstance(sch, dict):
-        problems.append("polities_manifest.json: `polities_schema` missing")
-    else:
-        if sch.get("version") != POLITIES_SCHEMA_VERSION:
-            problems.append(
-                f"polities_manifest.json: polities_schema.version is {sch.get('version')!r}, "
-                f"this gate pins {POLITIES_SCHEMA_VERSION} -- bump both together")
-        if sch.get("csv_columns") != cols:
-            problems.append("polities_manifest.json: polities_schema.csv_columns differs from the "
-                            "pinned column list -- regenerate with scripts/write_manifest.py")
-        if sch.get("gpkg_extra_fields") != GPKG_EXTRA_FIELDS:
-            problems.append("polities_manifest.json: polities_schema.gpkg_extra_fields differs "
-                            f"from {GPKG_EXTRA_FIELDS}")
+    if man is not None:
+        sch = man.get("polities_schema")
+        checked += 1
+        if not isinstance(sch, dict):
+            problems.append("polities_manifest.json: `polities_schema` missing")
+        else:
+            if sch.get("version") != POLITIES_SCHEMA_VERSION:
+                problems.append(
+                    f"polities_manifest.json: polities_schema.version is {sch.get('version')!r}, "
+                    f"this gate pins {POLITIES_SCHEMA_VERSION} -- bump both together")
+            if sch.get("csv_columns") != cols:
+                problems.append(
+                    "polities_manifest.json: polities_schema.csv_columns differs from the "
+                    "pinned column list -- regenerate with scripts/write_manifest.py")
+            if sch.get("gpkg_extra_fields") != GPKG_EXTRA_FIELDS:
+                problems.append(
+                    "polities_manifest.json: polities_schema.gpkg_extra_fields differs "
+                    f"from {GPKG_EXTRA_FIELDS}")
     if POLITIES_CSV_COLUMNS_AT_VERSION.get(POLITIES_SCHEMA_VERSION) != len(cols):
         problems.append(
             f"polities_database.csv pins {len(cols)} columns but schema version "
@@ -393,22 +407,40 @@ def main() -> int:
             f"{POLITIES_CSV_COLUMNS_AT_VERSION.get(POLITIES_SCHEMA_VERSION)} -- the columns moved "
             f"without a version bump (or the reverse)")
     gp = os.path.join(REPO, "data/final/polities_database.gpkg")
-    if os.path.exists(gp):
+    if not os.path.exists(gp):
+        problems.append("data/final/polities_database.gpkg: missing")
+    else:
         import sqlite3
         checked += 1
         try:
-            con = sqlite3.connect(f"file:{gp}?mode=ro", uri=True)
-            tbl = con.execute("select table_name from gpkg_contents where data_type='features'"
-                              ).fetchone()[0]
-            gcols = [r[1] for r in con.execute(f'pragma table_info("{tbl}")')
-                     if r[1] not in ("fid", "geom", "geometry")]
-            con.close()
-            want = cols + GPKG_EXTRA_FIELDS
-            if gcols != want:
-                problems.append(
-                    "data/final/polities_database.gpkg: attribute fields differ from the CSV "
-                    f"contract plus {GPKG_EXTRA_FIELDS}; GONE: "
-                    f"{[c for c in want if c not in gcols]}; NEW: {[c for c in gcols if c not in want]}")
+            with contextlib.closing(sqlite3.connect(f"file:{gp}?mode=ro", uri=True)) as con:
+                row = con.execute(
+                    "select table_name from gpkg_contents where data_type='features'"
+                ).fetchone()
+                if row is None:
+                    problems.append(
+                        "data/final/polities_database.gpkg: no features layer in gpkg_contents"
+                    )
+                else:
+                    tbl = row[0]
+                    gcols = [r[1] for r in con.execute(f'pragma table_info("{tbl}")')
+                             if r[1] not in ("fid", "geom", "geometry")]
+                    want = cols + GPKG_EXTRA_FIELDS
+                    if gcols != want:
+                        missing = [c for c in want if c not in gcols]
+                        added = [c for c in gcols if c not in want]
+                        if missing or added:
+                            problems.append(
+                                "data/final/polities_database.gpkg: attribute fields differ from "
+                                f"the CSV contract plus {GPKG_EXTRA_FIELDS}; GONE: {missing}; "
+                                f"NEW: {added}"
+                            )
+                        else:
+                            problems.append(
+                                "data/final/polities_database.gpkg: attribute fields REORDERED\n"
+                                f"      expected {want}\n"
+                                f"      actual   {gcols}"
+                            )
         except Exception as exc:
             problems.append(f"data/final/polities_database.gpkg: unreadable ({exc})")
 

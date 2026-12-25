@@ -59,7 +59,7 @@ BASELINE = {
     "TAN-1922-1964": "end_year 1961; independence vs the 1964 union with Zanzibar",
 }
 
-CODE_RE = re.compile(r"^([A-Z0-9]+)-(\d{4})-(\d{4})$")
+CODE_RE = re.compile(r"^([A-Z0-9]+(?:-[A-Z0-9]+)*)-(\d{4})-(\d{4})$")
 
 
 def main() -> int:

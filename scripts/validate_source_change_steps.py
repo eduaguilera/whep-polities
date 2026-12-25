@@ -50,6 +50,7 @@ Usage:
 """
 import argparse
 import csv
+import math
 import os
 import re
 import sys
@@ -319,9 +320,10 @@ def main() -> int:
     except ImportError as exc:
         print(f"FAIL: geopandas/shapely unavailable ({exc})")
         return 2
-    if not os.path.exists(POLITIES_GPKG):
-        print(f"FAIL: {POLITIES_GPKG} missing; run scripts/build_database.py first")
-        return 2
+    for path in (POLITIES_CSV, POLITIES_GPKG):
+        if not os.path.exists(path):
+            print(f"FAIL: {path} missing; run scripts/build_database.py first")
+            return 2
 
     # polygon_source is read from the CSV rather than the GeoPackage, because the CSV is the
     # published record of the BINDING while the GeoPackage carries the geometry the binding
@@ -343,11 +345,16 @@ def main() -> int:
 
     families = defaultdict(list)
     for code, km2 in measured.items():
-        if code in dead:
+        if code in dead or not math.isfinite(km2):
             continue
         m = CODE_RE.match(code)
         if m:
-            families[m.group(1)].append((int(m.group(2)), int(m.group(3)), code, km2))
+            row = rows.get(code, {})
+            try:
+                start, end = int(row["start_year"]), int(row["end_year"])
+            except (KeyError, TypeError, ValueError):
+                start, end = int(m.group(2)), int(m.group(3))
+            families[m.group(1)].append((start, end, code, km2))
 
     steps = []
     for periods in families.values():
@@ -374,7 +381,7 @@ def main() -> int:
         note = ""
         if mark == "*":
             tag = (BASELINE.get(key) or "unbaselined:").split(":", 1)[0].strip()
-            n = len(sorted(reach.get(ca, ())) + sorted(reach.get(cb, ())))
+            n = len(reach.get(ca, set()) | reach.get(cb, set()))
             # Reachability separates a live artefact from a latent one, and the numbers do
             # not: an unreachable step misleads nobody until an alias points at it.
             seen = f"FAOSTAT-mapped via {n} area code(s)" if n else "not FAOSTAT-mapped"
@@ -391,7 +398,7 @@ def main() -> int:
         ratio, ka, kb = qualifying[key]
         entry = BASELINE.get(key)
         left, right = key.split(" -> ")
-        seen = sorted(reach.get(left, ())) + sorted(reach.get(right, ()))
+        seen = sorted(reach.get(left, set()) | reach.get(right, set()))
         how = (
             f"FAOSTAT-mapped via {len(seen)} area code(s)" if seen
             else "not FAOSTAT-mapped"

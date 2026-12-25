@@ -273,6 +273,13 @@ def span(code: str):
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
+def row_span(row: dict):
+    try:
+        return int(row["start_year"]), int(row["end_year"])
+    except (KeyError, TypeError, ValueError):
+        return span(row.get("polity_code") or "")
+
+
 def main() -> int:
     if not os.path.exists(CSV_PATH):
         print(f"FAIL: {CSV_PATH} missing; run scripts/build_database.py first")
@@ -303,45 +310,64 @@ def main() -> int:
     # B -------------------------------------------------------------------------------------
     for r in rows:
         a = r["polity_code"]
-        ya = span(a)
+        ya = row_span(r)
         if not ya:
             continue
         for t in links(r.get("successor")):
-            yt = span(t)
+            yt = row_span(by[t]) if t in by else span(t)
             if yt and yt[1] <= ya[0]:
                 problems.append(
                     f"IMPOSSIBLE ORDER: {a} {ya[0]}-{ya[1]} declares successor {t} "
                     f"{yt[0]}-{yt[1]}, which ends {ya[0] - yt[1]}y BEFORE it starts "
                     f"(is it a predecessor?)"
                 )
+        for t in links(r.get("predecessor")):
+            yt = row_span(by[t]) if t in by else span(t)
+            if yt and ya[1] <= yt[0]:
+                problems.append(
+                    f"IMPOSSIBLE ORDER: {a} {ya[0]}-{ya[1]} declares predecessor {t} "
+                    f"{yt[0]}-{yt[1]}, which starts {yt[0] - ya[1]}y AFTER it ends "
+                    f"(is it a successor?)"
+                )
 
     # C -------------------------------------------------------------------------------------
     adj = {r["polity_code"]: [t for t in links(r.get("successor")) if t in by] for r in rows}
-    colour = collections.defaultdict(int)
+    pred_adj = {
+        r["polity_code"]: [t for t in links(r.get("predecessor")) if t in by] for r in rows
+    }
     cycles = []
     sys.setrecursionlimit(10000)
 
-    def walk(n, stack):
-        colour[n] = 1
-        stack.append(n)
-        for m in adj.get(n, ()):
-            if colour[m] == 1:
-                cycles.append(stack[stack.index(m):] + [m])
-            elif colour[m] == 0:
-                walk(m, stack)
-        stack.pop()
-        colour[n] = 2
+    def find_cycles(graph, label):
+        colour = collections.defaultdict(int)
 
-    for n in adj:
-        if colour[n] == 0:
-            walk(n, [])
-    for c in cycles:
-        problems.append("CYCLE: " + " -> ".join(c))
+        def walk(n, stack):
+            colour[n] = 1
+            stack.append(n)
+            for m in graph.get(n, ()):
+                if colour[m] == 1:
+                    cycles.append((label, stack[stack.index(m):] + [m]))
+                elif colour[m] == 0:
+                    walk(m, stack)
+            stack.pop()
+            colour[n] = 2
+
+        for n in graph:
+            if colour[n] == 0:
+                walk(n, [])
+
+    find_cycles(adj, "successor")
+    find_cycles(pred_adj, "predecessor")
+    for label, c in cycles:
+        if label == "successor":
+            problems.append("CYCLE: " + " -> ".join(c))
+        else:
+            problems.append("CYCLE (predecessor): " + " <- ".join(c))
 
     # D -------------------------------------------------------------------------------------
     ceiling = set()
     for r in rows:
-        y = span(r["polity_code"])
+        y = row_span(r)
         if y and y[1] >= CEILING and links(r.get("successor")):
             ceiling.add(r["polity_code"])
     for code in sorted(ceiling):
@@ -365,7 +391,10 @@ def main() -> int:
     slugs = {p.stem for p in pages}
     broken = set()
     for p in pages:
-        for m in re.finditer(r"\(([a-z0-9]+-\d{4}-\d{4})\.md\)", p.read_text(encoding="utf-8")):
+        for m in re.finditer(
+            r"\(([a-z0-9]+(?:-[a-z0-9]+)*-\d{4}-\d{4})\.md\)",
+            p.read_text(encoding="utf-8"),
+        ):
             if m.group(1) not in slugs:
                 broken.add((p.name, m.group(1)))
     for key in sorted(broken - set(BASELINE_LINKS)):
@@ -427,11 +456,15 @@ def main() -> int:
     self_replacing = set()
     for p in pages:
         text = p.read_text(encoding="utf-8")
-        m = re.search(r"^polity_code:\s*([A-Z0-9]+-\d{4}-\d{4})", text, re.M)
+        m = re.search(r"^polity_code:\s*([A-Z0-9]+(?:-[A-Z0-9]+)*-\d{4}-\d{4})", text, re.M)
         if not m:
             continue
         own = m.group(1)
-        for vm in re.finditer(r"(replac\w*|supersed\w*)\s+`([A-Z0-9]+-\d{4}-\d{4})`", text, re.I):
+        for vm in re.finditer(
+            r"(replac\w*|supersed\w*)\s+`([A-Z0-9]+(?:-[A-Z0-9]+)*-\d{4}-\d{4})`",
+            text,
+            re.I,
+        ):
             if vm.group(2) == own:
                 self_replacing.add((p.name, vm.group(1).lower()))
     for name, verb in sorted(self_replacing):
