@@ -56,8 +56,10 @@ exiting 1 on drift, for CI.
 import argparse
 import csv
 import io
+import math
 import os
 import sys
+import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.path.join(
@@ -79,93 +81,204 @@ COLUMNS = (
     "confidence",      # matcher confidence
     "rows_observed",   # data rows behind the assertion, for weighting review
 )
-
-ap = argparse.ArgumentParser()
-ap.add_argument(
-    "--check",
-    action="store_true",
-    help="verify the committed map matches the pipeline state; exit 1 on drift",
+REQUIRED_STATE_COLUMNS = (
+    "match_status",
+    "area_code",
+    "year_start",
+    "year_end",
+    "polity_code",
+    "source_label",
 )
-A = ap.parse_args()
 
-if not os.path.exists(STATE):
-    print(f"pipeline state not found: {STATE}", file=sys.stderr)
-    sys.exit(2)
 
-state = list(csv.DictReader(open(STATE, encoding="utf-8")))
-matched = [r for r in state if r.get("match_status") == "matched"]
+def _parse_area_code(raw: str) -> int:
+    s = raw.strip()
+    try:
+        return int(s)
+    except ValueError:
+        pass
+    try:
+        val = float(s)
+    except ValueError as exc:
+        raise ValueError(f"non-numeric area_code {raw!r}") from exc
+    if not math.isfinite(val) or not val.is_integer():
+        raise ValueError(f"non-integer area_code {raw!r}")
+    return int(val)
 
-rows = []
-for r in matched:
-    area = (r.get("area_code") or "").strip()
-    if not area:
-        # A matched label with no area code is a polity assertion about a source
-        # label, not about a FAOSTAT reporting area, so it is out of scope here.
-        continue
-    rows.append(
-        {
-            "area_code": int(float(area)),
-            "year_start": r["year_start"].strip(),
-            "year_end": r["year_end"].strip(),
-            "polity_code": r["polity_code"].strip(),
-            "source_label": r["source_label"].strip(),
-            "iso3": (r.get("iso3") or "").strip(),
-            "match_route": (r.get("match_route") or "").strip(),
-            "confidence": (r.get("confidence") or "").strip(),
-            # PUBLISHED spelling, deliberately NOT `observed_rows`: the WHEP R package
-            # reads this file by column name (issue 95, option 2 — unifying the two
-            # published transpositions needs a deprecation release, not a rename).
-            "rows_observed": (r.get("observed_rows") or "").strip(),
-        }
+
+def _year_sort_key(raw: str) -> tuple[int, int, str]:
+    s = raw.strip()
+    if not s:
+        return (0, 0, "")
+    try:
+        return (1, int(s), s)
+    except ValueError:
+        return (2, 0, s)
+
+
+def _write_atomic(dest: str, text: str) -> None:
+    parent = os.path.dirname(os.path.abspath(dest))
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(
+        dir=parent, prefix=f".{os.path.basename(dest)}.", suffix=".tmp"
     )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            fd = -1
+            fh.write(text)
+        os.replace(tmp_path, dest)
+    except BaseException:
+        if fd >= 0:
+            os.close(fd)
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
-# Sorted so the file is a stable diff: an area's segments read in time order.
-rows.sort(key=lambda r: (r["area_code"], r["year_start"], r["polity_code"]))
 
-# Written with csv.writer rather than by hand, so labels containing commas
-# ("Bolivia (Plurinational State of)") are quoted correctly.
-sio = io.StringIO()
-w = csv.DictWriter(sio, fieldnames=list(COLUMNS), lineterminator="\n")
-w.writeheader()
-for r in rows:
-    w.writerow(r)
-new = sio.getvalue()
+def build() -> list[dict]:
+    with open(STATE, encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        fields = reader.fieldnames or []
+        missing = [c for c in REQUIRED_STATE_COLUMNS if c not in fields]
+        if missing:
+            raise ValueError(
+                f"{os.path.relpath(STATE, REPO)} is missing required column(s): {missing}"
+            )
+        state = list(reader)
 
-areas = sorted({r["area_code"] for r in rows})
+    matched = [
+        r for r in state if (r.get("match_status") or "").strip() == "matched"
+    ]
 
-if A.check:
-    old = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
-    if old == new:
-        print(
-            f"--check: PASS — faostat_area_polity_map.csv matches the pipeline "
-            f"state ({len(rows)} mappings over {len(areas)} areas)"
+    rows = []
+    for idx, r in enumerate(matched, start=1):
+        area = (r.get("area_code") or "").strip()
+        if not area:
+            # A matched label with no area code is a polity assertion about a source
+            # label, not about a FAOSTAT reporting area, so it is out of scope here.
+            continue
+        polity_code = (r.get("polity_code") or "").strip()
+        if not polity_code:
+            continue
+        try:
+            area_code = _parse_area_code(area)
+        except ValueError as exc:
+            raise ValueError(f"matched row {idx}: {exc}") from exc
+        rows.append(
+            {
+                "area_code": area_code,
+                "year_start": (r.get("year_start") or "").strip(),
+                "year_end": (r.get("year_end") or "").strip(),
+                "polity_code": polity_code,
+                "source_label": (r.get("source_label") or "").strip(),
+                "iso3": (r.get("iso3") or "").strip(),
+                "match_route": (r.get("match_route") or "").strip(),
+                "confidence": (r.get("confidence") or "").strip(),
+                # PUBLISHED spelling, deliberately NOT `observed_rows`: the WHEP R package
+                # reads this file by column name (issue 95, option 2 — unifying the two
+                # published transpositions needs a deprecation release, not a rename).
+                "rows_observed": (r.get("observed_rows") or "").strip(),
+            }
         )
-        sys.exit(0)
-    print("--check: FAIL — data/final/faostat_area_polity_map.csv is stale")
-    if old:
-        old_lines = old.splitlines()
-        new_lines = new.splitlines()
-        old_rows, new_rows = len(old_lines) - 1, len(new_lines) - 1
-        if old_rows != new_rows:
-            print(f"  committed map has {old_rows} mappings; state yields {new_rows}")
-        else:
-            # Equal counts, different content — say so explicitly and name a
-            # differing line. Reporting the counts alone here reads as "the
-            # counts are the problem" when they are not, which sends the reader
-            # looking in the wrong place.
-            print(f"  same number of mappings ({new_rows}), but the content differs")
-            for k, (o, n) in enumerate(zip(old_lines, new_lines)):
-                if o != n:
-                    print(f"  first difference on line {k + 1}:")
-                    print(f"    committed: {o}")
-                    print(f"    expected:  {n}")
-                    break
-    print("\n  Fix: run scripts/write_faostat_area_map.py and commit data/final/.")
-    sys.exit(1)
 
-os.makedirs(os.path.dirname(OUT), exist_ok=True)
-open(OUT, "w", encoding="utf-8").write(new)
-print(
-    f"wrote {os.path.relpath(OUT, REPO)}: {len(rows)} mappings over "
-    f"{len(areas)} FAOSTAT areas"
-)
+    # Sorted so the file is a stable diff: an area's segments read in time order.
+    rows.sort(
+        key=lambda r: (
+            r["area_code"],
+            _year_sort_key(r["year_start"]),
+            r["polity_code"],
+            _year_sort_key(r["year_end"]),
+            r["source_label"],
+        )
+    )
+    return rows
+
+
+def render(rows: list[dict]) -> str:
+    # Written with csv.writer rather than by hand, so labels containing commas
+    # ("Bolivia (Plurinational State of)") are quoted correctly.
+    sio = io.StringIO()
+    w = csv.DictWriter(sio, fieldnames=list(COLUMNS), lineterminator="\n")
+    w.writeheader()
+    for r in rows:
+        w.writerow(r)
+    return sio.getvalue()
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="verify the committed map matches the pipeline state; exit 1 on drift",
+    )
+    A = ap.parse_args(argv)
+
+    if not os.path.exists(STATE):
+        print(f"pipeline state not found: {STATE}", file=sys.stderr)
+        return 2
+
+    try:
+        rows = build()
+    except ValueError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 2
+
+    new = render(rows)
+    areas = sorted({r["area_code"] for r in rows})
+
+    if A.check:
+        if not os.path.exists(OUT):
+            print(
+                f"--check: FAIL — {os.path.relpath(OUT, REPO)} is missing\n"
+                "\n  Fix: run scripts/write_faostat_area_map.py and commit data/final/."
+            )
+            return 1
+        with open(OUT, encoding="utf-8", newline="") as fh:
+            old = fh.read()
+        if old == new:
+            print(
+                f"--check: PASS — faostat_area_polity_map.csv matches the pipeline "
+                f"state ({len(rows)} mappings over {len(areas)} areas)"
+            )
+            return 0
+        print("--check: FAIL — data/final/faostat_area_polity_map.csv is stale")
+        if old:
+            old_lines = old.splitlines()
+            new_lines = new.splitlines()
+            old_rows, new_rows = max(len(old_lines) - 1, 0), max(len(new_lines) - 1, 0)
+            if old_rows != new_rows:
+                print(
+                    f"  committed map has {old_rows} mappings; state yields {new_rows}"
+                )
+            else:
+                # Equal counts, different content — say so explicitly and name a
+                # differing line. Reporting the counts alone here reads as "the
+                # counts are the problem" when they are not, which sends the reader
+                # looking in the wrong place.
+                print(f"  same number of mappings ({new_rows}), but the content differs")
+                found_diff = False
+                for k, (o, n) in enumerate(zip(old_lines, new_lines)):
+                    if o != n:
+                        print(f"  first difference on line {k + 1}:")
+                        print(f"    committed: {o}")
+                        print(f"    expected:  {n}")
+                        found_diff = True
+                        break
+                if not found_diff:
+                    print("  content differs in trailing newline or line endings")
+        print("\n  Fix: run scripts/write_faostat_area_map.py and commit data/final/.")
+        return 1
+
+    _write_atomic(OUT, new)
+    print(
+        f"wrote {os.path.relpath(OUT, REPO)}: {len(rows)} mappings over "
+        f"{len(areas)} FAOSTAT areas"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

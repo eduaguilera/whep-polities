@@ -61,7 +61,13 @@ Usage:
 Exit 1 if the comparison fails (or, with --snapshot, if the snapshot could not
 be taken).
 """
-import argparse, json, os, subprocess, sys, time
+import argparse
+import json
+import math
+import os
+import subprocess
+import sys
+import time
 import pandas as pd
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -72,28 +78,14 @@ SNAPSHOT = os.path.join(STATE, "structural_snapshot.json")   # gitignored per-ru
 POLDB = os.path.join(REPO, "data/final/polities_database.csv")
 from _common import DEAD_STATUS as DEAD
 
-ap = argparse.ArgumentParser()
-g = ap.add_mutually_exclusive_group(required=True)
-g.add_argument("--snapshot", action="store_true",
-               help="record the pre-change per-polity matched-row counts")
-g.add_argument("--compare", action="store_true",
-               help="re-run the matcher and diff against the snapshot")
-ap.add_argument("--no-rematch", action="store_true",
-                help="reuse the existing state/matched_rows.parquet instead of re-running the matcher")
-ap.add_argument("--top", type=int, default=40,
-                help="how many per-polity movements to print (default 40)")
-ap.add_argument("--skip-checks", action="store_true",
-                help="skip the follow-up mechanical checks (shadowing, polygons, placeholder areas)")
-A = ap.parse_args()
-
 
 def section(title):
     print(f"\n=== {title} ===")
 
 
-def run_matcher():
+def run_matcher(no_rematch: bool = False):
     """Re-run 01_match_and_findings.py so matched_rows.parquet reflects the tree."""
-    if A.no_rematch:
+    if no_rematch:
         if not os.path.exists(MATCHED):
             sys.exit(f"FAIL: --no-rematch but {os.path.relpath(MATCHED, REPO)} does not exist")
         age = (time.time() - os.path.getmtime(MATCHED)) / 60
@@ -113,8 +105,10 @@ def run_matcher():
 
 def counts():
     """Per-polity matched-row counts, the total, matching labels, and areas."""
+    if not os.path.exists(POLDB):
+        sys.exit(f"FAIL: {os.path.relpath(POLDB, REPO)} does not exist")
     df = pd.read_parquet(MATCHED)
-    m = df[df.whep_code.notna()]
+    m = df[df.whep_code.notna() & (df.whep_code.astype(str).str.strip() != "")]
     per = m.groupby("whep_code").size().sort_values(ascending=False)
     # a label is the (entity, iso-in-data) pair the matcher routes; keep the
     # pairs that currently resolve, so a rename that orphans one is visible
@@ -125,179 +119,244 @@ def counts():
     return {
         "total_rows": int(len(df)),
         "matched_rows": int(len(m)),
-        "per_polity": {k: int(v) for k, v in per.items()},
+        "per_polity": {str(k): int(v) for k, v in per.items()},
         "labels": labels,
-        "areas": {c: (None if pd.isna(v) else float(v))
-                  for c, v in zip(p.polity_code, area)},
+        "areas": {
+            c: (None if (pd.isna(v) or not math.isfinite(float(v))) else float(v))
+            for c, v in zip(p.polity_code, area)
+        },
     }
 
 
 def names():
     p = pd.read_csv(POLDB, keep_default_na=False, na_values=[""])
     return (dict(zip(p.polity_code, p.polity_name)),
-            dict(zip(p.polity_code, p.wiki_status.astype(str))))
+            dict(zip(p.polity_code, p.wiki_status.astype(str).str.strip())))
 
 
-# ---------------------------------------------------------------- snapshot
-if A.snapshot:
-    run_matcher()
-    snap = counts()
-    snap["taken_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
-    snap["git_head"] = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO,
-                                      capture_output=True, text=True).stdout.strip()
-    json.dump(snap, open(SNAPSHOT, "w"), indent=1)
-    section("SNAPSHOT TAKEN")
-    print(f"  {snap['matched_rows']:,} matched rows of {snap['total_rows']:,} "
-          f"({100*snap['matched_rows']/snap['total_rows']:.2f}%)")
-    print(f"  {len(snap['per_polity']):,} polities receive data; "
-          f"{len(snap['labels']):,} labels resolve")
-    print(f"  written to {os.path.relpath(SNAPSHOT, REPO)}  (HEAD {snap['git_head']})")
-    print("\nPASS: snapshot recorded. Make the structural change, run "
-          "scripts/build_database.py, then re-run with --compare.")
-    sys.exit(0)
-
-# ---------------------------------------------------------------- compare
-if not os.path.exists(SNAPSHOT):
-    sys.exit(f"FAIL: no snapshot at {os.path.relpath(SNAPSHOT, REPO)} — run "
-             f"--snapshot BEFORE making the structural change.")
-before = json.load(open(SNAPSHOT))
-run_matcher()
-after = counts()
-name, status = names()
-fails, reviews = [], []
+def _git_head() -> str:
+    try:
+        res = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            return res.stdout.strip()
+    except OSError:
+        pass
+    return "unknown"
 
 
-def label(code):
-    return f"{code:18s} {str(name.get(code, '?'))[:38]:38s}"
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--snapshot", action="store_true",
+                   help="record the pre-change per-polity matched-row counts")
+    g.add_argument("--compare", action="store_true",
+                   help="re-run the matcher and diff against the snapshot")
+    ap.add_argument("--no-rematch", action="store_true",
+                    help="reuse the existing state/matched_rows.parquet instead of re-running the matcher")
+    ap.add_argument("--top", type=int, default=40,
+                    help="how many per-polity movements to print (default 40)")
+    ap.add_argument("--skip-checks", action="store_true",
+                    help="skip the follow-up mechanical checks (shadowing, polygons, placeholder areas)")
+    A = ap.parse_args(argv)
+    if A.top < 0:
+        ap.error("--top must be >= 0")
+
+    # ---------------------------------------------------------------- snapshot
+    if A.snapshot:
+        run_matcher(no_rematch=A.no_rematch)
+        snap = counts()
+        snap["taken_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        snap["git_head"] = _git_head()
+        os.makedirs(os.path.dirname(SNAPSHOT), exist_ok=True)
+        with open(SNAPSHOT, "w", encoding="utf-8") as fh:
+            json.dump(snap, fh, indent=1, allow_nan=False)
+        pct = (100 * snap["matched_rows"] / snap["total_rows"]) if snap["total_rows"] else 0.0
+        section("SNAPSHOT TAKEN")
+        print(f"  {snap['matched_rows']:,} matched rows of {snap['total_rows']:,} "
+              f"({pct:.2f}%)")
+        print(f"  {len(snap['per_polity']):,} polities receive data; "
+              f"{len(snap['labels']):,} labels resolve")
+        print(f"  written to {os.path.relpath(SNAPSHOT, REPO)}  (HEAD {snap['git_head']})")
+        print("\nPASS: snapshot recorded. Make the structural change, run "
+              "scripts/build_database.py, then re-run with --compare.")
+        return 0
+
+    # ---------------------------------------------------------------- compare
+    if not os.path.exists(SNAPSHOT):
+        print(
+            f"FAIL: no snapshot at {os.path.relpath(SNAPSHOT, REPO)} — run "
+            f"--snapshot BEFORE making the structural change.",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        with open(SNAPSHOT, encoding="utf-8") as fh:
+            before = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        print(
+            f"FAIL: corrupt snapshot at {os.path.relpath(SNAPSHOT, REPO)}: {exc}",
+            file=sys.stderr,
+        )
+        return 1
+    if not isinstance(before, dict) or not all(
+        k in before for k in ("matched_rows", "per_polity", "labels")
+    ):
+        print(
+            f"FAIL: malformed snapshot at {os.path.relpath(SNAPSHOT, REPO)}: "
+            "missing required keys (matched_rows, per_polity, labels)",
+            file=sys.stderr,
+        )
+        return 1
+
+    run_matcher(no_rematch=A.no_rematch)
+    after = counts()
+    name, status = names()
+    fails, reviews = [], []
+
+    def label(code):
+        return f"{code:18s} {str(name.get(code, '?'))[:38]:38s}"
+
+    # 1. total ------------------------------------------------------------------
+    section("1. TOTAL MATCHED ROWS")
+    b, a = before["matched_rows"], after["matched_rows"]
+    print(f"  snapshot ({before.get('taken_at')}, HEAD {before.get('git_head')}): {b:,}")
+    print(f"  now:                                        {a:,}")
+    print(f"  delta: {a-b:+,}   (of {after['total_rows']:,} non-aggregate rows)")
+    if a < b:
+        fails.append(f"total matched rows DROPPED by {b-a:,} — those rows were orphaned")
+        print(f"  FAIL: {b-a:,} rows no longer match any polity")
+    elif a > b:
+        print(f"  OK: {a-b:,} more rows match than before")
+    else:
+        print("  OK: total unchanged — but see section 2, the total alone hides "
+              "rows moving to the WRONG polity")
+
+    # 2. per-polity movement ----------------------------------------------------
+    section("2. PER-POLITY MOVEMENT (biggest first)")
+    bp, apc = before["per_polity"], after["per_polity"]
+    moved = []
+    for code in set(bp) | set(apc):
+        d = apc.get(code, 0) - bp.get(code, 0)
+        if d:
+            moved.append((abs(d), d, code))
+    moved.sort(reverse=True)
+    print(f"  {len(moved)} polity/polities changed row count "
+          f"(gained {sum(d for _, d, _ in moved if d > 0):+,} / "
+          f"lost {sum(d for _, d, _ in moved if d < 0):+,})")
+    if moved:
+        print()
+        for _, d, code in moved[:A.top]:
+            tag = "NEW " if code not in bp else ("GONE" if apc.get(code, 0) == 0 else "    ")
+            print(f"   {tag} {d:+7,}  {label(code)} {bp.get(code,0):>7,} -> {apc.get(code,0):>7,}")
+        if len(moved) > A.top:
+            print(f"   ... {len(moved)-A.top} more (raise --top to see them)")
+        reviews.append(f"{len(moved)} polity/polities changed row count — confirm EACH "
+                       f"movement is the intended one (the Newfoundland case had an "
+                       f"unchanged total and rows on the wrong side of a boundary)")
+
+    # 3. polities that went to zero --------------------------------------------
+    section("3. POLITIES THAT NOW RECEIVE ZERO ROWS (but did before)")
+    zeroed = sorted(((bp[c], c) for c in bp if apc.get(c, 0) == 0), reverse=True)
+    print(f"  {len(zeroed)} polity/polities")
+    for n, code in zeroed[:A.top]:
+        print(f"   FAIL {n:>7,} rows lost  {label(code)} wiki_status={status.get(code,'?')}")
+    if zeroed:
+        fails.append(f"{len(zeroed)} polity/polities lost ALL their data "
+                     f"({sum(n for n, _ in zeroed):,} rows) — a row was superseded "
+                     f"without its data being re-routed to the successor")
+
+    # 4. labels that became unmatched ------------------------------------------
+    section("4. LABELS THAT BECAME UNMATCHED")
+    lost = sorted(set(before["labels"]) - set(after["labels"]))
+    gained = len(set(after["labels"]) - set(before["labels"]))
+    print(f"  {len(lost)} label(s) stopped resolving; {gained} newly resolve")
+    if lost:
+        # how many rows those labels carry now, so the cost is explicit
+        df = pd.read_parquet(MATCHED)
+        key = df.country.fillna("").astype(str) + "\t" + df.iso3c.fillna("").astype(str)
+        n_rows = df.assign(_k=key).groupby("_k").size()
+        for k in lost[:A.top]:
+            c, i = k.rsplit("\t", 1) if "\t" in k else (k, "")
+            print(f"   FAIL {n_rows.get(k, 0):>7,} rows  label={c!r} iso={i or '-'}  "
+                  f"(resolved before, now unmatched — add an alias for the old name)")
+        fails.append(f"{len(lost)} label(s) that resolved before are now UNMATCHED — "
+                     f"a rename orphaned them (add an alias, do not leave the rows adrift)")
+
+    # ---------------------------------------------------------------- mechanical follow-ups
+    if not A.skip_checks:
+        section("5. PLACEHOLDER polygon_area_km2")
+        p = pd.read_csv(POLDB, keep_default_na=False, na_values=[""])
+        live = p[~p.wiki_status.astype(str).str.strip().isin(DEAD)].copy()
+        live["area"] = pd.to_numeric(live.polygon_area_km2, errors="coerce")
+        ar = live[live.area.notna() & live.area.map(math.isfinite) & (live.area > 0)]
+        place = ar[ar.area % 100_000 == 0]
+        suspect = ar[(ar.area % 10_000 == 0) & (ar.area % 100_000 != 0)]
+        print(f"  {len(ar):,} live polities carry an area; a measured equal-area figure "
+              f"(ESRI:54034) is never an exact multiple of 100,000")
+        # only areas THIS change introduced or altered block: pre-existing round
+        # figures are a separate cleanup, not this change's regression
+        was = before.get("areas") or {}
+        new_place = [r for r in place.itertuples() if was.get(r.polity_code) != r.area]
+        old_place = [r for r in place.itertuples() if was.get(r.polity_code) == r.area]
+        for r in new_place:
+            print(f"   FAIL {r.area:>12,.0f} km2  {label(r.polity_code)} <- placeholder "
+                  f"introduced/changed by this change; re-measure the attached geometry")
+        for r in old_place:
+            print(f"   WARN {r.area:>12,.0f} km2  {label(r.polity_code)} <- rounded, but "
+                  f"predates this change (pre-existing placeholder; fix separately)")
+        for r in suspect.itertuples():
+            tag = "FAIL" if was.get(r.polity_code) != r.area else "WARN"
+            print(f"   {tag} {r.area:>12,.0f} km2  {label(r.polity_code)} <- suspiciously "
+                  f"round (multiple of 10,000); confirm it was measured")
+        new_suspect = [r for r in suspect.itertuples() if was.get(r.polity_code) != r.area]
+        if new_place:
+            fails.append(f"{len(new_place)} polity/polities carry a rounded placeholder "
+                         f"polygon_area_km2 introduced by this change "
+                         f"(ETH-1936-1941's 1000000 case)")
+        if new_suspect:
+            fails.append(f"{len(new_suspect)} suspiciously round area(s) (multiple of "
+                         f"10,000) introduced by this change")
+        if old_place or (len(suspect) - len(new_suspect)):
+            reviews.append(f"{len(old_place) + len(suspect) - len(new_suspect)} "
+                           f"pre-existing round area(s) — cleanup, not this change")
+
+        for script in ("audit_family_shadowing.py", "validate_polygons.py"):
+            section(f"6. {script}")
+            r = subprocess.run([sys.executable, os.path.join(REPO, "scripts", script)],
+                               cwd=REPO, capture_output=True, text=True)
+            out = (r.stdout or "").rstrip().splitlines()
+            for line in out[-30:]:
+                print("  " + line)
+            if r.returncode != 0:
+                if r.stderr.strip():
+                    print("  " + r.stderr.strip()[-1500:])
+                fails.append(f"{script} exited {r.returncode} — a structural change "
+                             f"broke it (new row ties on type rank / geometry claim)")
+    else:
+        print("\n(mechanical follow-up checks skipped: --skip-checks)")
+
+    # ---------------------------------------------------------------- verdict
+    section("VERDICT")
+    for f in fails:
+        print(f"  FAIL    {f}")
+    for r in reviews:
+        print(f"  REVIEW  {r}")
+    if not fails and not reviews:
+        print("  nothing moved, nothing flagged"
+              + ("  (follow-up checks were skipped)" if A.skip_checks else ""))
+    print("\nStill HUMAN, not checkable here (see the checklist in "
+          "pipelines/polity-autoimprove/README.md):")
+    print("  * the wiki page body and frontmatter agree, and say what changed and why")
+    print("  * a wiki/log.md entry of kind `decision` naming who signed off")
+    print(f"\n{'FAIL' if fails else 'PASS'}: {len(fails)} blocking problem(s), "
+          f"{len(reviews)} item(s) needing human confirmation")
+    return 1 if fails else 0
 
 
-# 1. total ------------------------------------------------------------------
-section("1. TOTAL MATCHED ROWS")
-b, a = before["matched_rows"], after["matched_rows"]
-print(f"  snapshot ({before.get('taken_at')}, HEAD {before.get('git_head')}): {b:,}")
-print(f"  now:                                        {a:,}")
-print(f"  delta: {a-b:+,}   (of {after['total_rows']:,} non-aggregate rows)")
-if a < b:
-    fails.append(f"total matched rows DROPPED by {b-a:,} — those rows were orphaned")
-    print(f"  FAIL: {b-a:,} rows no longer match any polity")
-elif a > b:
-    print(f"  OK: {a-b:,} more rows match than before")
-else:
-    print("  OK: total unchanged — but see section 2, the total alone hides "
-          "rows moving to the WRONG polity")
-
-# 2. per-polity movement ----------------------------------------------------
-section("2. PER-POLITY MOVEMENT (biggest first)")
-bp, apc = before["per_polity"], after["per_polity"]
-moved = []
-for code in set(bp) | set(apc):
-    d = apc.get(code, 0) - bp.get(code, 0)
-    if d: moved.append((abs(d), d, code))
-moved.sort(reverse=True)
-print(f"  {len(moved)} polity/polities changed row count "
-      f"(gained {sum(d for _, d, _ in moved if d > 0):+,} / "
-      f"lost {sum(d for _, d, _ in moved if d < 0):+,})")
-if moved:
-    print()
-    for _, d, code in moved[:A.top]:
-        tag = "NEW " if code not in bp else ("GONE" if apc.get(code, 0) == 0 else "    ")
-        print(f"   {tag} {d:+7,}  {label(code)} {bp.get(code,0):>7,} -> {apc.get(code,0):>7,}")
-    if len(moved) > A.top:
-        print(f"   ... {len(moved)-A.top} more (raise --top to see them)")
-    reviews.append(f"{len(moved)} polity/polities changed row count — confirm EACH "
-                   f"movement is the intended one (the Newfoundland case had an "
-                   f"unchanged total and rows on the wrong side of a boundary)")
-
-# 3. polities that went to zero --------------------------------------------
-section("3. POLITIES THAT NOW RECEIVE ZERO ROWS (but did before)")
-zeroed = sorted(((bp[c], c) for c in bp if apc.get(c, 0) == 0), reverse=True)
-print(f"  {len(zeroed)} polity/polities")
-for n, code in zeroed[:A.top]:
-    print(f"   FAIL {n:>7,} rows lost  {label(code)} wiki_status={status.get(code,'?')}")
-if zeroed:
-    fails.append(f"{len(zeroed)} polity/polities lost ALL their data "
-                 f"({sum(n for n, _ in zeroed):,} rows) — a row was superseded "
-                 f"without its data being re-routed to the successor")
-
-# 4. labels that became unmatched ------------------------------------------
-section("4. LABELS THAT BECAME UNMATCHED")
-lost = sorted(set(before["labels"]) - set(after["labels"]))
-gained = len(set(after["labels"]) - set(before["labels"]))
-print(f"  {len(lost)} label(s) stopped resolving; {gained} newly resolve")
-if lost:
-    # how many rows those labels carry now, so the cost is explicit
-    df = pd.read_parquet(MATCHED)
-    key = df.country.fillna("").astype(str) + "\t" + df.iso3c.fillna("").astype(str)
-    n_rows = df.assign(_k=key).groupby("_k").size()
-    for k in lost[:A.top]:
-        c, i = k.split("\t")
-        print(f"   FAIL {n_rows.get(k, 0):>7,} rows  label={c!r} iso={i or '-'}  "
-              f"(resolved before, now unmatched — add an alias for the old name)")
-    fails.append(f"{len(lost)} label(s) that resolved before are now UNMATCHED — "
-                 f"a rename orphaned them (add an alias, do not leave the rows adrift)")
-
-# ---------------------------------------------------------------- mechanical follow-ups
-if not A.skip_checks:
-    section("5. PLACEHOLDER polygon_area_km2")
-    p = pd.read_csv(POLDB, keep_default_na=False, na_values=[""])
-    live = p[~p.wiki_status.astype(str).isin(DEAD)].copy()
-    live["area"] = pd.to_numeric(live.polygon_area_km2, errors="coerce")
-    ar = live[live.area.notna() & (live.area > 0)]
-    place = ar[ar.area % 100_000 == 0]
-    suspect = ar[(ar.area % 10_000 == 0) & (ar.area % 100_000 != 0)]
-    print(f"  {len(ar):,} live polities carry an area; a measured equal-area figure "
-          f"(ESRI:54034) is never an exact multiple of 100,000")
-    # only areas THIS change introduced or altered block: pre-existing round
-    # figures are a separate cleanup, not this change's regression
-    was = before.get("areas", {})
-    new_place = [r for r in place.itertuples() if was.get(r.polity_code) != r.area]
-    old_place = [r for r in place.itertuples() if was.get(r.polity_code) == r.area]
-    for r in new_place:
-        print(f"   FAIL {r.area:>12,.0f} km2  {label(r.polity_code)} <- placeholder "
-              f"introduced/changed by this change; re-measure the attached geometry")
-    for r in old_place:
-        print(f"   WARN {r.area:>12,.0f} km2  {label(r.polity_code)} <- rounded, but "
-              f"predates this change (pre-existing placeholder; fix separately)")
-    for r in suspect.itertuples():
-        tag = "FAIL" if was.get(r.polity_code) != r.area else "WARN"
-        print(f"   {tag} {r.area:>12,.0f} km2  {label(r.polity_code)} <- suspiciously "
-              f"round (multiple of 10,000); confirm it was measured")
-    new_suspect = [r for r in suspect.itertuples() if was.get(r.polity_code) != r.area]
-    if new_place:
-        fails.append(f"{len(new_place)} polity/polities carry a rounded placeholder "
-                     f"polygon_area_km2 introduced by this change "
-                     f"(ETH-1936-1941's 1000000 case)")
-    if new_suspect:
-        fails.append(f"{len(new_suspect)} suspiciously round area(s) (multiple of "
-                     f"10,000) introduced by this change")
-    if old_place or (len(suspect) - len(new_suspect)):
-        reviews.append(f"{len(old_place) + len(suspect) - len(new_suspect)} "
-                       f"pre-existing round area(s) — cleanup, not this change")
-
-    for script in ("audit_family_shadowing.py", "validate_polygons.py"):
-        section(f"6. {script}")
-        r = subprocess.run([sys.executable, os.path.join(REPO, "scripts", script)],
-                           cwd=REPO, capture_output=True, text=True)
-        out = (r.stdout or "").rstrip().splitlines()
-        for line in out[-30:]: print("  " + line)
-        if r.returncode != 0:
-            if r.stderr.strip(): print("  " + r.stderr.strip()[-1500:])
-            fails.append(f"{script} exited {r.returncode} — a structural change "
-                         f"broke it (new row ties on type rank / geometry claim)")
-else:
-    print("\n(mechanical follow-up checks skipped: --skip-checks)")
-
-# ---------------------------------------------------------------- verdict
-section("VERDICT")
-for f in fails:    print(f"  FAIL    {f}")
-for r in reviews:  print(f"  REVIEW  {r}")
-if not fails and not reviews:
-    print("  nothing moved, nothing flagged"
-          + ("  (follow-up checks were skipped)" if A.skip_checks else ""))
-print("\nStill HUMAN, not checkable here (see the checklist in "
-      "pipelines/polity-autoimprove/README.md):")
-print("  * the wiki page body and frontmatter agree, and say what changed and why")
-print("  * a wiki/log.md entry of kind `decision` naming who signed off")
-print(f"\n{'FAIL' if fails else 'PASS'}: {len(fails)} blocking problem(s), "
-      f"{len(reviews)} item(s) needing human confirmation")
-sys.exit(1 if fails else 0)
+if __name__ == "__main__":
+    raise SystemExit(main())

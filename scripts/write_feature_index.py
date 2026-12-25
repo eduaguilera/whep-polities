@@ -32,9 +32,12 @@ Usage:
 """
 import argparse
 import csv
+import datetime
+import math
 import os
 import re
 import sys
+import tempfile
 
 import yaml
 
@@ -48,6 +51,8 @@ EQUAL_AREA = "+proj=cea +lat_ts=0 +lon_0=0 +units=m"
 
 
 DATE_RE = re.compile(r"^\s*(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})")
+YEAR_DATE_RE = re.compile(r"^\s*(-?\d{1,4})[-/.]\d{1,2}[-/.]\d{1,2}")
+YEAR_INT_RE = re.compile(r"^\s*(-?\d+)(?:\.0+)?\s*$")
 
 
 def _iso_date(value):
@@ -61,7 +66,70 @@ def _iso_date(value):
     m = DATE_RE.match(str(value))
     if not m:
         return ""
-    return f"{int(m.group(1)):04d}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
+    y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    try:
+        datetime.date(y, mo, d)
+    except ValueError:
+        return ""
+    return f"{y:04d}-{mo:02d}-{d:02d}"
+
+
+def _parse_year(value):
+    if value is None or isinstance(value, bool):
+        return ""
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if math.isfinite(value) and value.is_integer():
+            return int(value)
+        return ""
+    s = str(value).strip()
+    if not s:
+        return ""
+    m = YEAR_DATE_RE.match(s)
+    if m:
+        return int(m.group(1))
+    m = YEAR_INT_RE.match(s)
+    if m:
+        return int(m.group(1))
+    return ""
+
+
+def _format_feature_id(value, int_ids: bool) -> str:
+    if not int_ids or isinstance(value, bool):
+        return str(value)
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        if math.isfinite(value) and value.is_integer():
+            return str(int(value))
+        return str(value)
+    s = str(value).strip()
+    m = YEAR_INT_RE.match(s)
+    if m:
+        return str(int(m.group(1)))
+    return str(value)
+
+
+def _write_atomic(dest: str, text: str) -> None:
+    parent = os.path.dirname(os.path.abspath(dest))
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(
+        dir=parent, prefix=f".{os.path.basename(dest)}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            fd = -1
+            fh.write(text)
+        os.replace(tmp_path, dest)
+    except BaseException:
+        if fd >= 0:
+            os.close(fd)
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
 
 def build():
@@ -70,8 +138,11 @@ def build():
     osr.UseExceptions()
 
     with open(SOURCES, encoding="utf-8") as fh:
-        cfg = yaml.safe_load(fh).get("sources", {})
-    with open(CSV_PATH, encoding="utf-8") as fh:
+        doc = yaml.safe_load(fh)
+    cfg = doc.get("sources") if isinstance(doc, dict) else {}
+    if not isinstance(cfg, dict):
+        cfg = {}
+    with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
 
     # Which (source, id) pairs does the wiki actually reference? Indexing every feature of
@@ -91,7 +162,7 @@ def build():
                       # thing that makes the index unverifiable
     for slug in sorted(wanted):
         entry = cfg.get(slug)
-        if entry is None:
+        if not isinstance(entry, dict) or not entry.get("file"):
             unknown.append(slug)
             continue
         path = os.path.join(REPO, entry["file"])
@@ -99,62 +170,68 @@ def build():
             unfetched.append(slug)
             continue
         ds = ogr.Open(path)
-        lyr = ds.GetLayer()
-        src_ref = lyr.GetSpatialRef()
-        tgt = osr.SpatialReference()
-        tgt.ImportFromProj4(EQUAL_AREA)
-        tr = osr.CoordinateTransformation(src_ref, tgt) if src_ref else None
-        temporal = entry.get("temporal") or {}
-        ids = wanted[slug]
-        int_ids = entry.get("id_type") == "int"
-        order = 0
-        lyr.ResetReading()
-        for feat in lyr:
-            v = feat.GetField(entry["id_column"])
-            if v is None:
+        if ds is None:
+            raise RuntimeError(f"failed to open geospatial source {slug!r}: {path}")
+        try:
+            layer_name = entry.get("layer")
+            lyr = ds.GetLayerByName(layer_name) if layer_name else ds.GetLayer()
+            if lyr is None:
+                raise RuntimeError(
+                    f"layer {layer_name!r} not found in geospatial source {slug!r}: {path}"
+                )
+            src_ref = lyr.GetSpatialRef()
+            tgt = osr.SpatialReference()
+            tgt.ImportFromProj4(EQUAL_AREA)
+            tr = osr.CoordinateTransformation(src_ref, tgt) if src_ref else None
+            temporal = entry.get("temporal") or {}
+            ids = wanted[slug]
+            int_ids = entry.get("id_type") == "int"
+            order = 0
+            lyr.ResetReading()
+            for feat in lyr:
+                v = feat.GetField(entry["id_column"])
+                if v is None:
+                    order += 1
+                    continue
+                key = _format_feature_id(v, int_ids)
+                match = key in ids or str(v) in ids
+                if not match:
+                    order += 1
+                    continue
+                s = e = ""
+                sd = ed = ""
+                if temporal:
+                    s = _parse_year(feat.GetField(temporal["start_column"]))
+                    e = _parse_year(feat.GetField(temporal["end_column"]))
+                    # FULL DATES, where the source has them (issue 100). A YEAR cannot
+                    # say which step a row means when a source subdivides one calendar
+                    # year into three or more, which is why two bindings stayed
+                    # order-dependent after every other one had been pinned. With the
+                    # dates here, the gate can verify a `polygon_feature_date` lands
+                    # inside exactly one candidate span WITHOUT data/geodata.
+                    sdc = temporal.get("start_date_column")
+                    edc = temporal.get("end_date_column")
+                    if sdc:
+                        sd = _iso_date(feat.GetField(sdc))
+                    if edc:
+                        ed = _iso_date(feat.GetField(edc))
+                area = ""
+                g = feat.GetGeometryRef()
+                if g is not None and tr is not None:
+                    gg = g.Clone()
+                    try:
+                        gg.Transform(tr)
+                        area = round(gg.GetArea() / 1e6, 1)
+                    except Exception:
+                        area = ""
+                out.append({
+                    "source": slug, "feature_id": key, "row_order": order,
+                    "start_year": s, "end_year": e, "area_km2": area,
+                    "start_date": sd, "end_date": ed,
+                })
                 order += 1
-                continue
-            key = str(int(v)) if int_ids and str(v).lstrip("-").isdigit() else str(v)
-            match = key in ids or str(v) in ids
-            if not match:
-                order += 1
-                continue
-            s = e = ""
-            sd = ed = ""
-            if temporal:
-                sv = feat.GetField(temporal["start_column"])
-                ev = feat.GetField(temporal["end_column"])
-                if sv is not None:
-                    s = int(str(sv)[:4])
-                if ev is not None:
-                    e = int(str(ev)[:4])
-                # FULL DATES, where the source has them (issue 100). A YEAR cannot
-                # say which step a row means when a source subdivides one calendar
-                # year into three or more, which is why two bindings stayed
-                # order-dependent after every other one had been pinned. With the
-                # dates here, the gate can verify a `polygon_feature_date` lands
-                # inside exactly one candidate span WITHOUT data/geodata.
-                sdc = temporal.get("start_date_column")
-                edc = temporal.get("end_date_column")
-                if sdc:
-                    sd = _iso_date(feat.GetField(sdc))
-                if edc:
-                    ed = _iso_date(feat.GetField(edc))
-            area = ""
-            g = feat.GetGeometryRef()
-            if g is not None and tr is not None:
-                gg = g.Clone()
-                try:
-                    gg.Transform(tr)
-                    area = round(gg.GetArea() / 1e6, 1)
-                except Exception:
-                    area = ""
-            out.append({
-                "source": slug, "feature_id": key, "row_order": order,
-                "start_year": s, "end_year": e, "area_km2": area,
-                "start_date": sd, "end_date": ed,
-            })
-            order += 1
+        finally:
+            ds = None
     return out, unknown, unfetched
 
 
@@ -182,11 +259,11 @@ def skip_in_ci(message: str) -> int:
     return 0
 
 
-def main() -> int:
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true",
                     help="verify without writing; exit 1 if stale")
-    A = ap.parse_args()
+    A = ap.parse_args(argv)
 
     try:
         from osgeo import ogr  # noqa: F401
@@ -194,14 +271,23 @@ def main() -> int:
         print(f"SKIP: GDAL unavailable ({exc})")
         return 0
 
-    recs, unknown, unfetched = build()
+    for required in (SOURCES, CSV_PATH):
+        if not os.path.exists(required):
+            print(f"FAIL: required input not found: {required}", file=sys.stderr)
+            return 2
+
+    try:
+        recs, unknown, unfetched = build()
+    except (OSError, RuntimeError, ValueError, KeyError, yaml.YAMLError) as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 2
     text = render(recs)
 
     if A.check:
         if not os.path.exists(OUT):
             print(f"--check: FAIL — {OUT} missing; run scripts/write_feature_index.py")
             return 1
-        with open(OUT, encoding="utf-8") as fh:
+        with open(OUT, encoding="utf-8", newline="") as fh:
             have = fh.read()
         if unfetched:
             # Rebuilding from a partial set of sources would DELETE the rows of every
@@ -222,8 +308,7 @@ def main() -> int:
               "python3 scripts/write_feature_index.py")
         return 1
 
-    with open(OUT, "w", encoding="utf-8") as fh:
-        fh.write(text)
+    _write_atomic(OUT, text)
     print(f"wrote data/final/polygon_feature_index.csv: {len(recs)} rows")
     if unfetched:
         print(f"  not fetched, so absent from the index: {unfetched}")

@@ -118,11 +118,14 @@ Usage:
 """
 from __future__ import annotations
 
+import argparse
 import collections
 import csv
+import io
 import os
 import re
 import sys
+import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data/final/polities_database.csv")
@@ -135,33 +138,71 @@ MAX_DEPTH = 6
 FIELDS = (
     "modern_iso3", "year", "polity_code", "polity_iso3", "polity_name", "hop_depth"
 )
+REQUIRED_COLUMNS = (
+    "polity_code", "polity_name", "start_year", "end_year",
+    "iso3_code", "wiki_status", "predecessor", "successor",
+)
+
+
+def _write_atomic(dest: str, text: str) -> None:
+    parent = os.path.dirname(os.path.abspath(dest))
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(
+        dir=parent, prefix=f".{os.path.basename(dest)}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            fd = -1
+            fh.write(text)
+        os.replace(tmp_path, dest)
+    except BaseException:
+        if fd >= 0:
+            os.close(fd)
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
 
 def links(value: str) -> list:
     """Split a chain field on BOTH ';' and ',' -- build_database joins with '; ', and a parser
     that split on ',' alone hid 13.8% of this graph until PR 132."""
-    return [x for x in (p.strip() for p in re.split(r"[;,]", (value or "").strip("[]"))) if x]
+    cleaned = (value or "").strip().strip("[]")
+    return [x for x in (p.strip() for p in re.split(r"[;,]", cleaned)) if x]
 
 
 def build() -> list:
-    with open(CSV_PATH, encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-    live = {
-        r["polity_code"]: r for r in rows
-        if (r.get("wiki_status") or "").strip() not in DEAD_STATUS
-    }
+    with open(CSV_PATH, encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        fields = reader.fieldnames or []
+        missing = [c for c in REQUIRED_COLUMNS if c not in fields]
+        if missing:
+            raise ValueError(
+                f"{os.path.relpath(CSV_PATH, REPO)} is missing required column(s): {missing}"
+            )
+        rows = list(reader)
+    live = {}
+    for r in rows:
+        code = (r.get("polity_code") or "").strip()
+        if not code:
+            continue
+        if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
+            continue
+        live[code] = r
 
     def span(row):
         return int(row["start_year"]), int(row["end_year"])
 
     by_iso = collections.defaultdict(list)
     for r in live.values():
-        if r.get("iso3_code"):
+        iso = (r.get("iso3_code") or "").strip()
+        if iso:
             try:
                 span(r)
             except (TypeError, ValueError):
                 continue
-            by_iso[r["iso3_code"]].append(r)
+            by_iso[iso].append(r)
 
     def covers(iso, year):
         return any(span(r)[0] <= year < span(r)[1] for r in by_iso.get(iso, ()))
@@ -216,9 +257,10 @@ def build() -> list:
         case, which is what the original did.
         """
         later = [r for r in by_iso[iso] if span(r)[0] > year]
-        start = (min(later, key=lambda r: span(r)[0]) if later
-                 else min(by_iso[iso], key=lambda r: span(r)[0]))
-        seen, frontier = {start["polity_code"]}, [start["polity_code"]]
+        pool = later if later else by_iso[iso]
+        start = min(pool, key=lambda r: (span(r)[0], (r.get("polity_code") or "").strip()))
+        start_code = (start.get("polity_code") or "").strip()
+        seen, frontier = {start_code}, [start_code]
         for depth in range(1, MAX_DEPTH + 1):
             nxt = []
             for code in frontier:
@@ -250,35 +292,46 @@ def build() -> list:
             out.append({
                 "modern_iso3": iso,
                 "year": year,
-                "polity_code": parent["polity_code"],
-                "polity_iso3": parent.get("iso3_code", ""),
-                "polity_name": parent["polity_name"],
+                "polity_code": (parent.get("polity_code") or "").strip(),
+                "polity_iso3": (parent.get("iso3_code") or "").strip(),
+                "polity_name": parent.get("polity_name") or "",
                 "hop_depth": depth,
             })
     return out
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="verify the committed map matches the chain graph; exit 1 on drift",
+    )
+    A = ap.parse_args(argv)
+
     if not os.path.exists(CSV_PATH):
         print(f"FAIL: {CSV_PATH} missing; run scripts/build_database.py first")
         return 2
-    fresh = build()
+    try:
+        fresh = build()
+    except ValueError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 2
 
-    import io
     buf = io.StringIO()
     writer = csv.DictWriter(buf, fieldnames=list(FIELDS))
     writer.writeheader()
     writer.writerows(fresh)
     rendered = buf.getvalue()
 
-    if "--check" in sys.argv:
+    if A.check:
         if not os.path.exists(DEST):
             print(f"FAIL: {os.path.basename(DEST)} missing; run this script without --check")
             return 1
-        with open(DEST, encoding="utf-8") as fh:
+        with open(DEST, encoding="utf-8", newline="") as fh:
             committed = fh.read()
         if committed.replace("\r\n", "\n") != rendered.replace("\r\n", "\n"):
-            old = len(committed.splitlines()) - 1
+            old = max(len(committed.splitlines()) - 1, 0)
             print(f"FAIL: {os.path.basename(DEST)} is stale "
                   f"({old} committed rows vs {len(fresh)} regenerated)")
             print("  rerun: python3 scripts/write_iso3_successor_map.py")
@@ -286,8 +339,7 @@ def main() -> int:
         print(f"OK: {os.path.basename(DEST)} matches the chain graph ({len(fresh):,} pairs)")
         return 0
 
-    with open(DEST, "w", encoding="utf-8", newline="") as fh:
-        fh.write(rendered)
+    _write_atomic(DEST, rendered)
 
     depths = collections.Counter(r["hop_depth"] for r in fresh)
     rel = {(r["modern_iso3"], r["polity_iso3"]) for r in fresh}
