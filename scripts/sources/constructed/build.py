@@ -34,6 +34,7 @@ osr.UseExceptions()
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CSHAPES2 = REPO_ROOT / "data/geodata/cshapes-2.0/CShapes-2.0.shp"
+CSHAPES_EU = REPO_ROOT / "data/geodata/cshapes-europe/CShapes-Europe.geojson"
 GADM41_ADM1 = REPO_ROOT / "data/geodata/gadm-4.1/gadm41_adm1.gpkg"
 GADM41_ADM0 = REPO_ROOT / "data/geodata/gadm-4.1/gadm41_adm0.gpkg"
 # Built for a short explicit country list only -- see ADM2_COUNTRIES in the fetch script.
@@ -126,6 +127,27 @@ def _cshapes2_step(gwcode: int, start_year: int, end_year: int) -> ogr.Geometry:
             f"CShapes 2.0 has {len(hits)} gwcode={gwcode} steps at {start_year}-{end_year}; "
             f"naming a step by its bounds is supposed to be unique"
         )
+    return hits[0]
+
+
+def _cshapes_europe_feature(feature_id: int, year: int) -> ogr.Geometry:
+    """Return the CShapes-Europe feature matching (Id, From <= year <= To)."""
+    if not CSHAPES_EU.exists():
+        raise FileNotFoundError(
+            f"{CSHAPES_EU} missing — run scripts/sources/cshapes-europe/fetch.sh first."
+        )
+    ds = ogr.Open(str(CSHAPES_EU))
+    lyr = ds.GetLayer()
+    hits = []
+    for f in lyr:
+        if int(f.GetField("Id")) != feature_id:
+            continue
+        if int(f.GetField("From")) <= year <= int(f.GetField("To")):
+            hits.append(f.GetGeometryRef().Clone())
+    if not hits:
+        raise LookupError(f"CShapes-Europe has no Id={feature_id} step covering {year}")
+    if len(hits) > 1:
+        raise LookupError(f"CShapes-Europe has {len(hits)} Id={feature_id} steps covering {year}")
     return hits[0]
 
 
@@ -1513,6 +1535,28 @@ def build_ind_1947_1949() -> ogr.Geometry:
     it ends on 1949-01-04, five years before France ceded Pondicherry and twelve before India
     annexed Goa. 3,046,196 km2 in CShapes, 3,041,950 after the cut, 3,041,829 published."""
     return _british_india_minus_enclaves(1947, 1949)
+
+
+def build_ind_xfp_1949_1954() -> ogr.Geometry:
+    """India excluding French and Portuguese India, 1949-1954 (WP-P8, issue #197).
+
+    CShapes 750's `1949-2019` terminal-extent step MINUS Portuguese India (`PTIND-1816-1961`)
+    MINUS French India (`FRIN-1816-1954`). Forms an exact 3-way partition of `IND-1949-2025`
+    alongside `FRIN-1816-1954` and `PTIND-1816-1961` for 1949-1954 without splitting the live
+    national row `IND-1949-2025`.
+    """
+    return _british_india_minus_enclaves(1949, 2019)
+
+
+def build_ind_xpt_1954_1961() -> ogr.Geometry:
+    """India excluding Portuguese India, 1954-1961 (WP-P8, issue #197).
+
+    CShapes 750's `1949-2019` terminal-extent step MINUS Portuguese India (`PTIND-1816-1961`).
+    Covers the interval between the de facto transfer of French India (October 1954) and the
+    annexation of Portuguese India (December 1961), forming an exact 2-way partition of
+    `IND-1949-2025` alongside `PTIND-1816-1961`.
+    """
+    return _difference(_cshapes2_step(750, 1949, 2019), build_ptind_1816_1961())
 
 
 def build_frin_1816_1954() -> ogr.Geometry:
@@ -3000,13 +3044,17 @@ KRK_CENTROID_BOX = (14.45, 44.95, 14.80, 45.25)
 
 def build_ita_1919_1947() -> ogr.Geometry:
     """Italy 1919-1947 = CShapes 325's 1919-2019 step (the post-1947 border; CShapes has no 1947
-    step) plus what the 1947 Treaty of Paris took away:
+    step) plus what the 1947 Treaty of Paris took away, MINUS San Marino (`SMR`, always
+    independent; issue #197):
 
       * Venezia Giulia: the HistoGIS 1860 Austrian Littoral (Kuestenland, id 17) without Krk.
         Measured 6,887 km2 beyond CShapes' Italy. It omits the Carniolan districts Italy also held
         (Idrija, Postojna, Ilirska Bistrica), Fiume (1924), Zara and Lagosta, for which no fetched
         source draws an outline.
       * Tende and La Brigue: GADM 4.1 FRA communes, 262 km2 beyond CShapes' Italy.
+      * Minus GADM 4.1 `SMR`: removes the 8.6 km2 CShapes-vs-GADM boundary rim over always-
+        independent San Marino. Vatican City (`VAT`, 0.53 km2, Italian until Feb 1929) remains
+        inside the interwar polygon and is declared via a WP-P8 containment edge for 1929-1947.
 
     Measured (Mollweide) about 307,400 km2 against 310,196 km2 stated for 1936, -0.9%."""
     littoral = _crownland("17")
@@ -3014,7 +3062,48 @@ def build_ita_1919_1947() -> ogr.Geometry:
     littoral = _parts_where(littoral, lambda x, y: not (x0 < x < x1 and y0 < y < y1))
     tende = _union(_gadm_country("FRA", 5, "FRA.13.2.2.20.2_1"),   # Tende
                    _gadm_country("FRA", 5, "FRA.13.2.2.20.1_1"))   # La Brigue
-    return _union(_cshapes2_step(325, 1919, 2019), littoral, tende)
+    return _difference(
+        _union(_cshapes2_step(325, 1919, 2019), littoral, tende),
+        _gadm_adm0("SMR"),
+    )
+
+
+def build_ita_1947_2025() -> ogr.Geometry:
+    """Italy 1947-2025 = CShapes 325's `1919-2019` step MINUS San Marino (`SMR`) MINUS
+    Holy See (`VAT`) (issue #197).
+
+    Both San Marino (always independent) and Vatican City (sovereign since the February 1929
+    Lateran Treaty) were foreign sovereign states for the entire 1947-2025 span. Removing both
+    eliminates the 8.61 km2 (14.1% of SMR) border rim and 0.53 km2 (100% of VAT) double claim.
+    """
+    return _difference(_cshapes2_step(325, 1919, 2019), _gadm_adm0("SMR"), _gadm_adm0("VAT"))
+
+
+def build_ita_1861_1866() -> ogr.Geometry:
+    """Italy 1861-1866 = CShapes-Europe Id 325 (`1862-1866`) MINUS San Marino (`SMR`)."""
+    return _difference(_cshapes_europe_feature(325, 1862), _gadm_adm0("SMR"))
+
+
+def build_ita_1866_1870() -> ogr.Geometry:
+    """Italy 1866-1870 = CShapes-Europe Id 325 (`1867-1870`) MINUS San Marino (`SMR`)."""
+    return _difference(_cshapes_europe_feature(325, 1867), _gadm_adm0("SMR"))
+
+
+def build_ita_1870_1919() -> ogr.Geometry:
+    """Italy 1870-1919 = CShapes-Europe Id 325 (`1886-1918`) MINUS San Marino (`SMR`)."""
+    return _difference(_cshapes_europe_feature(325, 1886), _gadm_adm0("SMR"))
+
+
+def build_pap_1800_1860() -> ogr.Geometry:
+    """Papal States to 1860 = Cliopatria `Papal States` @1814 MINUS San Marino (`SMR`).
+
+    San Marino was never part of the Papal States; Cliopatria's polygon swallowed all 61.21 km2
+    (100%) of the enclave.
+    """
+    return _difference(
+        _valid(_cliopatria_feature("Papal States", 1814), "Cliopatria Papal States @1814"),
+        _gadm_adm0("SMR"),
+    )
 
 
 def build_chn_1800_1860() -> ogr.Geometry:
@@ -5728,6 +5817,49 @@ BUILDERS = [
         "Jammu and Kashmir Princely State (1846-1947)",
         build_ind_jk_1846_1947,
         "Cliopatria 'Kashmir and Jammu' 1947 step. whep-normalize 'british india: kashmir' (issue #706).",
+    ),
+    # Enclave exclusions and always-independent enclave subtractions (issues #197, #143)
+    (
+        "IND-XFP-1949-1954",
+        "India excluding French and Portuguese India (1949-1954)",
+        build_ind_xfp_1949_1954,
+        "CShapes 2.0 750 (1949-2019) minus PTIND-1816-1961 and FRIN-1816-1954 (WP-P8, issue #197).",
+    ),
+    (
+        "IND-XPT-1954-1961",
+        "India excluding Portuguese India (1954-1961)",
+        build_ind_xpt_1954_1961,
+        "CShapes 2.0 750 (1949-2019) minus PTIND-1816-1961 (WP-P8, issue #197).",
+    ),
+    (
+        "ITA-1947-2025",
+        "Italy (1947-2025)",
+        build_ita_1947_2025,
+        "CShapes 2.0 325 (1919-2019) minus GADM 4.1 SMR and VAT (issue #197).",
+    ),
+    (
+        "ITA-1861-1866",
+        "Italy (1861-1866)",
+        build_ita_1861_1866,
+        "CShapes-Europe 325 (1862-1866) minus GADM 4.1 SMR (issue #197).",
+    ),
+    (
+        "ITA-1866-1870",
+        "Italy (1866-1870)",
+        build_ita_1866_1870,
+        "CShapes-Europe 325 (1867-1870) minus GADM 4.1 SMR (issue #197).",
+    ),
+    (
+        "ITA-1870-1919",
+        "Italy (1870-1919)",
+        build_ita_1870_1919,
+        "CShapes-Europe 325 (1886-1918) minus GADM 4.1 SMR (issue #197).",
+    ),
+    (
+        "PAP-1800-1860",
+        "Papal States (to 1860)",
+        build_pap_1800_1860,
+        "Cliopatria Papal States @1814 minus GADM 4.1 SMR (issue #197).",
     ),
 ]
 

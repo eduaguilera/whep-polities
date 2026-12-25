@@ -93,6 +93,12 @@ BASELINE: dict[tuple[str, str, str], str] = {
     # cutting SCG-1992-2006, used by different sources, and are never summed together.
     ("SCG-1992-2006", "SCG-XK-1999-2006", "SER-1945-2006"):
         "straddle: Serbia with Kosovo against Serbia and Montenegro without Kosovo (issue 686)",
+    # Added 2026-12-24 (issues 143, 706): measured 2.72% of IND-JK-1846-1947 (4,940 km2, 0.53% of
+    # PAK-1937-1947), 1937-1947. Cliopatria's 1947 Kashmir and Jammu princely-state outline
+    # (IND-JK-1846-1947) and CShapes 2.0's 1947 Pakistan outline (PAK-1937-1947) disagree along
+    # the western Kashmir boundary (72.56-75.33E, 32.30-36.03N). Neither contains the other.
+    ("IND-1937-1947", "IND-JK-1846-1947", "PAK-1937-1947"):
+        "cross-source border offset: Cliopatria 1947 J&K vs CShapes 2.0 1947 Pakistan (2.72%, 4,940 km2; issues 143, 706)",
 }
 
 

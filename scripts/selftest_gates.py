@@ -2361,6 +2361,25 @@ def mutate_enclave_overlap_grown(root, gpd, make_valid, affinity):
             "23% past the pinned figure")
 
 
+def mutate_resolved_topology_overlap_regressed(root, gpd, make_valid, affinity):
+    """Buffer East Germany (F77-1949-1990) by 1 km so its repaired border with F78 overlaps again.
+
+    F77 and F78 both end at 1990 (exclusive), so they are invisible to the YEARS = (1990..2020)
+    grid in validate_coexisting_overlaps.py. The RESOLVED_TOPOLOGY_MAX_KM2 arm exists to guard
+    repaired pre-1990 and subnational producer-topology pairs (issues 143 and 197) against
+    regression; this mutation proves it fires when the inner-German border drifts back apart.
+    """
+    g = gpd.read_file(GPKG)
+    i = g.index[g.polity_code == "F77-1949-1990"]
+    assert len(i) == 1, f"expected one F77-1949-1990 row, found {len(i)}"
+    i = i[0]
+    eq = g.to_crs("ESRI:54034")
+    eq.loc[i, "geometry"] = make_valid(eq.loc[i, "geometry"].buffer(1000))
+    write_gpkg(eq.to_crs(g.crs), root)
+    return ("buffered F77-1949-1990 by 1 km, re-introducing an inner-German border overlap "
+            "with F78-1949-1990 outside the 1990+ slice window")
+
+
 def mutate_avoidable_self_referential_area(root, gpd, make_valid, affinity):
     """Give a row with a PUBLISHED stated figure its own polygon's area as `stated_area_km2`.
 
@@ -4074,6 +4093,13 @@ CASES = (
         'ENCLAVE PIN IND-1949-2025 / PTIND-1816-1961 @1955 now measures',
         "a pre-1990 enclave double claim that grew, in the window this gate's year grid does "
         "not reach and where the enclave declares no area for check A to notice",
+    ),
+    (
+        "validate_coexisting_overlaps.py",
+        mutate_resolved_topology_overlap_regressed,
+        'RESOLVED TOPOLOGY F77-1949-1990 / F78-1949-1990 now overlaps',
+        "a repaired pre-1990 producer-topology border overlap (F77/F78) regressing outside "
+        "the 1990+ year grid, guarded by RESOLVED_TOPOLOGY_MAX_KM2 (issues 143 and 197)",
     ),
     (
         "validate_area_convention.py",

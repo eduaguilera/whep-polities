@@ -244,7 +244,10 @@ BASELINE_ASYMMETRY = {
     # RAISED 76 -> 77 on 2026-12-14 (WP-P8, issue 143): MAR-XESH-1975-2025 <- MAR-1958-1975
     # follows the exact same reporting-area rule; MAR-1958-1975 keeps state-level successor
     # [MAR-1975-1979].
-    "predecessor_only": 77,
+    # RAISED 77 -> 78 on 2026-12-24 (WP-P8, issue 197): IND-XFP-1949-1954 <- IND-1947-1949
+    # follows the exact same reporting-area rule; IND-1947-1949 keeps state-level successor
+    # [IND-1949-2025], while IND-XFP-1949-1954 <-> IND-XPT-1954-1961 is symmetric.
+    "predecessor_only": 78,
 }
 
 BASELINE_LINKS = {

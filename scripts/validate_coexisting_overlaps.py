@@ -103,32 +103,62 @@ from _common import DEAD_STATUS
 MIN_OVERLAP_KM2 = 1.0
 
 # ENCLAVE PAIRS THAT COEXIST BEFORE 1990 (issue 197). The YEARS grid below starts at 1990
-# for the reason in the docstring, which leaves three named double claims unwatched: a
-# national row spanning an enclave's absorption date overlaps that enclave for part of its
-# span, and all three windows closed before 1990.
+# for the reason in the docstring, which leaves three gross national-row enclave overlaps
+# unwatched: each national row keeps its gross footprint under WP-P2/WP-P8 while the
+# corresponding net exclusion rows (`IND-XFP-1949-1954`, `IND-XPT-1954-1961`) and
+# containment edges (`data/final/polity_containment.csv`) resolve the overlap structurally.
 #
-# Measured 2026-08-18 in ESRI:54034, each at a year inside the overlap:
+# Measured in ESRI:54034, each at a year inside the overlap:
 #
-#     IND-1949-2025 / PTIND-1816-1961   3,719.08 km2   98% of Portuguese India
-#     IND-1949-2025 / FRIN-1816-1954      520.25 km2   95% of French India
-#     ITA-1919-2025 / VAT-1929-2025         0.53 km2  100% of the Holy See
+#     IND-1949-2025 / PTIND-1816-1961   3,719.08 km2   98% of Portuguese India (gross row)
+#     IND-1949-2025 / FRIN-1816-1954      520.25 km2   95% of French India (gross row)
+#     ITA-1919-1947 / VAT-1929-2025         0.53 km2  100% of the Holy See (1919-1928 Italian;
+#                                                      contained edge declared for [1929, 1947))
 #
-# These are pinned as CEILINGS, not classified and not decided. Issue 197 asks whether to
-# split the national rows at the absorption dates, subtract the enclaves, or record the
-# overlap as intended, and that is a periodisation judgement about live national rows. What
-# this arm does is make sure the ground does not grow while it is open.
-#
-# ITA-1919-2025 / SMR-1800-2025 is deliberately NOT here. The issue lists San Marino at
-# "~61 km2", which is the country's own area; the actual intersection is 8.60 km2, 14% of
-# it, so Italy's polygon already excludes 86% of San Marino and what remains is border
-# imprecision of the same size as the sliver tail this gate budgets. Adding it would spend a
-# ceiling on vintage noise.
+# Post-1947 `ITA-1947-2025` no longer overlaps `VAT-1929-2025` or `SMR-1800-2025` (both were
+# foreign across its entire 1947-2025 span and are now subtracted by `build_ita_1947_2025()`;
+# locked at <= 0.01 km2 in RESOLVED_TOPOLOGY_MAX_KM2 below).
 ENCLAVE_PINS = {
     ("IND-1949-2025", "PTIND-1816-1961", 1955): 3719.08,
     ("IND-1949-2025", "FRIN-1816-1954", 1950): 520.25,
-    ("ITA-1947-2025", "VAT-1929-2025", 1950): 0.53,
+    ("ITA-1919-1947", "VAT-1929-2025", 1935): 0.53,
 }
 ENCLAVE_TOLERANCE = 0.02      # 2%: simplification and CRS noise, not a territorial change
+
+# RESOLVED PRODUCER-TOPOLOGY AND ENCLAVE PAIRS (issues 143 and 197).
+# Each pair below was either a producer-created overlap (independent simplification of a shared
+# border or simplification collapse of enclave holes) or an always-foreign enclave overlap, and
+# has been repaired to <= 0.002 km2. Pinning an explicit <= 0.01 km2 (1 ha) ceiling guards both
+# pre-1990 pairs and subnational pairs that sit outside the modern national YEARS grid.
+RESOLVED_TOPOLOGY_MAX_KM2 = {
+    # Shared CShapes 2.0 inner-German border (was 2.685 km2 planar / 264.45 ha spherical, now 0.0000)
+    ("F77-1949-1990", "F78-1949-1990"): 0.01,
+    # Always-independent enclaves subtracted from Italy / Papal States (issues 197, 143)
+    ("ITA-1947-2025", "SMR-1800-2025"): 0.01,
+    ("ITA-1947-2025", "VAT-1929-2025"): 0.01,
+    ("ITA-1919-1947", "SMR-1800-2025"): 0.01,
+    ("ITA-1870-1919", "SMR-1800-2025"): 0.01,
+    ("ITA-1866-1870", "SMR-1800-2025"): 0.01,
+    ("ITA-1861-1866", "SMR-1800-2025"): 0.01,
+    ("PAP-1800-1860", "SMR-1800-2025"): 0.01,
+    # Subnational GADM microstate overlaps created by independent 0.01-deg simplification (issue 143)
+    ("FRA-06-1860-2025", "MCO-1800-2025"): 0.01,
+    ("ITA-62-1970-2025", "VAT-1929-2025"): 0.01,
+    ("ITA-45-1970-2025", "SMR-1800-2025"): 0.01,
+    ("ITA-57-1861-2025", "SMR-1800-2025"): 0.01,
+    # WP-P8 India exclusion polities (issue 197) and pre-1949 India enclave hole preservation (issue 143)
+    ("IND-XFP-1949-1954", "FRIN-1816-1954"): 0.01,
+    ("IND-XFP-1949-1954", "PTIND-1816-1961"): 0.01,
+    ("IND-XPT-1954-1961", "PTIND-1816-1961"): 0.01,
+    ("IND-1947-1949", "FRIN-1816-1954"): 0.01,
+    ("IND-1947-1949", "PTIND-1816-1961"): 0.01,
+    ("INU-1937-1947", "FRIN-1816-1954"): 0.01,
+    ("IND-1937-1947", "FRIN-1816-1954"): 0.01,
+    ("IND-1914-1937", "FRIN-1816-1954"): 0.01,
+    ("IND-1893-1914", "FRIN-1816-1954"): 0.01,
+    ("IND-1886-1893", "FRIN-1816-1954"): 0.01,
+    ("IND-1800-1886", "FRIN-1816-1954"): 0.01,
+}
 
 
 # The years measured. Modern slices only, for the reason in the docstring. 2015 is the
@@ -171,10 +201,9 @@ DECIDED_OVERLAPS = {
     # 6 km2, 19.2% of Macau, inside China's. Small in area, large in share, which is why
     # the threshold is a share and not a size.
     ("CHN-1950-2025", "MAC-1800-2025"): "nested",
-    # 9 km2, 14.1% of San Marino. The enclave case: Italy's polygon does not cut San
-    # Marino out cleanly at source resolution. Reported as nested because the convention
-    # is the same -- the container's polygon includes ground the enclave also claims.
-    ("ITA-1947-2025", "SMR-1800-2025"): "nested",
+    # REMOVED 2026-12-24 (issues 197, 143): ITA-1947-2025 / SMR-1800-2025 dropped 8.605 -> 0.000 km2
+    # when build_ita_1947_2025() subtracted always-independent San Marino and Holy See; locked in
+    # RESOLVED_TOPOLOGY_MAX_KM2 above.
     # ---- class 2 in the 1990 slice only: the USSR and the Pacific trust territory ----
     # F228-1945-1991 is the Soviet Union; its polygon is gross of the republics that are
     # rows in their own right. 86,011 km2 (Azerbaijan SSR), 65,965 (Latvia), 55,886
@@ -340,7 +369,7 @@ def overlaps_by_year(live: dict) -> dict:
 
 
 def enclave_pin_problems(live: dict) -> list:
-    """Check the pre-1990 enclave pairs pinned for issue 197, at the year each is pinned at.
+    """Check the pre-1990 enclave pins and resolved producer-topology ceilings (issues 197, 143).
 
     Independent of the YEARS grid on purpose: adding a pre-1990 slice there would pull in the
     whole colonial-era gross-polygon class (the 1925 slice alone has ~50 substantial pairs over
@@ -388,6 +417,22 @@ def enclave_pin_problems(live: dict) -> list:
                         f"re-spanned. Issue 197 decides what to do about the overlap; this only "
                         f"says it must not drift while that is open"
                     )
+
+    for (a, b), max_km2 in sorted(RESOLVED_TOPOLOGY_MAX_KM2.items()):
+        missing = [c for c in (a, b) if c not in geo]
+        if missing:
+            out.append(
+                f"RESOLVED TOPOLOGY {a} / {b} cannot be measured: {', '.join(missing)} "
+                f"carries no geometry"
+            )
+            continue
+        km2 = geo[a].intersection(geo[b]).area / 1e6
+        if km2 > max_km2:
+            out.append(
+                f"RESOLVED TOPOLOGY {a} / {b} now overlaps {km2:,.4f} km2 "
+                f"(ceiling {max_km2:,.2f} km2) — a repaired enclave or producer-topology "
+                f"overlap regressed (issues 143, 197)"
+            )
     return out
 
 
@@ -534,7 +579,8 @@ def main() -> int:
     print(
         f"\nPASS: {len(DECIDED_OVERLAPS)} substantial overlap(s) classified, "
         f"{len(LARGE_SLIVERS)} sliver(s) pinned by size, {len(ENCLAVE_PINS)} pre-1990 "
-        f"enclave pin(s) steady, tail within budget in all {len(YEARS)} checked year(s)"
+        f"enclave pin(s) steady, {len(RESOLVED_TOPOLOGY_MAX_KM2)} resolved topology pair(s) "
+        f"<= ceiling, tail within budget in all {len(YEARS)} checked year(s)"
     )
     return 0
 
