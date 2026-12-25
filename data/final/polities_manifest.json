@@ -50,10 +50,10 @@
   "cow_code",
   "wiki_status"
  ],
- "identity_sha256": "b6f45fcd64c405eded0b24b8b878048936bf15a0988d3143875de8eeadd218fe",
+ "identity_sha256": "5145cb464e2dfedd5539758b33a64728081f5bf8fae12797c39ee246920ffd89",
  "counts": {
-  "total": 1531,
-  "live": 1481,
+  "total": 1532,
+  "live": 1482,
   "dead": 50
  },
  "dead_status": [
@@ -217,9 +217,9 @@
  },
  "label_alias_map": {
   "path": "data/final/label_alias_map.csv",
-  "sha256": "7c19eb68983d0f94351bbbb2328dc0f10e16555b7675ea2dd6f16621ac14dece",
-  "aliases": 3505,
-  "labels": 1960,
+  "sha256": "df713f0743593c43e8391b1a8d88052275c124ab8991143d4b19b662e5df0984",
+  "aliases": 3506,
+  "labels": 1961,
   "sources": [
    "crops-manure-n",
    "eurostat-nuts2013",
@@ -258,9 +258,9 @@
  },
  "label_item_corrections": {
   "path": "data/final/source_label_item_corrections.csv",
-  "sha256": "f4c42e96ab5a203802a08440aaeee798a6f1245c1885f342248fa259dcef72f5",
-  "rules": 138,
-  "observed_rows": 1645,
+  "sha256": "8a4a4d15eb38a3a7413093fa38640d794b97d5c99ff7a793f469d7006b58cff0",
+  "rules": 142,
+  "observed_rows": 1649,
   "scoped_rules": 27,
   "why": "Rows a source files under ANOTHER territory's label for one item. Before resolving a row's label with label_alias_map, replace it with `correct_label` when source, source_label and item match exactly and the row's year lies in [year_start, year_end] (inclusive; a period-average row with no year is corrected only when BOTH ends of its period lie in that range), AND, where the rule's `unit` or `indicator` is non-blank, the row's own unit / indicator equals it exactly (blank = any unit / indicator; a consumer that cannot supply the row's unit must not apply a unit-scoped rule). `polity_code` is where the corrected label then resolves, possibly as a `back_cast` before the polity begins. `polity_code` = `UNROUTED` means the rows belong to NO polity (a wrong territory with no right one to land on): drop them rather than resolving `correct_label`. Rules do not chain: test each against the ORIGINAL label."
  },
@@ -273,12 +273,12 @@
  "stated_area_basis": {
   "path": "data/final/source_stated_area_basis.csv",
   "bases": 433,
-  "polities": 303,
+  "polities": 304,
   "sources": [
    "fao",
    "iia"
   ],
-  "review_flagged": 28,
+  "review_flagged": 27,
   "why": "Per (polity, source), the area the SOURCE stated for its own reporting unit beside the area of our polygon. A `review` basis_flag means the two differ by 1.5x or more and are BOTH defensible -- a per-km2 denominator has to choose which territory the numerator was collected over. An empty `note` on such a row means no reason has been recorded for THAT source, not that the divergence is understood."
  },
  "source_flow_flags": {
@@ -2133,6 +2133,7 @@
   "SGPCXR-1900-1958",
   "SGS-1800-2025",
   "SHN-1834-2025",
+  "SHN-ASC-1922-2025",
   "SHN-RA-1938-2025",
   "SJM-1930-2025",
   "SLB-1800-2025",

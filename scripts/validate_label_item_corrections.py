@@ -148,8 +148,12 @@ MATCHED = os.path.join(REPO, "pipelines/polity-autoimprove/state/matched_rows.pa
 # cyanamide), `french polynesia` `p` 1909-1933 (17 -> PYF-MAK-1880-2025, raw Makatea phosphate), `libya` tobacco
 # 1925-1937 (17 -> TRP-1912-1943, raw Tripolitania) and `libya` vaccinium/blackberries 1925-1933 (9 -> CYR-1925-1934,
 # raw Cyrenaica). All four are unscoped (unit and indicator blank), so BASELINE_SCOPED_RULES stays 27.
-BASELINE_RULES = 138
-BASELINE_ROWS = 1645
+# 138/1645 -> 142/1649 on 2026-12-25 (issue 743): fao1952 `St Helena` 1946 land-use rows (`use total`, `use land`,
+# `use agricultural area arable land orchards`, `use builton wasteland`, 1 row each -> SHN-RA-1938-2025), proven
+# three-territory composite (33 thousand ha = 330 km2, explicitly expanded to `St. Helena, Ascension, Tristan da Cunha`
+# on the same 1946 survey in FAO 1955/1958 Table 1 p. 7). Unscoped, so BASELINE_SCOPED_RULES stays 27.
+BASELINE_RULES = 142
+BASELINE_ROWS = 1649
 BASELINE_SCOPED_RULES = 27
 
 # Units a scope may name, per source: layer B's own `unit` vocabulary, measured 2026-09-25 over
@@ -216,6 +220,22 @@ OFFLINE_PROBES = (
      "LBY-1934-1943", False, "issue 315: 1934-1938 tobacco average is whole Italian Libya"),
     ("iia", "libya", "LBY", "other berries and fruits of the genus vaccinium n.e.c.", "tonnes", None, 1932, None,
      "CYR-1925-1934", True, "issue 315: 1925-1933 vaccinium routes to Italian Cyrenaica"),
+    ("fao1952", "St Helena", "SHN", "use total", "1000 hectares", "land:area", 1946, None,
+     "SHN-RA-1938-2025", True, "issue 743: 1946 land use (330 km2) routes to three-territory composite"),
+    ("fao1952", "St Helena", "SHN", "use land", "1000 hectares", "land:area", 1946, None,
+     "SHN-RA-1938-2025", True, "issue 743: 1946 use land routes to three-territory composite"),
+    ("fao1952", "St Helena", "SHN", "use agricultural area arable land orchards", "1000 hectares", "land:area", 1946, None,
+     "SHN-RA-1938-2025", True, "issue 743: 1946 arable land routes to three-territory composite"),
+    ("fao1952", "St Helena", "SHN", "use builton wasteland", "1000 hectares", "land:area", 1946, None,
+     "SHN-RA-1938-2025", True, "issue 743: 1946 built-on/wasteland routes to three-territory composite"),
+    ("fao1952", "St Helena", "SHN", "other hard fibers", "1000 tonnes", "crops:production", 1951, None,
+     "SHN-1834-2025", False, "issue 743: Phormium tenax hard fibers stay on Saint Helena island"),
+    ("fao1952", "St Helena", "SHN", "cattle", "1000 heads", "livestock:livestock", 1951, None,
+     "SHN-1834-2025", False, "issue 743: livestock stays on Saint Helena island"),
+    ("fao1952", "St Helena & Dependencies", "SHN", "r_fao_population_1952_10_18", "1000 people", "population:population total", 1937, None,
+     "SHN-ASC-1922-2025", False, "issue 743: 1937 total population routes to Saint Helena and Ascension"),
+    ("fao1952", "St Helena & Dependencies", "SHN", "r_fao_population_1952_10_18", "1000 people", "population:population total", 1951, None,
+     "SHN-ASC-1922-2025", False, "issue 743: 1951 total population routes to Saint Helena and Ascension"),
 )
 
 

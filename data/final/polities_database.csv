@@ -1299,6 +1299,7 @@ SGPCC-1903-1956,"Singapore, Christmas Island, and Cocos (Keeling) Islands (1903-
 SGPCXR-1900-1958,"Singapore and Christmas Island (combined reporting unit, 1900-1958)",1900,1958,aggregate,,,Asia,draft,2026-12-24,constructed,SGPCXR-1900-1958,,assigned,683.39,,,,geodesic_wgs84,
 SGS-1800-2025,South Georgia and the South Sandwich Islands,1800,2025,territory,SGS,,South America,draft,2026-08-10,gadm-4.1-adm0,SGS,,estimate,4051.87,,,,geodesic_wgs84,3903
 SHN-1834-2025,Saint Helena island,1834,2025,territory,,,Africa,draft,2026-11-03,gadm-4.1-adm1,SHN.2_1,,proxy,122.84,,,,geodesic_wgs84,123
+SHN-ASC-1922-2025,Saint Helena and Ascension,1922,2025,territory,,,Africa,draft,2026-12-25,constructed,SHN-ASC-1922-2025,,proxy,222.32,,,,geodesic_wgs84,
 SHN-RA-1938-2025,"Saint Helena, Ascension and Tristan da Cunha",1938,2025,territory,SHN,,Africa,draft,2026-11-03,gadm-4.1-adm0,SHN,,proxy,410.77,,,,geodesic_wgs84,
 SJM-1930-2025,Svalbard and Jan Mayen (combined reporting unit),1930,2025,aggregate,SJM,,Europe,draft,2026-09-30,constructed,SJM-1930-2025,,assigned,60219.91,,,,geodesic_wgs84,
 SLB-1800-2025,Solomon Islands,1800,2025,national,SLB,940,Oceania,draft,2026-06-09,gadm-4.1-adm0,SLB,,proxy,28051.18,,,,geodesic_wgs84,

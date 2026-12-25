@@ -222,11 +222,15 @@ DECIDED_OVERLAPS = {
     # Trust Territory Code records Palau's post-1953 island bounds.
     ("FSM-1978-2025", "TTPI-1947-1994"): "nested",
     ("PLW-1953-2025", "TTPI-1947-1994"): "nested",
-    # Issue 742: SI 2009/1751 preamble (d), (e), (j) records the three-island
-    # grouping from 1938. The reporting territory is gross of its components;
-    # the separate component polygons remain available for island-only rows.
+    # Issue 742 & 743: SI 2009/1751 preamble (d), (e), (j) records Ascension joining in 1922
+    # and the Tristan group in 1938. SHN-ASC-1922-2025 (Saint Helena + Ascension, UN DYB 1949-52
+    # / FAO 1952 Table 3 / FAO 1958 Table 3 fn 52) nests inside SHN-RA-1938-2025 from 1938, and
+    # SHN-1834-2025 / ASC-1815-2025 nest inside SHN-ASC-1922-2025 from 1922 (WP-P3, WP-P7).
+    ("ASC-1815-2025", "SHN-ASC-1922-2025"): "nested",
     ("ASC-1815-2025", "SHN-RA-1938-2025"): "nested",
+    ("SHN-1834-2025", "SHN-ASC-1922-2025"): "nested",
     ("SHN-1834-2025", "SHN-RA-1938-2025"): "nested",
+    ("SHN-ASC-1922-2025", "SHN-RA-1938-2025"): "nested",
     ("SHN-RA-1938-2025", "TDC-1816-2025"): "nested",
 }
 
