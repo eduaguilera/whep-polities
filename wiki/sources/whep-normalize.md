@@ -747,6 +747,67 @@ Table 3; 9 genuinely blocked/science-decision territorial labels + 9 slips in Ta
   (1p; science decision between 230k km2 de facto ROC east of Jinsha vs 451k km2 de jure claim
   overlapping `TIB-1913-1950`).
 
+### Batch 5: CC0 OpenHistoricalMap leases/concessions and Virtual Shanghai 1947 ROC provinces (2026-12-25, #706)
+
+Five new deterministic polities (5 new `constructed` recipes in `scripts/sources/constructed/build.py`,
+backed by two reproducibly fetched CC0 historical vector datasets: OpenHistoricalMap historical
+boundaries via `scripts/sources/openhistoricalmap/fetch.sh` and Virtual Shanghai / ENP-China
+1947–1949 ROC provincial boundaries via SHA256-pinned `scripts/sources/roc-provinces-1947/fetch.sh`)
+and **5 `whep-normalize`-scoped aliases** resolve **5 of the 9 remaining Table 1 territorial labels /
+16 `(year, label)` pairs** under standing policies WP-P2, WP-P3, WP-P4, WP-P6b, and WP-P7 (facts
+verified in [wikipedia-whep-normalize-2026-12-25-batch5](wikipedia-whep-normalize-2026-12-25-batch5.md)):
+
+| table in this document | before batch 5 | resolved in batch 5 | after batch 5 |
+|---|---:|---:|---:|
+| Unresolved territories (label list) | 18 labels, 73 pairs | **5 labels, 16 pairs** | 13 labels, 57 pairs (9 slips / 26p + 4 blocked / 31p) |
+| Compound & other unresolved (harmonized) | 7 labels, 29 pairs (49 rows) | 0 (0 territorial remained) | 7 labels, 29 pairs (49 rows; 0 territorial) |
+| Qualified unrouted (WP-P5, `QUALIFIED_LABEL_YEARS`) | 0 territorial labels | 0 (0 territorial remained) | **0 territorial labels** |
+| **Deduplicated batch 5 reduction** | | **5 labels, 16 pairs** | |
+
+Groups added (zero Layer-B routing changes — every alias is scoped to `source = whep-normalize`, and
+0/1,532 existing geometries experience any WKB SHA256 drift):
+
+- **Kiautschou Bay Leased Territory (3 pairs)**: [KIA-1898-1922](../polities/kia-1898-1922.md)
+  (OpenHistoricalMap `relation 2889899` clipped to GADM 4.1 `CHN` ADM0 land; 541.08 shipped /
+  549.20 raw vs 552.0 km2 German official, -0.51% raw / -1.98% shipped; 0.00% overlap with
+  `WEH-1898-1930`).
+- **Italian Concession of Tianjin (6 pairs)**: [TIJ-1901-1943](../polities/tij-1901-1943.md)
+  (OpenHistoricalMap `way 199889935`; 0.45 km2 [45.33 ha] vs 0.458 km2 official / 0.5 km2 IIA
+  stated across the exact 6 distinct IIA data years `1911, 1913, 1921, 1925, 1929, 1932` in
+  `data/final/source_stated_areas.csv`, matching `tianjin foreign concessions` 1-for-1; nested
+  under `CHN-P22-1939-1953` from 1939 per WP-P3).
+- **Kwangchowan Leased Territory (5 pairs)**: [KGW-1898-1945](../polities/kgw-1898-1945.md)
+  (OpenHistoricalMap `relation 2889933` clipped to GADM 4.1 Zhanjiang urban district
+  `CHN.6.18.6_1`; 1,060.71 km2 `proxy` between the 842 km2 1900 land survey and 1,300 km2
+  conventional area due to post-1958 Zhanjiang Bay / Donghai Dike coastal reclamation, parallel
+  to `MAC-1800-2025`; nested under `CHN-P22-1939-1953` from 1939 per WP-P3).
+- **Jehol (Rehe) and Sikang (Xikang) Provinces (2 pairs)**:
+  [CHN-JEH-1945-1955](../polities/chn-jeh-1945-1955.md) (149,499.86 vs 179,980 km2 FAO 1952, -16.9%)
+  and [CHN-SIK-1939-1955](../polities/chn-sik-1939-1955.md) (410,027.54 vs 451,520 km2 FAO 1952,
+  -9.2%), from Virtual Shanghai / ENP-China 1947–1949 ROC provincial boundaries (CC0 1.0). FAO
+  1952's 451,520 km2 stated area and 6-part China sum (9,700,330 vs 9,736,290 km2 whole) confirm
+  Sikang's full 1947 ROC extent unambiguously; cross-source vintage straddles against modern GADM
+  proxies (`MAN-1945-1950`, `MAN-1950-1955`, `CHN-XZ-1951-2025`, `CHN-P22-1939-1953`) are pinned
+  in `validate_containment_sibling_overlaps.py`.
+
+**Remaining unresolved after Batch 5 (0 territorial labels in Table 2; 0 territorial labels in
+Table 3; 4 genuinely blocked/science-decision labels [31p] + 9 slips [26p] in Table 1):**
+
+- *Normalisation slips & same-cell collisions* (9 labels / 26p in Table 1; 7 labels / 29p / 49r in
+  Table 2): unchanged from Batch 3 (plus `french guadeloupe: saint vincent, marie galante`, 4p,
+  confirmed via `iia_label_provenance.csv` to be a normalisation slip mixing Saint Vincent with
+  Guadeloupe's Marie-Galante).
+- *Remaining blocked / science-decision territorial labels* (3 labels / 27p + 1 slip / 4p = 4 labels / 31p in Table 1 only):
+  `russia: 9 provinces` (10p) & `russia: other provinces` (9p) (DataverseNL `doi:10.34894/NQOASN`
+  provides CC0 1897 Russian Empire guberniya polygons, but exact membership of IIA's 9 Asiatic
+  governments — 4 Siberian + 5 Steppe/Central Asian vs 10-government variants — still requires
+  primary-source verification against the printed IIA 1909–1921 yearbook footnote), `spanish north
+  africa` (8p; `source_stated_areas.csv` confirms all 8 IIA data years `1911..1937` state `213.0`
+  km2 beside `MAROC ESPAGNOL`, pointing to the *Plazas de Soberanía* rather than Spanish Morocco,
+  but routing onto `CEM-1800-2025` [29.04 km2, 7.3x ratio] collides with `spain: ceuta; spain:
+  melilla` in 1937 without access to the private `whep_data_normalize` table for a same-cell check),
+  and `french guadeloupe: saint vincent, marie galante` (4p, normalisation slip).
+
 ### Conventions the audit questioned, re-checked
 
 - **`british india` 1947 -> IND-1947-1949 stands.** The audit's rule gives a transition year to the
@@ -871,8 +932,8 @@ Before the fix below, 3,220 resolved to the same polity as layer B and 27 did no
   Rhodesian federation; `us virgin islands` 1909-1916 names the Danish West Indies by their later
   sovereign (routed to DWI-1800-1917, as iia does). The US-prefixed Japanese labels are left
   unresolved rather than routed beside their `japanese ...` twins.
-- **Remaining territories the database lacks after Batches 1–4**: 9 genuinely blocked or
-  science-decision territorial labels (47 pairs in Table 1; 0 territorial labels remaining in Tables
-  2 and 3): Imperial Russia `9 provinces` / `other provinces`, `spanish north africa`, `tianjin
-  foreign concessions`, `french indochina: guangzhouwan`, `german kiautschou bay`, `french
-  guadeloupe: saint vincent, marie galante`, `china: jehol`, and `china: sikang`.
+- **Remaining territories the database lacks after Batches 1–5**: 3 blocked/science-decision
+  territorial labels (`russia: 9 provinces`, `russia: other provinces`, `spanish north africa`; 27
+  pairs) plus 1 confirmed normalisation slip (`french guadeloupe: saint vincent, marie galante`; 4
+  pairs) and the 9 original normalisation slips (26 pairs) in Table 1; 0 territorial labels remain
+  in Tables 2 and 3.

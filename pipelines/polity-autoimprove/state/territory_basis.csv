@@ -264,7 +264,9 @@ CHN-1945-1947,China (1945-1947),1945,1947,cshapes-2.0,1945.0,assigned,True,measu
 CHN-1947-1949,China (1947-1949),1947,1949,cshapes-2.0,1947.0,assigned,True,measured,False,False,stable_confirmed,-0.0,vintage 1947 faithful to period 1947-1949,52
 CHN-1949-1950,China (1949-1950),1949,1950,cshapes-2.0,1949.0,assigned,True,measured,False,False,no_reference,,vintage 1949 faithful to period 1949-1950,45
 CHN-1950-2025,China (PRC),1950,2025,cshapes-2.0,1950.0,assigned,True,assumed_constant,True,True,no_reference,,single 1950 polygon held across a 75y span (1950-2025); borders may have changed; footnote coverage caveat (FAO/IIA yearbook),329
+CHN-JEH-1945-1955,"Jehol Province (Rehe, 1945-1955)",1945,1955,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 CHN-P22-1939-1953,China proper (the 22 provinces),1939,1953,constructed,,proxy,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,87
+CHN-SIK-1939-1955,"Sikang Province (Xikang, 1939-1955)",1939,1955,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 CHN-XJ-1884-2025,Sinkiang (Xinjiang),1884,2025,gadm-4.1-adm1,,proxy,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,2
 CHN-XZ-1951-2025,Tibet (within the People's Republic of China),1951,2025,gadm-4.1-adm1,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 CHNMC-1932-1945,"China and Manchukuo (combined reporting unit, 1932-1945)",1932,1945,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -904,11 +906,13 @@ KEN-1963-2025,Kenya,1963,2025,cshapes-2.0,1963.0,assigned,False,assumed_constant
 KER-1887-2025,Kermadec Islands (New Zealand),1887,2025,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,2
 KEUG-1907-1924,"Kenya and Uganda (East Africa Protectorate and Uganda, to 1924)",1907,1924,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 KEUG-1924-1962,"Kenya and Uganda (customs union, 1924-1962)",1924,1962,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
+KGW-1898-1945,Kwangchowan Leased Territory (1898-1945),1898,1945,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 KGZ-1991-2025,Kyrgyzstan,1991,2025,cshapes-2.0,1991.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.01,single 1991 polygon held across a 34y span (1991-2025); borders may have changed,0
 KHM-1800-1904,Cambodia (to 1904),1800,1904,cshapes-2.0,1893.0,assigned,True,assumed_constant,True,False,no_reference,,single 1893 polygon held across a 104y span (1800-1904); borders may have changed,0
 KHM-1904-1907,Cambodia (1904-1907),1904,1907,cshapes-2.0,1904.0,assigned,True,measured,False,False,no_reference,,vintage 1904 faithful to period 1904-1907,0
 KHM-1907-1953,Cambodia (1907-1953),1907,1953,cshapes-2.0,1907.0,assigned,True,assumed_constant,False,False,stable_confirmed,0.03,"single 1907 polygon held across a 46y span (1907-1953); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.03%), so the single polygon is not an assumption",143
 KHM-1953-2025,Cambodia,1953,2025,cshapes-2.0,1953.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.03,single 1953 polygon held across a 72y span (1953-2025); borders may have changed,55
+KIA-1898-1922,Kiautschou Bay Leased Territory (1898-1922),1898,1922,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 KIR-1800-2025,Kiribati,1800,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,5
 KIR-BAN-1900-2025,Banaba (Ocean Island),1900,2025,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 KIR-PHX-1937-2025,Phoenix Islands (Kiribati),1937,2025,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -1382,6 +1386,7 @@ THA-1904-1907,Thailand (1904-1907),1904,1907,cshapes-2.0,1904.0,assigned,True,me
 THA-1907-1909,Thailand (1907-1909),1907,1909,cshapes-2.0,1907.0,assigned,True,measured,False,False,stable_confirmed,-0.02,vintage 1907 faithful to period 1907-1909,4
 THA-1909-2025,Thailand,1909,2025,cshapes-2.0,1909.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.01,single 1909 polygon held across a 116y span (1909-2025); borders may have changed,767
 TIB-1913-1950,Tibet (1913-1950),1913,1950,gadm-4.1-adm1,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,1
+TIJ-1901-1943,Italian Concession of Tianjin (1901-1943),1901,1943,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 TJK-1991-2025,Tajikistan,1991,2025,cshapes-2.0,1991.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.03,single 1991 polygon held across a 34y span (1991-2025); borders may have changed,0
 TKL-1800-2025,Tokelau,1800,2025,gadm-4.1-adm0,,estimate,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,2
 TKM-1991-2025,Turkmenistan,1991,2025,cshapes-2.0,1991.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.01,single 1991 polygon held across a 34y span (1991-2025); borders may have changed,0

@@ -50,10 +50,10 @@
   "cow_code",
   "wiki_status"
  ],
- "identity_sha256": "5145cb464e2dfedd5539758b33a64728081f5bf8fae12797c39ee246920ffd89",
+ "identity_sha256": "7be8375b8d5f87e93c89853dc28a271603084222119dff3fd6b6d6bdc155c327",
  "counts": {
-  "total": 1532,
-  "live": 1482,
+  "total": 1537,
+  "live": 1487,
   "dead": 50
  },
  "dead_status": [
@@ -217,9 +217,9 @@
  },
  "label_alias_map": {
   "path": "data/final/label_alias_map.csv",
-  "sha256": "6fb3facf4748ef4c24f6cddf07e0e2fbfce35ae36bd12b9e5ac880b19cec20c6",
-  "aliases": 3522,
-  "labels": 1963,
+  "sha256": "6a07f1e3528c34af855ea4f5f6659009f6f2ba80b81d2350a9654b7abeb5eba5",
+  "aliases": 3527,
+  "labels": 1968,
   "sources": [
    "crops-manure-n",
    "eurostat-nuts2013",
@@ -1138,7 +1138,9 @@
   "CHN-1947-1949",
   "CHN-1949-1950",
   "CHN-1950-2025",
+  "CHN-JEH-1945-1955",
   "CHN-P22-1939-1953",
+  "CHN-SIK-1939-1955",
   "CHN-XJ-1884-2025",
   "CHN-XZ-1951-2025",
   "CHNMC-1932-1945",
@@ -1760,11 +1762,13 @@
   "KER-1887-2025",
   "KEUG-1907-1924",
   "KEUG-1924-1962",
+  "KGW-1898-1945",
   "KGZ-1991-2025",
   "KHM-1800-1904",
   "KHM-1904-1907",
   "KHM-1907-1953",
   "KHM-1953-2025",
+  "KIA-1898-1922",
   "KIR-1800-2025",
   "KIR-BAN-1900-2025",
   "KIR-PHX-1937-2025",
@@ -2217,6 +2221,7 @@
   "THA-1907-1909",
   "THA-1909-2025",
   "TIB-1913-1950",
+  "TIJ-1901-1943",
   "TJK-1991-2025",
   "TKL-1800-2025",
   "TKM-1991-2025",
