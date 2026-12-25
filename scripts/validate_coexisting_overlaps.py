@@ -25,13 +25,14 @@ THE SEPARATION THAT MAKES THAT POSSIBLE, measured rather than assumed. Expressed
 share OF THE SMALLER polity, the classes do not touch: before rebinding the four modern
 Cliopatria rows to CShapes 2.0 (2026-12-25, issue 143), the sliver tail reached 1.07%
 (`MMR-1885-2025`/`THA-1909-2025`) and the Saudi-Yemen frontier was 6.58% of Yemen; after
-both repairs the largest remaining sliver is 261.7 km2 (`ESH-1975-2025`/`MRT-1979-2025`,
-0.10%) and microstate border slivers top out at 4.63% (`CHE`/`LIE`, 7.5 km2), while every
-disputed or nested pair is 19.2% or more -- most of them above 79%. Anything around 10%
-therefore splits "two sources disagreeing about where a border runs" from "two rows
-claiming the same territory on purpose". This gate uses 10%: above it, a pair must be
-NAMED and CLASSIFIED below; at or below it, the pair is a resolution artefact and only its
-size is gated.
+all mechanical repairs (including Andorra's GISCO rebinding and microstate carving against
+France, Spain, Switzerland, and Austria), the largest remaining sliver is 261.7 km2
+(`ESH-1975-2025`/`MRT-1979-2025`, 0.10%) and the largest share is 0.85%
+(`JOR-1946-2025`/`PSE-1948-2025`, 52.8 km2), while every disputed or nested pair is 19.2%
+or more -- most of them above 79%. Anything around 10% therefore splits "two sources
+disagreeing about where a border runs" from "two rows claiming the same territory on
+purpose". This gate uses 10%: above it, a pair must be NAMED and CLASSIFIED below; at or
+below it, the pair is a resolution artefact and only its size is gated.
 
   A  SUBSTANTIAL   a coexisting pair overlapping >= --substantive of the smaller polity
                    must appear in DECIDED_OVERLAPS with its class. A new one is a real
@@ -162,6 +163,17 @@ RESOLVED_TOPOLOGY_MAX_KM2 = {
     ("IND-1893-1914", "FRIN-1816-1954"): 0.01,
     ("IND-1886-1893", "FRIN-1816-1954"): 0.01,
     ("IND-1800-1886", "FRIN-1816-1954"): 0.01,
+    # Always-foreign European microstates (AND, LIE; Eurostat GISCO 2024) carved from
+    # CShapes 2.0 neighbors (issue 143): eliminates all four remaining modern non-disputed
+    # cross-source overlaps (AND/FRA 10.12, CHE/LIE 7.46, AND/ESP 3.62, AUT/LIE 1.59 km2)
+    # plus pre-1919 CShapes neighbors to <= 0.0004 km2 while preserving official microstate areas.
+    ("AND-1800-2025", "FRA-1919-2025"): 0.01,
+    ("AND-1800-2025", "FRA-1871-1919"): 0.01,
+    ("AND-1800-2025", "ESP-1800-2025"): 0.01,
+    ("CHE-1800-2025", "LIE-1800-2025"): 0.01,
+    ("AUT-1919-2025", "LIE-1800-2025"): 0.01,
+    ("AUT-1918-1919", "LIE-1800-2025"): 0.01,
+    ("AUH-1908-1918", "LIE-1800-2025"): 0.01,
 }
 
 
@@ -257,11 +269,12 @@ LARGE_SLIVERS = {
 SLIVER_PIN_TOLERANCE = 0.05
 
 # Signal C. The total of every sliver pair NOT in LARGE_SLIVERS, per year, in km2,
-# re-measured 2026-12-25 after rebinding MMR, NPL, NLD, and OMN from Cliopatria to
-# CShapes 2.0 (issue 143). Around 148-178 pairs per year, dominated by 2,284.3 km2 (172
-# pairs, incl. 3 ITA-1947 constructed-CShapes borders) of independent 0.01-degree
-# simplification slivers across raw-disjoint CShapes 2.0 borders plus 337.3 km2 (6 pairs)
-# of cross-source microstate/disputed boundaries (ESH/MRT 261.7, JOR/PSE 52.8, AND, LIE).
+# re-measured 2026-12-25 after rebinding AND-1800-2025 to Eurostat GISCO 2024 and carving
+# always-foreign AND/LIE out of their CShapes 2.0 neighbors (issue 143). Around 144-174
+# pairs per year, consisting solely of 2,284.3 km2 (172 pairs) of independent 0.01-degree
+# simplification slivers across raw-disjoint CShapes 2.0 borders plus 314.5 km2 (2 pairs)
+# of Class 1 disputed cross-source borders (ESH/MRT 261.7, JOR/PSE 52.8 km2). Zero
+# non-disputed cross-source slivers remain in 1990-2020.
 #
 # BIDIRECTIONAL, like every baseline here. Growth above 1% fails: adding a polity whose
 # polygon disagrees with its neighbours' is legitimate work, and the pin's job is to make
@@ -269,11 +282,11 @@ SLIVER_PIN_TOLERANCE = 0.05
 # 10% below fails too, because a tail that has been reduced must be re-pinned at its new
 # size or the gate goes on protecting territory that is no longer there.
 TAIL_BUDGET_KM2 = {
-    1990: 2331.5,
-    2000: 2566.0,
-    2010: 2595.7,
-    2015: 2621.5,
-    2020: 2621.5,
+    1990: 2308.7,
+    2000: 2543.2,
+    2010: 2572.9,
+    2015: 2598.7,
+    2020: 2598.7,
 }
 TAIL_GROWTH_TOLERANCE = 0.01
 TAIL_SHRINK_TOLERANCE = 0.10

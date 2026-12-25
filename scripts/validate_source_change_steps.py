@@ -163,16 +163,32 @@ BASELINE = {
         "one, and no area check can see it."
     ),
     "GRC-1881-1913 -> GRC-1913-1919": (
-        "EVENT: the Balkan Wars. 63,612 -> 121,615 km2; the treaties of London and Bucharest "
+        "EVENT: the Balkan Wars. 63,715 -> 119,279 km2; the treaties of London and Bucharest "
         "(1913) added Macedonia, Epirus and Crete, and Greece nearly doubled."
     ),
-    "SER-1878-1913 -> SER-1913-1918": (
-        "EVENT: the Balkan Wars. 52,539 -> 90,538 km2; Serbia gained Kosovo and Vardar "
-        "Macedonia under the 1913 Treaty of Bucharest."
+    # SER-1878-1913 -> SER-1913-1918 and MNE-1878-1913 -> MNE-1913-1918 REMOVED 2026-12-25
+    # (issue 143): rebinding SER-1913-1918 (gwcode 340@1916) and MNE-1878-1913 (gwcode
+    # 341@1886) from cshapes-europe to cshapes-2.0 placed both sides of each Balkan Wars
+    # transition on cshapes-2.0, so neither step is a source change any longer (areas
+    # moved <=0.12%, IoU 0.982-0.992, cutting CShapes neighbor slivers by 93.9-95.5%).
+    "DEU-1866-1871 -> DEU-1871-1919": (
+        "EVENT: unification of the German Empire (18 January 1871) and Treaty of Frankfurt "
+        "(10 May 1871) uniting the North German Confederation (345,759 km2, cshapes-europe) "
+        "with Bavaria, Wurttemberg, Baden, Hesse-Darmstadt, and Alsace-Lorraine into the "
+        "Kaiserreich (540,161 km2, cshapes-2.0 gwcode 255@1886, 1.56x). Surfaced when "
+        "DEU-1871-1919 was rebound from cshapes-europe to cshapes-2.0 (issue 143)."
     ),
-    "MNE-1878-1913 -> MNE-1913-1918": (
-        "EVENT: the Balkan Wars. 9,944 -> 15,922 km2; Montenegro gained the Sandzak of Plav "
-        "and Gusinje and part of Metohija, roughly doubling."
+    "BGR-1878-1885 -> BGR-1885-1913": (
+        "EVENT: unification of the Principality of Bulgaria (57,560 km2, cshapes-europe) "
+        "with Eastern Rumelia (6 September 1885 / Tophane Agreement 1886, +35,539 km2 to "
+        "93,099 km2, cshapes-2.0 gwcode 355@1886, 1.62x). Surfaced when BGR-1885-1913 was "
+        "rebound from cshapes-europe to cshapes-2.0 (issue 143)."
+    ),
+    "DNK-1800-1864 -> DNK-1864-1920": (
+        "EVENT: Second Schleswig War / Treaty of Vienna (30 October 1864), ceding "
+        "Schleswig-Holstein to Prussia and Austria (57,144 km2, cshapes-europe -> 38,675 "
+        "km2, cshapes-2.0 gwcode 390@1886, 1.48x). Surfaced when DNK-1864-1920 was rebound "
+        "from cshapes-europe to cshapes-2.0 (issue 143)."
     ),
     "GRC-1830-1881 -> GRC-1881-1913": (
         "EVENT: the 1881 Convention of Constantinople ceded "
