@@ -31,9 +31,26 @@ POLDB = os.path.join(REPO, "data/final/polities_database.csv")
 GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
 CONSTRUCTED = os.path.join(REPO, "data/geodata/constructed/constructed.geojson")
 
+_ALLOWED_FLAGS = frozenset({"--check", "--splice", "--allow-collapsed-columns", "-h", "--help"})
+_cli_args = sys.argv[1:]
+if "-h" in _cli_args or "--help" in _cli_args:
+    print("Usage: python3 pipelines/polity-autoimprove/04_territory_basis.py "
+          "[--check | --splice [--allow-collapsed-columns] | --allow-collapsed-columns]")
+    raise SystemExit(0)
+_unknown_flags = [a for a in _cli_args if a not in _ALLOWED_FLAGS]
+if _unknown_flags:
+    print(f"FAIL: unknown argument(s) {_unknown_flags}. Allowed: {sorted(_ALLOWED_FLAGS)}",
+          file=sys.stderr)
+    raise SystemExit(2)
+if "--check" in _cli_args and ("--splice" in _cli_args or "--allow-collapsed-columns" in _cli_args):
+    print("FAIL: --check cannot be combined with --splice or --allow-collapsed-columns",
+          file=sys.stderr)
+    raise SystemExit(2)
+
 WIN_LO, WIN_HI = 1860, 1961   # the concern window
 SPAN_LONG = 25                # a span this long can't be one fixed border
 DRIFT_TOL = 15                # vintage this far from period edge = real drift
+DEAD_STATUS = frozenset({"retired", "superseded"})
 
 pol = pd.read_csv(POLDB)
 
@@ -41,8 +58,11 @@ pol = pd.read_csv(POLDB)
 import geopandas as gpd, warnings
 warnings.filterwarnings("ignore")
 g = gpd.read_file(GPKG)
-has_geom = {r.polity_code: (r.geometry is not None and not r.geometry.is_empty)
-            for _, r in g.iterrows()}
+has_geom = {}
+for _, r in g.iterrows():
+    _c = r.polity_code
+    _ok = r.geometry is not None and not r.geometry.is_empty
+    has_geom[_c] = has_geom.get(_c, False) or _ok
 
 # polygon_method (faithfulness label) for constructed/composed polygons
 method = {}
@@ -59,7 +79,10 @@ if os.path.exists(CONSTRUCTED):
 flagged_02 = set()
 tf = os.path.join(H, "territorial_flagged.json")
 if os.path.exists(tf):
-    flagged_02 = {f["polity_code"] for f in json.load(open(tf))}
+    with open(tf, encoding="utf-8") as _fh:
+        _titems = json.load(_fh)
+    if isinstance(_titems, list):
+        flagged_02 = {f["polity_code"] for f in _titems if isinstance(f, dict) and f.get("polity_code")}
 
 # footnote-derived territorial coverage flags (committed; persists across runs,
 # unlike the per-run stage-02 flags). Polities whose published figures carry a
@@ -114,14 +137,22 @@ mp = os.path.join(H, "matched_rows.parquet")
 if os.path.exists(mp):
     m = pd.read_parquet(mp)
     rows_by_code = m[m.whep_code.notna()].groupby("whep_code").size().to_dict()
-    _orphans = {c: n for c, n in rows_by_code.items() if c not in set(pol["polity_code"])}
+    _all_pol_codes = set(pol["polity_code"])
+    if "wiki_status" in pol.columns:
+        _live_pol_codes = set(
+            pol.loc[~pol["wiki_status"].fillna("").astype(str).str.strip().isin(DEAD_STATUS), "polity_code"]
+        )
+    else:
+        _live_pol_codes = _all_pol_codes
+    _orphans = {c: n for c, n in rows_by_code.items() if c not in _live_pol_codes}
     if _orphans:
         print(f"FAIL: matched_rows.parquet attributes {sum(_orphans.values()):,} rows to "
-              f"{len(_orphans)} code(s) the database does not contain, so layerb_data_rows "
-              f"would undercount their successors:")
-        for c, n in sorted(_orphans.items(), key=lambda t: -t[1]):
-            print(f"  {c}  {n:,} rows")
-        print("  the parquet predates a re-span; regenerate it and rerun:\n"
+              f"{len(_orphans)} code(s) the database does not contain or cannot route to, so "
+              f"layerb_data_rows would undercount their successors:")
+        for c, n in sorted(_orphans.items(), key=lambda t: (-t[1], t[0])):
+            _why = "retired/superseded" if c in _all_pol_codes else "absent"
+            print(f"  {c}  {n:,} rows  [{_why}]")
+        print("  the parquet predates a re-span or retirement; regenerate it and rerun:\n"
               "    python3 pipelines/polity-autoimprove/01_match_and_findings.py\n"
               "    python3 pipelines/polity-autoimprove/02_territorial_evidence.py")
         sys.exit(1)
@@ -152,8 +183,18 @@ def classify(r):
         return "assumed_constant", f"single {fy} polygon held across a {span}y span ({s}-{e}); borders may have changed"
     return "measured", f"vintage {fy} faithful to period {s}-{e}"
 
+_OUT_COLUMNS = [
+    "polity_code", "polity_name", "start_year", "end_year",
+    "polygon_source", "polygon_feature_year", "polygon_status",
+    "overlaps_1860_1961", "territory_basis", "territory_assumed",
+    "priority_review", "border_check", "border_source_gap_pct",
+    "basis_reason", "layerb_data_rows",
+]
 recs = []
 for _, r in pol.iterrows():
+    if pd.isna(r.start_year) or pd.isna(r.end_year):
+        print(f"FAIL: polity {r.polity_code!r} has missing start_year/end_year", file=sys.stderr)
+        sys.exit(1)
     s, e = int(r.start_year), int(r.end_year)
     overlaps = (s <= WIN_HI) and (e >= WIN_LO)
     basis, reason = classify(r)
@@ -191,7 +232,7 @@ for _, r in pol.iterrows():
         "basis_reason": reason, "layerb_data_rows": int(rows_by_code.get(r.polity_code, 0)),
     })
 
-out = pd.DataFrame(recs)
+out = pd.DataFrame(recs, columns=_OUT_COLUMNS)
 _DEST = os.path.join(H, "territory_basis.csv")
 
 # --check mirrors the write_*.py convention in scripts/: regenerate in memory and compare,
@@ -202,20 +243,28 @@ _DEST = os.path.join(H, "territory_basis.csv")
 # territory-basis assessment that answers "is WHEP carrying 1860-1961 data on borders that
 # were not the real territory" -- so 28 missing rows read as 28 polities with nothing to
 # worry about.
-# THE TWO UNTRACKED INPUTS, named once and used by BOTH paths below. --check skips these
+# THE UNTRACKED / VOLATILE INPUTS, named once and used by BOTH paths below. --check skips these
 # columns when their input is absent; the write path REFUSES, because the same absence that
 # makes a column uncomparable also makes it destructive to write (issue 573).
 _PRODUCER = {
     "layerb_data_rows": "01_match_and_findings.py",
     "priority_review": "02_territorial_evidence.py",
     "border_check": "44_border_stability.py",
+    "border_source_gap_pct": "44_border_stability.py",
+    "territory_assumed": "44_border_stability.py",
+    "basis_reason": "44_border_stability.py",
 }
 _VOLATILE = {
     "layerb_data_rows": os.path.join(H, "matched_rows.parquet"),
     "priority_review": os.path.join(H, "territorial_flagged.json"),
     "border_check": os.path.join(H, "border_stability.csv"),
+    "border_source_gap_pct": os.path.join(H, "border_stability.csv"),
+    "territory_assumed": os.path.join(H, "border_stability.csv"),
+    "basis_reason": os.path.join(H, "border_stability.csv"),
 }
 _missing = sorted(c for c, src in _VOLATILE.items() if not os.path.exists(src))
+if not os.path.exists(bs) and "priority_review" not in _missing:
+    _missing = sorted(set(_missing) | {"priority_review"})
 
 if "--check" in sys.argv:
     import io
@@ -244,20 +293,38 @@ if "--check" in sys.argv:
     committed = pd.read_csv(_DEST, keep_default_na=False, dtype=str)
     fresh = pd.read_csv(io.StringIO(out.to_csv(index=False)), keep_default_na=False, dtype=str)
 
-    cf = set(fresh["polity_code"])
-    cc = set(committed["polity_code"])
     problems = []
-    if cf - cc:
-        problems.append(f"in the database but MISSING from the committed file: {sorted(cf - cc)}")
-    if cc - cf:
-        problems.append(f"in the committed file but no longer in the database: {sorted(cc - cf)}")
+    if list(committed.columns) != list(fresh.columns):
+        _miss_c = [c for c in fresh.columns if c not in committed.columns]
+        _extra_c = [c for c in committed.columns if c not in fresh.columns]
+        problems.append(
+            f"column mismatch: missing={_miss_c}, extra={_extra_c} "
+            f"(committed={list(committed.columns)} vs expected={list(fresh.columns)})"
+        )
+
+    cf = set(fresh["polity_code"]) if "polity_code" in fresh.columns else set()
+    cc = set(committed["polity_code"]) if "polity_code" in committed.columns else set()
+    if "polity_code" in committed.columns:
+        _dup_c = sorted(committed.loc[committed["polity_code"].duplicated(), "polity_code"].unique())
+        if _dup_c:
+            problems.append(f"duplicate polity_code(s) in committed file: {_dup_c[:10]}")
+    if "polity_code" in fresh.columns:
+        _dup_f = sorted(fresh.loc[fresh["polity_code"].duplicated(), "polity_code"].unique())
+        if _dup_f:
+            problems.append(f"duplicate polity_code(s) in database: {_dup_f[:10]}")
+    if not problems:
+        if cf - cc:
+            problems.append(f"in the database but MISSING from the committed file: {sorted(cf - cc)}")
+        if cc - cf:
+            problems.append(f"in the committed file but no longer in the database: {sorted(cc - cf)}")
 
     compared = [c for c in fresh.columns if c not in _missing]
+    compare_cols = [c for c in compared if c != "polity_code"]
     if not problems:
-        a = committed.set_index("polity_code")[compared[1:]].sort_index()
-        b = fresh.set_index("polity_code")[compared[1:]].sort_index()
+        a = committed.set_index("polity_code")[compare_cols].sort_index()
+        b = fresh.set_index("polity_code")[compare_cols].sort_index()
         for code in a.index:
-            for col in compared[1:]:
+            for col in compare_cols:
                 if a.at[code, col] != b.at[code, col]:
                     problems.append(
                         f"{code} {col}: committed {a.at[code, col]!r} != regenerated "
@@ -300,7 +367,12 @@ if "--check" in sys.argv:
 # A full pipeline run (01 -> 02 -> 04) followed by --check agrees with a splice for every column
 # the splice can see; only layer B / stage 02 can refresh the volatile columns themselves.
 if "--splice" in sys.argv and _missing and os.path.exists(_DEST):
-    _prior = pd.read_csv(_DEST, keep_default_na=False, dtype=str).set_index("polity_code")
+    _prior_df = pd.read_csv(_DEST, keep_default_na=False, dtype=str)
+    if "polity_code" not in _prior_df.columns or _prior_df["polity_code"].duplicated().any():
+        print(f"FAIL: cannot --splice from {_DEST}: missing or duplicate polity_code column",
+              file=sys.stderr)
+        sys.exit(1)
+    _prior = _prior_df.set_index("polity_code")
     _new = [c for c in out["polity_code"] if c not in _prior.index]
     for _c in list(_missing):
         if _c not in _prior.columns:
@@ -311,14 +383,16 @@ if "--splice" in sys.argv and _missing and os.path.exists(_DEST):
                   f"{', ...' if len(_new) > 8 else ''}); run {_PRODUCER[_c]}, or add "
                   f"--allow-collapsed-columns to give ONLY those new rows the collapsed value")
             continue
-        _kept = out["polity_code"].map(_prior[_c])
+        _mapped = out["polity_code"].map(_prior[_c])
+        _has_prior = _mapped.notna()
         if out[_c].dtype == bool:
-            _kept = _kept.eq("True")
+            _parsed = _mapped.fillna("").astype(str).str.strip().str.lower().eq("true")
+            out[_c] = out[_c].where(~_has_prior, _parsed)
         elif pd.api.types.is_integer_dtype(out[_c]):
-            _kept = _kept.fillna(0).astype(int)
+            _parsed = pd.to_numeric(_mapped, errors="coerce").fillna(0).astype(int)
+            out[_c] = out[_c].where(~_has_prior, _parsed)
         else:
-            _kept = _kept.fillna("")
-        out[_c] = _kept
+            out[_c] = out[_c].where(~_has_prior, _mapped.fillna(""))
         _missing.remove(_c)
         print(f"splice: `{_c}` kept from the committed file (input "
               f"{os.path.basename(_VOLATILE[_c])} absent)")
@@ -346,15 +420,18 @@ if "--splice" in sys.argv and _missing and os.path.exists(_DEST):
 if _missing and os.path.exists(_DEST) and "--allow-collapsed-columns" not in sys.argv:
     _prior = pd.read_csv(_DEST, keep_default_na=False, dtype=str)
     _lost = []
-    for _c in _missing:
-        if _c not in _prior.columns:
-            continue
-        _now = out[_c].astype(str).reset_index(drop=True)
-        _was = _prior[_c].astype(str).reset_index(drop=True)
-        if len(_now) == len(_was):
+    if "polity_code" in _prior.columns and not _prior["polity_code"].duplicated().any():
+        _prior_idx = _prior.set_index("polity_code")
+        _out_idx = out.set_index("polity_code")
+        _shared = _prior_idx.index.intersection(_out_idx.index)
+        for _c in _missing:
+            if _c not in _prior_idx.columns or not len(_shared):
+                continue
+            _now = _out_idx.loc[_shared, _c].astype(str)
+            _was = _prior_idx.loc[_shared, _c].astype(str)
             _n = int((_now != _was).sum())
             if _n:
-                _lost.append(f"{_c}: {_n} of {len(_was)} rows would change "
+                _lost.append(f"{_c}: {_n} of {len(_shared)} rows would change "
                              f"(input {os.path.basename(_VOLATILE[_c])} is absent)")
     print("REFUSING TO WRITE: this run cannot compute "
           + ", ".join(f"`{c}`" for c in _missing)

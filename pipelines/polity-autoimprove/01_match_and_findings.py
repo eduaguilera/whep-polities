@@ -9,12 +9,53 @@ Stage 0  resolve+match   (trust prior ONLY if it's a real period polity_code; ba
 Stage 1  detect findings (D2 name_unresolved, D1 coverage_gap, D7 range_violation)
 Stage 2  triage+report    (rank; coverage% before/after; findings.json + report.md)
 """
-import pandas as pd, numpy as np, json, re, unicodedata, csv, os, hashlib
+import pandas as pd, numpy as np, json, re, unicodedata, csv, os, hashlib, tempfile
 from collections import defaultdict
 
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extdata
+
+
+def _as_bool_mask(series):
+    """Parse is_aggregate safely across bool, nullable boolean, numeric, and string values."""
+    if pd.api.types.is_bool_dtype(series):
+        return series.fillna(False).astype(bool)
+    if pd.api.types.is_numeric_dtype(series):
+        return series.fillna(0).astype(float).ne(0.0)
+    def _one(v):
+        if pd.isna(v):
+            return False
+        if isinstance(v, (bool, np.bool_)):
+            return bool(v)
+        return str(v).strip().lower() in ("true", "1", "yes", "t")
+    return series.map(_one).astype(bool)
+
+
+def _parse_int_year(val):
+    s = str(val or "").strip()
+    if not s:
+        return None
+    try:
+        f = float(s)
+    except ValueError:
+        return None
+    return int(f) if np.isfinite(f) and f.is_integer() else None
+
+
+def _write_json_atomic(path, obj):
+    """Write strict RFC-8259 JSON via same-directory temp file and atomic os.replace."""
+    parent = os.path.dirname(os.path.abspath(path))
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(obj, fh, indent=1, allow_nan=False)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
 
 # --- config (repo-relative; external inputs overridable via env via extdata.py) ---
 REPO  = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -31,9 +72,10 @@ os.makedirs(OUT, exist_ok=True)
 LEDGER = os.path.join(OUT, "review_ledger.csv")
 banked = {}      # lowercased key -> its ledger row (correct/fixed)
 if os.path.exists(LEDGER):
-    for r in csv.DictReader(open(LEDGER)):
-        if (r.get("status") or "").strip() in ("correct","fixed") and r.get("key"):
-            banked[r["key"].strip().lower()] = r
+    with open(LEDGER, newline="", encoding="utf-8") as _fh:
+        for r in csv.DictReader(_fh):
+            if (r.get("status") or "").strip() in ("correct", "fixed") and r.get("key"):
+                banked[r["key"].strip().lower()] = r
 
 # ---------- matching core (shared): see matchlib.py ----------
 # The deterministic pass only proposes CANDIDATES (alias/iso/name routing +
@@ -60,9 +102,10 @@ df = pd.read_parquet(LB)
 # option 4). Renamed on the way in, so nothing below can join it to ours by a name
 # that looks right and matches nothing. `polity_codes=` makes the rename refuse if
 # the upstream file ever starts holding real codes.
-valid_codes = set(pol["polity_code"])
-df = extdata.rename_layer_b_misnamed(df, polity_codes=valid_codes, where="layer B")
-work = df[~df.is_aggregate].copy()
+all_pol_codes = set(pol["polity_code"])
+valid_codes = set(M.valid_codes)
+df = extdata.rename_layer_b_misnamed(df, polity_codes=all_pol_codes, where="layer B")
+work = df[~_as_bool_mask(df["is_aggregate"])].copy()
 
 # OCR SPELLING CORRECTIONS (issue 552). A dozen fao1952 labels are misreadings of a label the
 # same source also prints correctly -- `Afghaniscan`, `Crechoslovakia`, `Madagascar 4`. Applied
@@ -294,27 +337,39 @@ def assign(row):
         return M.assign_period(row.country, iso, src, period, fam_cache)
     return M.assign(row.country, iso, src, eff_year(row), fam_cache)
 
-res = todo.apply(assign, axis=1, result_type="expand")
-res.columns = ["code2","status2","how2"]
-work.loc[todo.index, "whep_code"] = res["code2"]
-work.loc[todo.index, "match_method"] = np.where(res["code2"].notna(), res["how2"], res["status2"])
+if len(todo):
+    res = todo.apply(assign, axis=1, result_type="expand")
+    res.columns = ["code2", "status2", "how2"]
+    work.loc[todo.index, "whep_code"] = res["code2"]
+    work.loc[todo.index, "match_method"] = np.where(res["code2"].notna(), res["how2"], res["status2"])
 
 matched = work.whep_code.notna()
-print(f"Stage 0: {matched.sum():,}/{len(work):,} rows matched ({100*matched.mean():.1f}%)")
+match_pct = round(100 * matched.mean(), 1) if len(work) else 0.0
+print(f"Stage 0: {matched.sum():,}/{len(work):,} rows matched ({match_pct:.1f}%)")
 
 # ---------- Stage 1: findings ----------
 findings = []
 un = work[work.whep_code.isna()]
 # group by (country, iso, resolution-status)
-for (country, iso, method), grp in un.groupby([un.country, un.iso3c.fillna(""), un.match_method]):
-    yrs = pd.to_numeric(grp.year, errors="coerce").dropna()
+for (country, iso, method), grp in un.groupby(
+    [un.country.fillna(""), un.iso3c.fillna(""), un.match_method.fillna("")]
+):
+    yrs = pd.to_numeric(grp.year, errors="coerce")
+    yrs = yrs[np.isfinite(yrs)]
+    if not len(yrs) and "period" in grp.columns:
+        pyrs = pd.to_numeric(grp.period.map(lambda p: _eff_year(np.nan, p)), errors="coerce")
+        yrs = pyrs[np.isfinite(pyrs)]
     ev = {
-        "entity": country, "iso_in_data": iso or None,
+        "entity": str(country), "iso_in_data": iso or None,
         "rows": int(len(grp)), "years": (f"{int(yrs.min())}-{int(yrs.max())}" if len(yrs) else None),
-        "sources": sorted(grp.source.unique().tolist()),
-        "items_sample": sorted(grp.item.dropna().unique().tolist())[:5],
+        "sources": sorted({str(s) for s in grp.source.dropna().unique()}),
+        "items_sample": sorted({str(x) for x in grp.item.dropna().unique()})[:5],
     }
     fam, how = resolve_family(country, iso if iso else None)
+    def _fam_span_str(family):
+        starts = [r[3] for r in family if pd.notna(r[3]) and np.isfinite(r[3])]
+        ends = [r[4] for r in family if pd.notna(r[4]) and np.isfinite(r[4])]
+        return f"{int(min(starts))}-{int(max(ends))}" if starts and ends else None
     if method == "unresolved" or fam is None:
         ev["finding_type"] = "name_unresolved"           # D2: needs alias OR new polity
         ev["nearest_guess"] = None
@@ -322,17 +377,15 @@ for (country, iso, method), grp in un.groupby([un.country, un.iso3c.fillna(""), 
         # entity known (family found) but rows carry null year values — source data quality issue,
         # NOT a temporal coverage gap. eff_year() already attempts period-column recovery;
         # if period is also null these rows are permanently undatable.
-        fam_span = f"{min(r[3] for r in fam if not pd.isna(r[3]))}-{max(r[4] for r in fam if not pd.isna(r[4]))}"
         ev["finding_type"] = "data_error"                # undatable source records
         ev["resolved_family"] = sorted({r[0] for r in fam})
-        ev["family_span"] = fam_span
+        ev["family_span"] = _fam_span_str(fam)
         ev["note"] = "rows lack year values in source; excluded from coverage-gap accounting"
     elif method == "year_uncovered":
         # entity known (family found) but no polity covers these years -> gap / range issue
-        fam_span = f"{min(r[3] for r in fam if not pd.isna(r[3]))}-{max(r[4] for r in fam if not pd.isna(r[4]))}"
         ev["finding_type"] = "coverage_gap"              # D1/D7
         ev["resolved_family"] = sorted({r[0] for r in fam})
-        ev["family_span"] = fam_span
+        ev["family_span"] = _fam_span_str(fam)
     else:
         ev["finding_type"] = "other"
     findings.append(ev)
@@ -347,26 +400,31 @@ def _faostat_era_findings():
     out = []
     unm = os.path.join(FAOSTAT_STATE, "unmatched.csv")
     if os.path.exists(unm):
-        for r in csv.DictReader(open(unm)):
-            out.append({
-                "entity": r["source_label"], "iso_in_data": r.get("iso3") or None,
-                "rows": int(float(r.get("observed_rows") or 0)),
-                "years": f"{r['year_start']}-{r['year_end']}",
-                "sources": ["faostat"], "items_sample": [],
-                "finding_type": "name_unresolved", "nearest_guess": None,
-                "note": f"faostat-era-matching: no polity for FAOSTAT area "
-                        f"{r['area_code']}; {r.get('note') or ''}".strip(),
-            })
+        with open(unm, newline="", encoding="utf-8") as _fh:
+            for r in csv.DictReader(_fh):
+                out.append({
+                    "entity": r["source_label"], "iso_in_data": r.get("iso3") or None,
+                    "rows": int(float(r.get("observed_rows") or 0)),
+                    "years": f"{r['year_start']}-{r['year_end']}",
+                    "sources": ["faostat"], "items_sample": [],
+                    "finding_type": "name_unresolved", "nearest_guess": None,
+                    "note": f"faostat-era-matching: no polity for FAOSTAT area "
+                            f"{r['area_code']}; {r.get('note') or ''}".strip(),
+                })
     amb = os.path.join(FAOSTAT_STATE, "ambiguous.csv")
     if os.path.exists(amb):
         by_area = defaultdict(list)
-        for r in csv.DictReader(open(amb)):
-            by_area[(r["area_code"], r["source_label"])].append(r)
-        for (code, name), rs in by_area.items():
+        with open(amb, newline="", encoding="utf-8") as _fh:
+            for r in csv.DictReader(_fh):
+                by_area[(r["area_code"], r["source_label"])].append(r)
+        for (code, name), rs in sorted(by_area.items()):
+            ys = [y for y in (_parse_int_year(r.get("year_start")) for r in rs) if y is not None]
+            ye = [y for y in (_parse_int_year(r.get("year_end")) for r in rs) if y is not None]
+            span_str = f"{min(ys)}-{max(ye)}" if (ys and ye) else None
             out.append({
                 "entity": name, "iso_in_data": rs[0].get("iso3") or None,
                 "rows": int(float(rs[0].get("observed_rows") or 0)),
-                "years": f"{min(r['year_start'] for r in rs)}-{max(r['year_end'] for r in rs)}",
+                "years": span_str,
                 "sources": ["faostat"], "items_sample": [],
                 "finding_type": "coverage_gap",
                 "resolved_family": sorted({r["polity_code"] for r in rs}),
@@ -377,18 +435,19 @@ def _faostat_era_findings():
     fal = os.path.join(FAOSTAT_STATE, "faostat_aliases.csv")
     if os.path.exists(fal):
         seen = set()
-        for r in csv.DictReader(open(fal)):
-            basis = r.get("basis") or ""
-            if "no covering polity period" in basis and r["area_code"] not in seen:
-                seen.add(r["area_code"])
-                out.append({
-                    "entity": r["source_label"], "iso_in_data": r.get("iso3") or None,
-                    "rows": int(float(r.get("observed_rows") or 0)),
-                    "years": f"{r['year_start']}-{r['year_end']}",
-                    "sources": ["faostat"], "items_sample": [],
-                    "finding_type": "coverage_gap",
-                    "note": "faostat-era-matching: " + basis,
-                })
+        with open(fal, newline="", encoding="utf-8") as _fh:
+            for r in csv.DictReader(_fh):
+                basis = r.get("basis") or ""
+                if "no covering polity period" in basis and r["area_code"] not in seen:
+                    seen.add(r["area_code"])
+                    out.append({
+                        "entity": r["source_label"], "iso_in_data": r.get("iso3") or None,
+                        "rows": int(float(r.get("observed_rows") or 0)),
+                        "years": f"{r['year_start']}-{r['year_end']}",
+                        "sources": ["faostat"], "items_sample": [],
+                        "finding_type": "coverage_gap",
+                        "note": "faostat-era-matching: " + basis,
+                    })
     return out
 _fao_findings = _faostat_era_findings()
 print(f"Stage 1b: +{len(_fao_findings)} FAOSTAT-era findings (faostat-era-matching state)")
@@ -413,7 +472,8 @@ def _ev_hash(fs):
 _bootstrap = bool(os.environ.get("WHEP_LEDGER_BACKFILL"))
 _before = len(findings)
 _by_key = defaultdict(list)
-for f in findings: _by_key[f["entity"].strip().lower()].append(f)
+for f in findings:
+    _by_key[str(f.get("entity") or "").strip().lower()].append(f)
 _keep, _reopened, _backfilled = [], 0, 0
 for _key, _fs in _by_key.items():
     _h = _ev_hash(_fs)
@@ -437,15 +497,27 @@ if _before != len(findings) or _reopened or _backfilled:
           + (f"; backfilled {_backfilled} evidence hashes (WHEP_LEDGER_BACKFILL)" if _backfilled else "")
           + (f"; REOPENED {_reopened} units (evidence changed or hash missing)" if _reopened else ""))
 if _backfilled:
-    _rows = list(csv.DictReader(open(LEDGER)))
+    with open(LEDGER, newline="", encoding="utf-8") as _fh:
+        _reader = csv.DictReader(_fh)
+        _fields = list(_reader.fieldnames or [])
+        _rows = list(_reader)
+    if "evidence_hash" not in _fields:
+        _fields.append("evidence_hash")
     for r in _rows:
+        if "evidence_hash" not in r:
+            r["evidence_hash"] = ""
+        if (r.get("status") or "").strip() not in ("correct", "fixed"):
+            continue
+        if (r.get("evidence_hash") or "").strip():
+            continue
         b = banked.get((r.get("key") or "").strip().lower())
-        if b is not None and b.get("evidence_hash"): r["evidence_hash"] = b["evidence_hash"]
+        if b is not None and b.get("evidence_hash"):
+            r["evidence_hash"] = b["evidence_hash"]
     # Atomic (issue 431). This block READS the ledger, edits it in memory and writes it back over
     # itself, so a truncating write that dies part-way loses the file rather than corrupting it.
     if _rows:
-        write_csv_atomic(LEDGER, list(_rows[0].keys()), _rows)
-findings.sort(key=lambda f: (-f["rows"]))
+        write_csv_atomic(LEDGER, _fields, _rows)
+findings.sort(key=lambda f: (-f["rows"], str(f.get("entity") or ""), f.get("finding_type") or ""))
 for ft in ("name_unresolved","coverage_gap","data_error","other"):
     bucket=[f for f in findings if f["finding_type"]==ft]
     print(f"  {ft}: {len(bucket)} distinct entities, {sum(f['rows'] for f in bucket):,} rows")
@@ -478,7 +550,7 @@ extdata.refuse_orphan_codes(
 # change the dtype of a column 20-odd downstream tools read positionally-in-spirit.
 work["period_years_before_start"] = 0
 work["period_years_after_end"] = 0
-_pm = work.year.isna() & work.period.notna() & work.whep_code.notna()
+_pm = pd.to_numeric(work.year, errors="coerce").isna() & work.period.notna() & work.whep_code.notna()
 if _pm.any():
     _ovh = {(c, p): period_straddle(c, p)
             for c, p in work.loc[_pm, ["whep_code", "period"]].drop_duplicates().itertuples(index=False)}
@@ -524,14 +596,18 @@ write_csv_atomic(f"{OUT}/period_straddles.csv",
 print(f"period averages: {int(_pm.sum()):,} routed; {len(_str):,} straddle their polity's span "
       f"across {len(_rows)} (polity, period) pair(s) -> state/period_straddles.csv")
 
-json.dump({"summary": {
+_write_json_atomic(
+    f"{OUT}/findings.json",
+    {
+        "summary": {
             "total_rows": int(len(work)),
             "matched_rows": int(matched.sum()),
-            "match_pct": round(100*matched.mean(),1),
+            "match_pct": match_pct,
             "unmatched_rows": int((~matched).sum()),
-          },
-          "findings": findings},
-          open(f"{OUT}/findings.json","w"), indent=1)
+        },
+        "findings": findings,
+    },
+)
 # `period` is carried even though nothing in THIS stage needs it downstream: 5.12% of layer B
 # (9,865 rows -- fao1952 3,702, iia 6,163) has a null `year` and carries its year only in a
 # period-average label like `1909-1913`. This stage already recovers those itself (eff_year(),
@@ -568,9 +644,15 @@ work[["source","country","iso3c","year","period","item","indicator","value","uni
     .to_parquet(f"{OUT}/matched_rows.parquet", index=False)
 
 # coverage by source after
-cov = work.groupby("source").apply(lambda g: pd.Series({
-        "rows": len(g), "matched": g.whep_code.notna().sum(),
-        "pct": round(100*g.whep_code.notna().mean(),1)})).reset_index()
+if len(work):
+    cov = (
+        work.assign(_m=work.whep_code.notna())
+        .groupby("source", dropna=False)["_m"]
+        .agg(rows="size", matched="sum", pct=lambda s: round(100 * s.mean(), 1))
+        .reset_index()
+    )
+else:
+    cov = pd.DataFrame(columns=["source", "rows", "matched", "pct"])
 print("\n=== coverage by source (after Stage 0) ===")
 print(cov.to_string(index=False))
 print(f"\nwrote findings.json ({len(findings)} findings) + matched_rows.parquet")
