@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import os
 import sys
 import tempfile
@@ -66,6 +67,7 @@ POLITIES = os.path.join(REPO, "data/final/polities_database.csv")
 # tuned: every agreement case below sits at 60% or more, and the largest sub-50% revisions are
 # plainly surveys (`TRANSJORDANIE` 40,000 -> 89,975 as its desert frontier was fixed).
 MIN_STEP = 0.50
+DEAD_STATUS = ("retired", "superseded")
 
 FIELDS = ("label", "footnote", "source", "step_pct", "year_before", "year_after", "area_before", "area_after",
           "polity_code", "polity_start", "polity_end", "verdict")
@@ -73,13 +75,19 @@ FIELDS = ("label", "footnote", "source", "step_pct", "year_before", "year_after"
 
 def _n(x, nd=4):
     f = float(x)
-    return str(int(f)) if f == int(f) and abs(f) < 1e15 else repr(round(f, nd))
+    if not math.isfinite(f):
+        return repr(f)
+    return str(int(f)) if abs(f) < 1e15 and f == int(f) else repr(round(f, nd))
 
 
 def build() -> list[dict]:
+    import numpy as np
     import pandas as pd
-    sys.path.insert(0, os.path.join(REPO, "scripts"))
-    sys.path.insert(0, HERE)
+    scripts_dir = os.path.join(REPO, "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
     import io
     _o = sys.stdout
     sys.stdout = io.StringIO()
@@ -95,9 +103,20 @@ def build() -> list[dict]:
     # (polity, source) pairs whose divergence is already explained by curation
     explained = set(V.BASELINE) | set(V.SOURCE_NOTES)
 
-    db = pd.read_csv(POLITIES).set_index("polity_code")
+    db_raw = pd.read_csv(POLITIES)
+    if "wiki_status" in db_raw.columns:
+        db_raw = db_raw[~db_raw["wiki_status"].fillna("").astype(str).str.strip().isin(DEAD_STATUS)]
+    db = db_raw.set_index("polity_code")
     st = pd.read_csv(STATED)
-    st = st[st.stated_area_km2 > 0]
+    st = st.assign(
+        stated_area_km2=pd.to_numeric(st["stated_area_km2"], errors="coerce"),
+        data_year=pd.to_numeric(st["data_year"], errors="coerce"),
+    )
+    st = st[
+        np.isfinite(st["stated_area_km2"])
+        & (st["stated_area_km2"] > 0)
+        & np.isfinite(st["data_year"])
+    ]
 
     # KEY ON THE FOOTNOTE TOO, because the label alone does not always identify a reporting unit.
     # `INDE BRITANNIQUE:` carries TWO areas at the same data year -- 2,646,259 footnoted `british` and
@@ -109,14 +128,20 @@ def build() -> list[dict]:
     # MIN_STEP, so nothing false was published -- but the protection was a threshold coincidence, not a
     # design. Only 10 of 2,225 statements carry a footnote at all (4 distinct values), so this changes
     # no current row: the table is byte-identical before and after.
-    st = st.assign(_fn=st.footnote.fillna("").astype(str).str.strip())
+    fn_col = st["footnote"] if "footnote" in st.columns else pd.Series("", index=st.index)
+    st = st.assign(_fn=fn_col.fillna("").astype(str).str.strip())
+    sort_cols = [c for c in ("data_year", "edition", "stated_area_km2") if c in st.columns]
     rows = []
     for (source, label, footnote), g in st.groupby(["source", "label", "_fn"], sort=True):
         if g.stated_area_km2.nunique() < 2:
             continue
         seq = [(int(r.data_year), float(r.stated_area_km2))
-               for r in g.sort_values("data_year").itertuples()]
-        steps = [(abs(seq[i + 1][1] / seq[i][1] - 1), i) for i in range(len(seq) - 1) if seq[i][1] > 0]
+               for r in g.sort_values(sort_cols, kind="mergesort").itertuples()]
+        steps = [
+            (abs(seq[i + 1][1] / seq[i][1] - 1), i)
+            for i in range(len(seq) - 1)
+            if seq[i][1] > 0 and seq[i][0] < seq[i + 1][0]
+        ]
         if not steps:
             continue
         step, i = max(steps)
@@ -143,23 +168,27 @@ def build() -> list[dict]:
             continue
         if (code, source) in explained:
             continue                      # a diagnosed source defect leaves by being diagnosed
-        a, b = int(db.at[code, "start_year"]), int(db.at[code, "end_year"])
+        raw_a, raw_b = db.at[code, "start_year"], db.at[code, "end_year"]
+        if pd.isna(raw_a) or pd.isna(raw_b):
+            continue
+        a, b = int(raw_a), int(raw_b)
         rows.append({
             "label": label, "footnote": footnote, "source": source, "step_pct": _n(round(step * 100, 1)),
             "year_before": y0, "year_after": y1,
             "area_before": _n(a0), "area_after": _n(a1),
             "polity_code": code, "polity_start": a, "polity_end": b,
-            "verdict": "one_polity_spans_the_revision" if (a <= y0 and y1 <= b)
+            "verdict": "one_polity_spans_the_revision" if (a <= y0 and y1 < b)
                        else "our_boundary_falls_between",
         })
-    rows.sort(key=lambda r: (-float(r["step_pct"]), r["label"]))
+    rows.sort(key=lambda r: (-float(r["step_pct"]), r["label"], r["source"], r["footnote"],
+                             r["year_before"], r["year_after"]))
     return rows
 
 
 def write(rows: list[dict], path: str) -> None:
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", newline="") as fh:
+        with os.fdopen(fd, "w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=FIELDS)
             w.writeheader()
             for r in rows:
@@ -171,15 +200,18 @@ def write(rows: list[dict], path: str) -> None:
         raise
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--check", action="store_true")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
 
     for p in (STATED, POLITIES):
         if not os.path.exists(p):
+            if a.check:
+                print(f"FAIL: required input absent ({p})", file=sys.stderr)
+                return 1
             print(f"input absent ({p}); nothing to do", file=sys.stderr)
             return 0
     rows = build()
@@ -200,7 +232,7 @@ def main() -> int:
         if not os.path.exists(OUT):
             print(f"MISSING {OUT}; run with --write", file=sys.stderr)
             return 1
-        with open(OUT, newline="") as fh:
+        with open(OUT, newline="", encoding="utf-8") as fh:
             have = list(csv.DictReader(fh))
         want = [{k: str(v) for k, v in r.items()} for r in rows]
         if have != want:

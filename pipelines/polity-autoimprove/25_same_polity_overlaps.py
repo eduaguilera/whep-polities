@@ -57,6 +57,7 @@ from __future__ import annotations
 import argparse
 import csv
 import itertools
+import math
 import os
 import re
 import sys
@@ -89,10 +90,26 @@ FIELDS = ["whep_code", "source", "label_a", "label_b", "relation", "shared_cells
 
 def norm(s: str) -> str:
     """Collapse spelling: case, punctuation, runs of whitespace, leading footnote asterisks."""
+    if s is None or (isinstance(s, float) and math.isnan(s)):
+        return ""
     return re.sub(r"[^a-z0-9]+", " ", str(s).lower()).strip()
 
 
+def _parse_year(v) -> int | None:
+    if v is None or isinstance(v, bool):
+        return None
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(f):
+        return None
+    return int(f)
+
+
 def classify(eq: int, agt: int, bgt: int, n: int, distinct: int, same_norm: bool) -> str:
+    if n <= 0:
+        return "undetermined"
     if same_norm:
         return "orthographic_variant"
     if eq == n:
@@ -107,10 +124,15 @@ def classify(eq: int, agt: int, bgt: int, n: int, distinct: int, same_norm: bool
 
 
 def build(matched: str) -> list[dict]:
+    import numpy as np
     import pandas as pd
 
     df = pd.read_parquet(matched)
-    df = df[df.value.notna() & df.whep_code.notna()]
+    df = df.copy()
+    df["value"] = pd.to_numeric(df["value"], errors="coerce")
+    valid_code = df["whep_code"].notna() & df["whep_code"].astype(str).str.strip().ne("")
+    valid_src = df["source"].notna() & df["source"].astype(str).str.strip().ne("")
+    df = df[np.isfinite(df["value"]) & valid_code & valid_src]
     out = []
     for (code, src), g in df.groupby(["whep_code", "source"]):
         labels = sorted(g.country.dropna().unique())
@@ -137,14 +159,14 @@ def build(matched: str) -> list[dict]:
             if len(shared) == 0:
                 continue
             va, vb = ka.loc[shared], kb.loc[shared]
-            tol = va.abs() * EPS
+            tol = np.maximum(va.abs(), vb.abs()) * EPS
             eq = int(((va - vb).abs() <= tol).sum())
             agt = int((va - vb > tol).sum())
             bgt = int((vb - va > tol).sum())
             distinct = len(set(va.round(9)) | set(vb.round(9)))
             # the index gains `indicator` for fao1952, so take the year by POSITION rather than
             # unpacking a fixed arity -- unpacking crashed when the key first grew.
-            years = sorted({int(t[2]) for t in shared if not pd.isna(t[2])})
+            years = sorted({yr for t in shared if (yr := _parse_year(t[2])) is not None})
             out.append({
                 "whep_code": code, "source": src, "label_a": a, "label_b": b,
                 "relation": classify(eq, agt, bgt, len(shared), distinct, norm(a) == norm(b)),
@@ -160,9 +182,9 @@ def build(matched: str) -> list[dict]:
 def write(rows: list[dict], path: str) -> None:
     """Build the whole file in memory, then replace atomically -- a truncating open() has cost this
     repo two tracked state files mid-error."""
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", newline="") as fh:
+        with os.fdopen(fd, "w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=FIELDS)
             w.writeheader()
             w.writerows(rows)
@@ -173,13 +195,13 @@ def write(rows: list[dict], path: str) -> None:
         raise
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--matched", default=MATCHED)
     ap.add_argument("--write", action="store_true", help=f"refresh {os.path.relpath(OUT, REPO)}")
     ap.add_argument("--check", action="store_true", help="exit 1 if the tracked table is stale")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     if not os.path.exists(args.matched):
         print(f"panel absent ({args.matched}); nothing to do", file=sys.stderr)
@@ -197,7 +219,7 @@ def main() -> int:
         if not os.path.exists(OUT):
             print(f"MISSING {os.path.relpath(OUT, REPO)}", file=sys.stderr)
             return 1
-        with open(OUT, newline="") as fh:
+        with open(OUT, newline="", encoding="utf-8") as fh:
             have = list(csv.DictReader(fh))
         want = [{k: str(v) for k, v in r.items()} for r in rows]
         if have != want:

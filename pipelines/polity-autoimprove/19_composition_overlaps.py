@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import os
 import re
 import sys
@@ -64,14 +65,21 @@ DEFAULT_PANEL = extdata.LAYER_B
 
 
 def norm(s) -> str:
+    if s is None or (isinstance(s, float) and math.isnan(s)):
+        return ""
     return re.sub(r"[^a-z0-9]+", " ", str(s).lower()).strip()
 
 
 def year(v):
+    if isinstance(v, bool):
+        return None
     try:
-        return int(float(v))
+        f = float(v)
     except (TypeError, ValueError):
         return None
+    if not math.isfinite(f):
+        return None
+    return int(f)
 
 
 def routing_table(include_matcher=True):
@@ -81,19 +89,22 @@ def routing_table(include_matcher=True):
     `include_matcher=False` reads the tracked alias map only: that is the part CI can recompute.
     """
     out = defaultdict(list)
-    with open(ALIASES, encoding="utf-8") as fh:
+    with open(ALIASES, newline="", encoding="utf-8") as fh:
         for a in csv.DictReader(fh):
+            code = (a.get("polity_code") or "").strip()
             y0, y1 = year(a.get("year_start")), year(a.get("year_end"))
-            if y0 is not None and y1 is not None:
-                out[a["polity_code"]].append(
+            if code and y0 is not None and y1 is not None and y0 <= y1:
+                out[code].append(
                     ((a.get("source") or "").strip(), y0, y1, a.get("source_label") or "", "alias"))
     if include_matcher and os.path.exists(ROUTINGS):
-        with open(ROUTINGS, encoding="utf-8") as fh:
+        with open(ROUTINGS, newline="", encoding="utf-8") as fh:
             for r in csv.DictReader(fh):
+                code = (r.get("polity_code") or "").strip()
                 y0, y1 = year(r.get("year_min")), year(r.get("year_max"))
-                if y0 is not None and y1 is not None:
-                    out[r["polity_code"]].append(
-                        (r["source"], y0, y1, r.get("source_label") or "", r.get("method") or "?"))
+                if code and y0 is not None and y1 is not None and y0 <= y1:
+                    out[code].append(
+                        ((r.get("source") or "").strip(), y0, y1, r.get("source_label") or "",
+                         r.get("method") or "?"))
     return out
 
 
@@ -106,11 +117,20 @@ def shared_cells(panel, source, whole_labels, part_labels):
     if panel is None:
         return None, None
     d = panel[panel["source"] == source]
-    w = d[d["country"].map(norm).isin({norm(x) for x in whole_labels})]
-    p = d[d["country"].map(norm).isin({norm(x) for x in part_labels})]
-    key = lambda g: {(norm(r.item), str(r.unit), int(r.year))
-                     for r in g.dropna(subset=["year"]).itertuples()}
-    kw, kp = key(w), key(p)
+    w_norm = {norm(x) for x in whole_labels if norm(x)}
+    p_norm = {norm(x) for x in part_labels if norm(x)}
+    w = d[d["country"].map(norm).isin(w_norm)]
+    p = d[d["country"].map(norm).isin(p_norm)]
+
+    def _keys(g):
+        cells = set()
+        for r in g.dropna(subset=["year"]).itertuples():
+            yr = year(r.year)
+            if yr is not None:
+                cells.add((norm(r.item), str(r.unit), yr))
+        return cells
+
+    kw, kp = _keys(w), _keys(p)
     items_w = {(i, u) for i, u, _y in kw}
     items_p = {(i, u) for i, u, _y in kp}
     return len(kw & kp), len(items_w & items_p)
@@ -124,9 +144,9 @@ def overlap_keys(routes, registry):
     """
     out = {}
     for r in registry:
-        whole = r["whole_code"].strip()
+        whole = (r.get("whole_code") or "").strip()
         part = (r.get("part_code") or "").strip()
-        if not part:
+        if not whole or not part:
             continue
         for wsrc, wy0, wy1, _wl, _wm in routes.get(whole, []):
             for psrc, py0, py1, _pl, _pm in routes.get(part, []):
@@ -157,10 +177,20 @@ def check_keys(registry) -> int:
         return 1
     with open(OUT, newline="", encoding="utf-8") as fh:
         have = list(csv.DictReader(fh))
-    registered = {(r["whole_code"].strip(), (r.get("part_code") or "").strip()) for r in registry}
-    committed = {(r["whole_code"], r["part_code"], r["source"]): r for r in have}
-    want = overlap_keys(routing_table(include_matcher=False), registry)
+    registered = {
+        ((r.get("whole_code") or "").strip(), (r.get("part_code") or "").strip())
+        for r in registry
+        if (r.get("whole_code") or "").strip() and (r.get("part_code") or "").strip()
+    }
     problems = []
+    committed = {}
+    for r in have:
+        k = (r["whole_code"], r["part_code"], r["source"])
+        if k in committed:
+            problems.append(f"{k[0]} <- {k[1]} {k[2]}: duplicate row in {os.path.relpath(OUT, REPO)}")
+            continue
+        committed[k] = r
+    want = overlap_keys(routing_table(include_matcher=False), registry)
     for k, (y0, y1) in sorted(want.items()):
         r = committed.get(k)
         if r is None:
@@ -189,7 +219,7 @@ def check_keys(registry) -> int:
     return 0
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--layer-b", default=DEFAULT_PANEL)
@@ -204,10 +234,10 @@ def main() -> int:
                     help="exit 1 if the table's alias-derivable keys (whole, part, source, years) "
                          "are stale; needs only tracked files, so CI runs this")
     ap.add_argument("--write", action="store_true", help=f"refresh {os.path.relpath(OUT, REPO)}")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     if args.check_keys:
-        with open(REGISTRY, encoding="utf-8") as fh:
+        with open(REGISTRY, newline="", encoding="utf-8") as fh:
             return check_keys(list(csv.DictReader(fh)))
 
     panel = None
@@ -215,21 +245,23 @@ def main() -> int:
         import pandas as pd
         panel = pd.read_parquet(args.layer_b)
         if "is_aggregate" in panel.columns:
-            panel = panel[~panel["is_aggregate"].astype(bool)]
+            panel = panel[~panel["is_aggregate"].eq(True).fillna(False)]
         panel = panel.dropna(subset=["value"])
     else:
         print(f"NOTE: panel absent at {args.layer_b}; shared-cell counts will be blank")
 
     routes = routing_table()
-    with open(REGISTRY, encoding="utf-8") as fh:
+    with open(REGISTRY, newline="", encoding="utf-8") as fh:
         registry = list(csv.DictReader(fh))
 
     rows = []
+    seen_pairs = set()
     for r in registry:
-        whole = r["whole_code"].strip()
+        whole = (r.get("whole_code") or "").strip()
         part = (r.get("part_code") or "").strip()
-        if not part:
+        if not whole or not part or (whole, part) in seen_pairs:
             continue
+        seen_pairs.add((whole, part))
         pairs = defaultdict(lambda: {"y0": None, "y1": None, "w": set(), "p": set(),
                                      "wm": set(), "pm": set()})
         for wsrc, wy0, wy1, wlab, wm in routes.get(whole, []):
@@ -262,8 +294,7 @@ def main() -> int:
 
     rows.sort(key=lambda r: (r["alias_visible"], r["whole_code"], r["part_code"], r["source"]))
     hidden = [r for r in rows if r["alias_visible"] == "no"]
-    print(f"registered pairs with a part: "
-          f"{sum(1 for r in registry if (r.get('part_code') or '').strip())}")
+    print(f"registered pairs with a part: {len(seen_pairs)}")
     print(f"(pair, source) overlaps found: {len(rows)}")
     print(f"  reachable through an alias on BOTH sides (the CI gate can see these): "
           f"{len(rows) - len(hidden)}")
@@ -294,14 +325,13 @@ def main() -> int:
                 return 1
             print(f"table is current ({len(have)} rows)")
             return 0
-        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(OUT), suffix=".tmp")
-        os.close(fd)
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(OUT)), suffix=".tmp")
         # The unlink matters: a DictWriter raises on an unexpected key, and without this the
         # half-written .tmp is left behind in a TRACKED state directory where `git add -A`
         # can commit it. That happened on 2026-08-20 when a column was added to the rows but
         # not to the fieldnames.
         try:
-            with open(tmp, "w", newline="", encoding="utf-8") as fh:
+            with os.fdopen(fd, "w", newline="", encoding="utf-8") as fh:
                 w = csv.DictWriter(fh, fieldnames=cols)
                 w.writeheader()
                 w.writerows(rows)
