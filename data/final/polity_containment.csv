@@ -116,15 +116,18 @@ AZE-SSR-1920-1991,F228-1945-1991,1945,1991,Azerbaijan SSR as a constituent repub
 BCM-1916-1961,GKMT-1916-1917,1916,1917,British Cameroons inside the Allied-occupied Kamerun and Togoland reporting union (WP-P7).
 BCM-1916-1961,NGBC-1916-1960,1916,1960,British Cameroons administered with Nigeria inside NGBC-1916-1960 (WP-P7).
 BCM-1916-1961,BFCM-1920-1960,1920,1960,British Cameroons inside the combined British and French Cameroons reporting union (WP-P7).
+BCM-AB-1916-1961,BCM-N-1916-1961,1916,1961,"Adamawa and Bornu (Dikwa) administrative divisions constituted 92.9% of Northern Cameroons (BCM-N-1916-1961), excluding the Benue Province Tigon-Ndoro-Kentu strip."
 BCM-N-1916-1961,BCM-1916-1961,1916,1961,Northern Cameroons was the northern constituent half of British Cameroons (BCM-1916-1961).
 BCM-S-1916-1961,BCM-1916-1961,1916,1961,Southern Cameroons was the southern constituent half of British Cameroons (BCM-1916-1961).
 BDI-1922-1962,RWB-1922-1962,1922,1962,Burundi as the southern half of the Ruanda-Urundi mandate/trust territory
 BEL-1831-2025,BLX-1850-1999,1850,1999,Belgium inside the Belgium-Luxembourg economic reporting union BLX-1850-1999 (WP-P7).
 BEN-1895-1898,AOF-1895-1960,1895,1898,Dahomey as a constituent colony of French West Africa (WP-P7).
 BEN-1898-1960,AOF-1895-1960,1898,1960,Dahomey as a constituent colony of French West Africa (WP-P7).
+BEN-1960-2025,FAOF-1960-1961,1960,1961,Constituent territory of the Former French West Africa 1960 statistical aggregate (FAOF-1960-1961; WP-P7).
 BES-SE-1816-2010,ANT-SMSE-1816-2010,1816,2010,Constituent of the Sint Maarten + Sint Eustatius reporting union inside ANT (WP-P3).
 BFA-1919-1932,AOF-1895-1960,1919,1932,Upper Volta as a constituent colony of French West Africa (WP-P7).
 BFA-1947-1960,AOF-1895-1960,1947,1960,Upper Volta as a constituent colony of French West Africa (WP-P7).
+BFA-1960-2025,FAOF-1960-1961,1960,1961,Constituent territory of the Former French West Africa 1960 statistical aggregate (FAOF-1960-1961; WP-P7).
 BGD-1947-1971,PAK-1947-1949,1947,1949,"East Pakistan, the eastern wing of Pakistan, inside the PAK-1947-1949 polygon"
 BGD-1947-1971,PAK-1949-1971,1949,1971,"East Pakistan, the eastern wing of Pakistan, inside the PAK-1949-1971 polygon"
 BGR-1878-1885,OTT-1800-1886,1878,1885,Principality of Bulgaria under Ottoman suzerainty (drawn inside OTT-1800-1886; WP-P7).
@@ -297,6 +300,7 @@ CIV-1893-1902,AOF-1895-1960,1895,1902,Ivory Coast as a constituent colony of Fre
 CIV-1902-1932,AOF-1895-1960,1902,1932,Ivory Coast as a constituent colony of French West Africa (WP-P7).
 CIV-1932-1947,AOF-1895-1960,1932,1947,Ivory Coast (expanded with southern Upper Volta) as a constituent colony of French West Africa (WP-P7).
 CIV-1947-1960,AOF-1895-1960,1947,1960,Ivory Coast as a constituent colony of French West Africa (WP-P7).
+CIV-1960-2025,FAOF-1960-1961,1960,1961,Constituent territory of the Former French West Africa 1960 statistical aggregate (FAOF-1960-1961; WP-P7).
 COD-1910-1960,CODRU-1922-1960,1922,1960,Belgian Congo inside the combined Belgian Congo and Ruanda-Urundi reporting union (WP-P7).
 COD-LEO-1933-1962,COD-1910-1960,1933,1960,Leopoldville was one of the six provinces of the Belgian Congo.
 COD-LEO-1933-1962,COD-1960-2025,1960,1962,Leopoldville remained a province of the independent Congo until the 1962 provincettes.
@@ -401,6 +405,7 @@ DZA-1919-1962,FNA-1912-1956,1919,1956,French Algeria inside French North Africa 
 DZA-CVD-1902-1919,DZA-1902-1919,1902,1919,the three civil departments inside Algeria as constituted after the 1902 Saharan annexation
 DZA-TSD-1902-1957,DZA-1902-1919,1902,1919,Territoires du Sud within French Algeria (DZA-1902-1919).
 DZA-TSD-1902-1957,DZA-1919-1962,1919,1957,Territoires du Sud within French Algeria (DZA-1919-1962) until the 1957 Saharan departments reorganization.
+EBL-1949-1990,BRL-1949-1990,1949,1990,East Berlin (Soviet sector) was the eastern half of Greater Berlin (BRL-1949-1990).
 ECU-W-1832-2025,ECU-1830-1942,1832,1942,The archipelago was annexed by Ecuador in 1832 and administered as part of it.
 ECU-W-1832-2025,ECU-1942-2025,1942,2025,Same archipelago inside Ecuador after the 1942 border settlement on the mainland.
 EGY-1925-1967,EGYSYR-1925-1961,1925,1961,Egypt inside the Egypt-Syria / United Arab Republic reporting union (WP-P7).
@@ -476,6 +481,7 @@ EST-1945-1991,F228-1945-1991,1945,1991,Estonian SSR as a constituent republic of
 ETH-1936-1941,AOI-1936-1941,1936,1941,Occupied Ethiopia as a constituent territory of Italian East Africa (WP-P7).
 ETH-ERI-1952-1993,ETH-1952-1993,1952,1993,Eritrea as the federated constituent unit inside ETH-1952-1993 (WP-P8).
 ETH-XERI-1952-1993,ETH-1952-1993,1952,1993,Ethiopia proper net of Eritrea inside the gross Ethiopian federation/state footprint (ETH-1952-1993; WP-P8).
+F228-XFTT-1921-1926,F228-1921-1940,1921,1926,"USSR statistical reporting scope excluding Far East, Transcaucasia, and Turkestan inside F228-1921-1940 (0.00% overlap with TCAC-1921-1941)."
 F77-1949-1990,DEU-1949-1990,1949,1990,German Democratic Republic (East Germany) inside all-Germany aggregate polygon DEU-1949-1990 (WP-P7).
 F78-1949-1990,DEU-1949-1990,1949,1990,Federal Republic of Germany (West Germany) inside all-Germany aggregate polygon DEU-1949-1990 (WP-P7).
 FCM-1916-1920,GKMT-1916-1917,1916,1917,French Cameroon inside the Allied-occupied Kamerun and Togoland reporting union (WP-P7).
@@ -848,6 +854,7 @@ GGY-1800-2025,CHI-1800-2025,1800,2025,The Bailiwick of Guernsey is one of the tw
 GHA-1898-1957,GCT-1919-1956,1919,1956,Gold Coast inside the combined Gold Coast and British Togoland reporting union (WP-P7).
 GIN-1894-1958,AOF-1895-1960,1895,1958,French Guinea as a constituent colony of French West Africa until independence in 1958 (WP-P7).
 GIN-1958-2025,AOF-1895-1960,1958,1960,"Geographically inside the static 1938-vintage AOF-1895-1960 polygon after Guinea's October 1958 exit from French West Africa (100.0% overlap, 245,062 km2; WP-P7 neutral polygon nesting)."
+GIN-1958-2025,FAOF-1960-1961,1960,1961,Constituent territory of the Former French West Africa 1960 statistical aggregate (FAOF-1960-1961; WP-P7).
 GKM-1884-1912,GKMT-1884-1912,1884,1912,German Kamerun inside the Kamerun and Togoland reporting union (WP-P7).
 GKM-1912-1916,GKMT-1912-1916,1912,1916,German Kamerun (with Neukamerun) inside the Kamerun and Togoland reporting union (WP-P7).
 GLP-1816-2025,FWI-1816-2025,1816,2025,Guadeloupe inside the French West Indies reporting aggregate FWI-1816-2025 (WP-P7).
@@ -870,9 +877,7 @@ HUN-1800-1918,AUH-1859-1866,1859,1866,Kingdom of Hungary (Transleithania) inside
 HUN-1800-1918,AUH-1866-1908,1866,1908,Transleithania (Hungarian half) inside Austria-Hungary AUH-1866-1908 (WP-P7).
 HUN-1800-1918,AUH-1908-1918,1908,1918,Transleithania (Hungarian half) inside Austria-Hungary AUH-1908-1918 (WP-P7).
 HYD-1724-1948,IND-1800-1886,1800,1886,"Hyderabad State lay inside the territory British India administered, and this repository already treats it as a sub-unit of India — the row carries polity_type subnational and iso3_code IND. The edge says the same thing in the place a consumer can read it. It asserts CONTAINMENT for these years, not that Hyderabad was a province — it was a princely state under British paramountcy, retaining internal government, and the interval sits on the edge precisely so a period-specific container relation need not imply permanent sovereignty — the same design that puts Alsace-Lorraine inside Germany 1871-1918 and inside France otherwise."
-HYD-1724-1948,IND-1886-1893,1886,1893,"Hyderabad State lay inside the territory British India administered, and this repository already treats it as a sub-unit of India — the row carries polity_type subnational and iso3_code IND. The edge says the same thing in the place a consumer can read it. It asserts CONTAINMENT for these years, not that Hyderabad was a province — it was a princely state under British paramountcy, retaining internal government, and the interval sits on the edge precisely so a period-specific container relation need not imply permanent sovereignty — the same design that puts Alsace-Lorraine inside Germany 1871-1918 and inside France otherwise."
-HYD-1724-1948,IND-1893-1914,1893,1914,"Hyderabad State lay inside the territory British India administered, and this repository already treats it as a sub-unit of India — the row carries polity_type subnational and iso3_code IND. The edge says the same thing in the place a consumer can read it. It asserts CONTAINMENT for these years, not that Hyderabad was a province — it was a princely state under British paramountcy, retaining internal government, and the interval sits on the edge precisely so a period-specific container relation need not imply permanent sovereignty — the same design that puts Alsace-Lorraine inside Germany 1871-1918 and inside France otherwise."
-HYD-1724-1948,IND-1914-1937,1914,1937,"Hyderabad State lay inside the territory British India administered, and this repository already treats it as a sub-unit of India — the row carries polity_type subnational and iso3_code IND. The edge says the same thing in the place a consumer can read it. It asserts CONTAINMENT for these years, not that Hyderabad was a province — it was a princely state under British paramountcy, retaining internal government, and the interval sits on the edge precisely so a period-specific container relation need not imply permanent sovereignty — the same design that puts Alsace-Lorraine inside Germany 1871-1918 and inside France otherwise."
+HYD-1724-1948,IND-PST-1886-1947,1886,1937,Hyderabad was the largest Princely State inside Princely States of British India (IND-PST-1886-1947; WP-P3 union tree under IND-1886-1893/1893-1914/1914-1937).
 HYD-1724-1948,INU-1937-1947,1937,1947,"Re-edged to depth 2 on 2026-09-24 (fix/aggregate-part-double-count). From 2026-09-24 IND-1937-1947 also holds INU-1937-1947, the future-Union territory on present boundaries that fao1952 reports as `India`, and that territory includes Hyderabad: measured on the ESRI:54034 polygons all 211,298 km2 of this row (100.00%) lie inside INU-1937-1947's 3,041,826 km2 and none inside PAK-1937-1947. With both declared directly under IND-1937-1947, summing its members counted Hyderabad twice for 1937-1947; the chain is now HYD -> INU -> IND-1937-1947. Hyderabad acceded to India only in September 1948, so this edge, like the others, asserts territorial CONTAINMENT and not accession. Previously: Hyderabad State lay inside the territory British India administered, and this repository already treats it as a sub-unit of India — the row carries polity_type subnational and iso3_code IND. The edge says the same thing in the place a consumer can read it. It asserts CONTAINMENT for these years, not that Hyderabad was a province — it was a princely state under British paramountcy, retaining internal government, and the interval sits on the edge precisely so a period-specific container relation need not imply permanent sovereignty — the same design that puts Alsace-Lorraine inside Germany 1871-1918 and inside France otherwise."
 HYD-1724-1948,IND-1947-1949,1947,1948,"Hyderabad State lay inside the territory British India administered, and this repository already treats it as a sub-unit of India — the row carries polity_type subnational and iso3_code IND. The edge says the same thing in the place a consumer can read it. It asserts CONTAINMENT for these years, not that Hyderabad was a province — it was a princely state under British paramountcy, retaining internal government, and the interval sits on the edge precisely so a period-specific container relation need not imply permanent sovereignty — the same design that puts Alsace-Lorraine inside Germany 1871-1918 and inside France otherwise."
 ICN-1800-2025,ESP-1800-2025,1800,2025,"Canary Islands inside Spain's national CShapes 2.0 polygon (93.2% overlap, 7,027 km2; WP-P7/WP-P3)."
@@ -897,22 +902,23 @@ IDN-SUME-1873-1942,IDN-SUM-1800-1949,1873,1942,East Coast of Sumatra Residency l
 IDN-XTL-1976-2002,IDN-1976-2002,1976,2002,"Indonesia's territory net of East Timor, the reporting area of FAOSTAT area 101 in 1976-2001"
 IMN-1800-2025,UKCD-1800-2025,1800,2025,Isle of Man inside UK Crown Dependencies UKCD-1800-2025 (WP-P7).
 IND-AN-1868-2025,IND-1800-1886,1868,1886,The islands were part of British India from 1868.
-IND-AN-1868-2025,IND-1886-1893,1886,1893,The islands were part of British India (a chief commissioner's province).
-IND-AN-1868-2025,IND-1893-1914,1893,1914,The islands were part of British India (a chief commissioner's province).
-IND-AN-1868-2025,IND-1914-1937,1914,1937,The islands were part of British India (a chief commissioner's province).
+IND-AN-1868-2025,IND-BRP-1886-1937,1886,1937,Chief Commissioner's Province inside British Provinces of British India (IND-BRP-1886-1937; WP-P3 union tree under IND-1886-1893/1893-1914/1914-1937).
 IND-AN-1868-2025,INU-1937-1947,1937,1947,"The islands were part of the British India territory that became the Dominion of India; Japanese-occupied 1942-1945, a de facto change the database does not model."
 IND-AN-1868-2025,IND-1947-1949,1947,1949,The islands passed to the Dominion of India at independence.
 IND-AN-1868-2025,IND-XFP-1949-1954,1949,1954,Andaman and Nicobar Islands inside India net of French and Portuguese India (1949-1954; WP-P3/WP-P8 union tree under IND-1949-2025).
 IND-AN-1868-2025,IND-XPT-1954-1961,1954,1961,Andaman and Nicobar Islands inside India net of Portuguese India (1954-1961; WP-P3/WP-P8 union tree under IND-1949-2025).
 IND-AN-1868-2025,IND-1949-2025,1961,2025,The islands are a union territory of India (direct under IND-1949-2025 after the 1961 annexation of Portuguese India).
+IND-BRP-1886-1937,IND-1886-1893,1886,1893,Directly ruled Governors' and Chief Commissioners' Provinces of British India including Burma (IND-1886-1893).
+IND-BRP-1886-1937,IND-1893-1914,1893,1914,Directly ruled Governors' and Chief Commissioners' Provinces of British India including Burma (IND-1893-1914).
+IND-BRP-1886-1937,IND-1914-1937,1914,1937,Directly ruled Governors' and Chief Commissioners' Provinces of British India including Burma prior to the 1 April 1937 separation of Burma (IND-1914-1937).
+IND-BRP-1937-1947,IND-1937-1947,1937,1947,Directly ruled British Provinces of British India excluding Burma after 1 April 1937 (IND-1937-1947).
 IND-JK-1846-1947,IND-1800-1886,1846,1886,Princely State of Jammu and Kashmir under British Indian paramountcy (IND-1800-1886).
-IND-JK-1846-1947,IND-1886-1893,1886,1893,Princely State of Jammu and Kashmir under British Indian paramountcy (IND-1886-1893).
-IND-JK-1846-1947,IND-1893-1914,1893,1914,Princely State of Jammu and Kashmir under British Indian paramountcy (IND-1893-1914).
-IND-JK-1846-1947,IND-1914-1937,1914,1937,Princely State of Jammu and Kashmir under British Indian paramountcy (IND-1914-1937).
-IND-JK-1846-1947,IND-1937-1947,1937,1947,Princely State of Jammu and Kashmir under British Indian paramountcy (IND-1937-1947; 0.96% overlap with INU-1937-1947).
-IND-SK-1890-2025,IND-1886-1893,1890,1893,"Sikkim was a British protectorate from the 1890 Anglo-Chinese convention; containment, not provincial status."
-IND-SK-1890-2025,IND-1893-1914,1893,1914,"British protectorate attached to British India; containment, not provincial status."
-IND-SK-1890-2025,IND-1914-1937,1914,1937,"British protectorate attached to British India; containment, not provincial status."
+IND-JK-1846-1947,IND-PST-1886-1947,1886,1947,Jammu and Kashmir was a Princely State inside Princely States of British India (IND-PST-1886-1947; WP-P3 union tree under IND-1886-1893..1937-1947).
+IND-PST-1886-1947,IND-1886-1893,1886,1893,Princely States (Native States) under British paramountcy inside British India (IND-1886-1893).
+IND-PST-1886-1947,IND-1893-1914,1893,1914,Princely States (Native States) under British paramountcy inside British India (IND-1893-1914).
+IND-PST-1886-1947,IND-1914-1937,1914,1937,Princely States (Native States) under British paramountcy inside British India (IND-1914-1937).
+IND-PST-1886-1947,IND-1937-1947,1937,1947,Princely States (Native States) under British paramountcy inside British India excluding Burma (IND-1937-1947).
+IND-SK-1890-2025,IND-PST-1886-1947,1890,1937,Sikkim was a British Indian princely protectorate inside Princely States of British India (IND-PST-1886-1947; WP-P3 union tree under IND-1886-1893/1893-1914/1914-1937).
 IND-SK-1890-2025,INU-1937-1947,1937,1947,British protectorate inside the territory that became the Dominion of India.
 IND-SK-1890-2025,IND-1947-1949,1947,1949,Indian protectorate from 1947.
 IND-SK-1890-2025,IND-XFP-1949-1954,1949,1954,Indian protectorate inside India net of French and Portuguese India (1949-1954; WP-P3/WP-P8 union tree under IND-1949-2025).
@@ -1255,12 +1261,14 @@ MAN-1945-1950,CHN-1947-1949,1947,1949,"same territory, the ROC's 1947 constituti
 MAN-1945-1950,CHN-1949-1950,1949,1950,"same territory, the PRC's first months"
 MAN-1950-1955,CHN-1950-2025,1950,1955,"the Manchuria region inside the People's Republic, until the Northeast administrative tier was abolished in 1954"
 MAR-1911-1956,FNA-1912-1956,1912,1956,"French Morocco inside the combined French North Africa reporting union FNA-1912-1956 (100% overlap; WP-P7, polity_composition.csv)."
+MAR-E-1912-1925,MAR-1911-1956,1912,1925,Eastern Zone (Maroc oriental) inside French Morocco (MAR-1911-1956); 0.00% overlap with MAR-W-1912-1925.
 MAR-FRZ-1956-1975,MAR-1956-1958,1956,1958,Former French Zone inside independent Morocco (MAR-1956-1958; 0% overlap with MAR-SPN and MAR-TNG).
 MAR-FRZ-1956-1975,MAR-1958-1975,1958,1975,Former French Zone inside independent Morocco (MAR-1958-1975; 0% overlap with MAR-SPN and MAR-TNG).
 MAR-SPN-1956-1975,MAR-1956-1958,1956,1958,Former Northern Spanish Zone inside independent Morocco (MAR-1956-1958).
 MAR-SPN-1956-1975,MAR-1958-1975,1958,1975,Former Northern Spanish Zone inside independent Morocco (MAR-1958-1975).
 MAR-TNG-1956-1975,MAR-1956-1958,1956,1958,Tangier Zone inside independent Morocco (MAR-1956-1958).
 MAR-TNG-1956-1975,MAR-1958-1975,1958,1975,Tangier Zone inside independent Morocco (MAR-1958-1975).
+MAR-W-1912-1925,MAR-1911-1956,1912,1925,Western Zone (Maroc occidental) inside French Morocco (MAR-1911-1956); 0.00% overlap with MAR-E-1912-1925.
 MAR-XESH-1975-2025,MAR-1975-1979,1975,1979,"Morocco's territory net of Western Sahara, the reporting area of FAOSTAT area 143 inside MAR-1975-1979 (which includes northern Western Sahara)"
 MAR-XESH-1975-2025,MAR-1979-2025,1979,2025,"Morocco's territory net of Western Sahara, the reporting area of FAOSTAT area 143 inside MAR-1979-2025 (which includes all of Western Sahara)"
 MDG-1882-2025,MDGCOM-1886-1960,1886,1960,Madagascar inside the Madagascar and Comoros reporting aggregate MDGCOM-1886-1960 (WP-P7).
@@ -1323,10 +1331,9 @@ MKY-1918-1962,F249-1918-1990,1918,1962,Mutawakkilite Kingdom of Yemen inside the
 MLI-1890-1919,AOF-1895-1960,1895,1919,French Sudan as a constituent colony of French West Africa (WP-P7).
 MLI-1919-1944,AOF-1895-1960,1919,1944,French Sudan as a constituent colony of French West Africa (WP-P7).
 MLI-1944-1960,AOF-1895-1960,1944,1960,French Sudan as a constituent colony of French West Africa (WP-P7).
+MLI-1960-2025,FAOF-1960-1961,1960,1961,Constituent territory of the Former French West Africa 1960 statistical aggregate (FAOF-1960-1961; WP-P7).
 MLT-GZ-1800-2025,MLT-1800-2025,1800,2025,Gozo is an integral island of Malta (MLT-1800-2025; CShapes 338 omits the island from its simplified outline).
-MMR-1885-2025,IND-1886-1893,1886,1893,"British Burma governed as a province of British India (96.9% overlap, 655,210 km2; WP-P7)."
-MMR-1885-2025,IND-1893-1914,1893,1914,"British Burma governed as a province of British India (96.9% overlap, 655,206 km2; WP-P7)."
-MMR-1885-2025,IND-1914-1937,1914,1937,"British Burma governed as a province of British India until separation on 1 April 1937 (96.9% overlap, 655,206 km2; WP-P7)."
+MMR-1885-2025,IND-BRP-1886-1937,1886,1937,British Burma governed as a directly ruled province inside British Provinces of British India until 1 April 1937 (IND-BRP-1886-1937; WP-P3/WP-P7).
 MMR-LWR-1852-1885,IND-1800-1886,1852,1885,"British Lower Burma governed within British India from the Second Anglo-Burmese War until 1885 unification (99.6% overlap, 115,159 km2; WP-P7)."
 MMR-LWR-1885-1890,MMR-1885-2025,1885,1890,"After the Third Anglo-Burmese War (1885) annexed Upper Burma, Lower Burma (Arakan, Pegu, Irrawaddy, and Tenasserim Divisions) became a sub-province within unified British Burma (MMR-1885-2025) while continuing to be reported separately in British Indian agricultural statistics through 1889."
 MNP-1899-1986,SSM-1914-1945,1914,1945,Northern Mariana Islands inside the Japanese South Seas Mandate (SSM-1914-1945; WP-P7).
@@ -1339,6 +1346,7 @@ MOZ-COL-1929-1942,MOZ-1891-1975,1929,1942,Directly administered Colony of Mozamb
 MOZ-NYA-1891-1929,MOZ-1891-1975,1891,1929,Nyassa Company concession was one of three administrative divisions of Portuguese Mozambique (MOZ-1891-1975) until October 1929.
 MRT-1920-1944,AOF-1895-1960,1920,1944,Mauritania as a constituent colony of French West Africa (WP-P7).
 MRT-1944-1960,AOF-1895-1960,1944,1960,Mauritania as a constituent colony of French West Africa (WP-P7).
+MRT-1960-1975,FAOF-1960-1961,1960,1961,Constituent territory of the Former French West Africa 1960 statistical aggregate (FAOF-1960-1961; WP-P7).
 MSR-1800-2025,BLI-1833-1960,1833,1960,Montserrat inside the British Leeward Islands Colony (WP-P7).
 MSR-1800-2025,BWI-1833-1962,1833,1962,Montserrat inside the British West Indies reporting aggregate (WP-P7).
 MSR-1800-2025,MSRKNA-1937-1960,1937,1960,"Montserrat inside the Montserrat, Saint Kitts-Nevis and BVI reporting union (WP-P7)."
@@ -1366,9 +1374,11 @@ NER-1911-1922,AOF-1895-1960,1911,1922,Niger Military Territory as a constituent 
 NER-1922-1932,AOF-1895-1960,1922,1932,Niger as a constituent colony of French West Africa (WP-P7).
 NER-1932-1947,AOF-1895-1960,1932,1947,Niger (expanded with eastern Upper Volta) as a constituent colony of French West Africa (WP-P7).
 NER-1947-1960,AOF-1895-1960,1947,1960,Niger as a constituent colony of French West Africa (WP-P7).
+NER-1960-2025,FAOF-1960-1961,1960,1961,Constituent territory of the Former French West Africa 1960 statistical aggregate (FAOF-1960-1961; WP-P7).
 NFL-LAB-1907-1949,NFL-1907-1949,1907,1949,Labrador was the mainland dependency of the Dominion of Newfoundland (1907-1949).
 NGA-1914-1960,NGBC-1916-1960,1916,1960,Colony and Protectorate of Nigeria inside NGBC-1916-1960 (WP-P7).
 NGA-E-1939-1967,NGA-S-1914-1967,1939,1967,Eastern Region was the eastern half of Southern Nigeria (NGA-S-1914-1967).
+NGA-LA-1954-1967,NGA-S-1914-1967,1954,1967,Federal Territory of Lagos (carved from Western Region in 1954) inside Southern Nigeria (NGA-S-1914-1967); 0.00% overlap with NGA-W-1939-1963 and NGA-E-1939-1967.
 NGA-N-1914-1961,NGA-1914-1960,1914,1960,The Northern Provinces (from 1951 the Northern Region) were one of the two halves of amalgamated Nigeria.
 NGA-N-1914-1961,NGA-1960-1961,1960,1961,"The Northern Region of independent Nigeria, before the Northern Cameroons joined it in June 1961."
 NGA-S-1914-1967,NGA-1914-1960,1914,1960,"The Southern Provinces (from 1939 the Eastern and Western Provinces, with Lagos) were the southern half of amalgamated Nigeria."
@@ -1471,6 +1481,7 @@ SBZ-1938-1949,DEU-1945-1949,1945,1949,Soviet Occupation Zone inside occupied all
 SCG-XK-1999-2006,SCG-1992-2006,1999,2006,"the Federal Republic of Yugoslavia / Serbia and Montenegro without Kosovo, which its statistics cover from 1999"
 SDN-2011-2025,F206-2011-2025,2011,2025,Sudan inside the former-Sudan FAOSTAT continuity aggregate F206-2011-2025 (WP-P7).
 SEN-1886-1960,AOF-1895-1960,1895,1960,Senegal as a constituent colony of French West Africa (WP-P7).
+SEN-1960-2025,FAOF-1960-1961,1960,1961,Constituent territory of the Former French West Africa 1960 statistical aggregate (FAOF-1960-1961; WP-P7).
 SEN-DK-1924-1946,SEN-1886-1960,1924,1946,"Dakar and Dependencies lies inside the CShapes Senegal footprint (SEN-1886-1960, 98.1% contained)."
 SER-1918-1945,F248-1918-1919,1918,1919,"Serbia inside the new Kingdom of Serbs, Croats and Slovenes"
 SER-1918-1945,F248-1919-1920,1919,1920,"same territory, the 1919 boundary settlement"
@@ -1488,6 +1499,7 @@ SMO-N-1912-1956,SMO-1912-1956,1912,1956,Northern Rif zone was one of two disjoin
 SMO-S-1912-1958,SMO-1912-1956,1912,1956,Southern Cape Juby / Tarfaya zone was the southern disjoint part of Spanish Morocco (SMO-1912-1956).
 SNI-1899-1906,NGA-1886-1914,1899,1906,Southern Nigeria Protectorate inside pre-amalgamation Nigeria NGA-1886-1914 (WP-P7).
 SNI-1906-1914,NGA-1886-1914,1906,1914,Colony and Protectorate of Southern Nigeria inside pre-amalgamation Nigeria NGA-1886-1914 (WP-P7).
+SOM-IS-1960-1961,SOM-1960-2025,1960,1961,"Former Italian Somaliland as the southern constituent territory of the Somali Republic in 1960 (SOM-1960-2025), exact complement of SOM-SL-1960-1961."
 SOM-SL-1960-1961,SOM-1960-2025,1960,1961,Former British Somaliland as the northern constituent territory of the Somali Republic in 1960 (SOM-1960-2025).
 SRB-XK-2006-2008,SRB-2006-2008,2006,2008,"Serbia without Kosovo, the area Serbia's statistics cover in 2006-2008"
 SRH-1953-1964,FRN-1953-1964,1953,1964,Southern Rhodesia as a constituent territory of the Federation of Rhodesia and Nyasaland (WP-P7).
@@ -1752,10 +1764,17 @@ VNM-ANN-1887-1954,VNM-1887-1954,1887,1954,Annam (Trung Ky) was the central of th
 VNM-COC-1887-1954,VNM-1887-1954,1887,1954,Cochinchina (Nam Ky) was the southern of the three Vietnamese pays inside VNM-1887-1954.
 VNM-TON-1887-1945,VNM-1887-1954,1887,1945,"Tonkin (Bac Ky) was the northern of the three Vietnamese pays of French Indochina, beside Annam and Cochinchina; VNM-1887-1954 is their union."
 VNM-TON-1945-1954,VNM-1887-1954,1945,1954,Tonkin (Bac Ky) remained the northern of the three Vietnamese pays inside VNM-1887-1954 until 1954.
+WEH-1898-1930,CHN-1895-1913,1898,1913,British Weihaiwei leased territory inside Qing China's CShapes 710 polygon (CHN-1895-1913).
+WEH-1898-1930,CHN-1913-1914,1913,1914,British Weihaiwei leased territory inside Republic of China's CShapes 710 polygon (CHN-1913-1914).
+WEH-1898-1930,CHN-1914-1921,1914,1921,British Weihaiwei leased territory inside Republic of China's CShapes 710 polygon (CHN-1914-1921).
+WEH-1898-1930,CHN-1921-1932,1921,1930,British Weihaiwei leased territory inside Republic of China's CShapes 710 polygon until retrocession on 1 October 1930 (CHN-1921-1932).
 WZO-1938-1949,DEU-1938-1945,1938,1945,Western zones back-cast inside DEU-1938-1945 (WP-P7).
 WZO-1938-1949,DEU-1945-1949,1945,1949,Western zones inside occupied Germany DEU-1945-1949 (WP-P7).
 YEM-PRM-1857-1967,ADS-1839-1937,1857,1937,Perim was administered as part of the Aden Settlement within British India from 1857 to 1937.
 YEM-PRM-1857-1967,ADC-1937-1967,1937,1967,Perim became part of the Crown Colony of Aden on 1 April 1937 until 1967.
+YEM-SHS-1913-1938,TUR-1913-1914,1913,1914,Sheikh Said (Dhubab coast) lay within Ottoman Yemen inside TUR-1913-1914.
+YEM-SHS-1913-1938,TUR-1914-1918,1914,1918,Sheikh Said (Dhubab coast) lay within Ottoman Yemen inside TUR-1914-1918.
+YEM-SHS-1913-1938,MKY-1918-1962,1918,1938,Sheikh Said (Dhubab coast) lay within the Mutawakkilite Kingdom of Yemen (MKY-1918-1962).
 YEM-SOC-1886-1967,ADCSOC-1886-1967,1886,1967,Socotra inside the combined Aden and Socotra reporting union ADCSOC-1886-1967 (WP-P7).
 YEM-SOC-1886-1967,ADE-1839-1967,1886,1967,Socotra was a British protectorate attached to the Aden Protectorate from 1886 to 1967.
 ZAF-CAP-1910-1994,ZAF-1910-2025,1910,1994,Cape Province was the largest founding province of the Union/Republic of South Africa (1910-1994).

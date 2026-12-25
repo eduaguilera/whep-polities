@@ -93,12 +93,21 @@ BASELINE: dict[tuple[str, str, str], str] = {
     # cutting SCG-1992-2006, used by different sources, and are never summed together.
     ("SCG-1992-2006", "SCG-XK-1999-2006", "SER-1945-2006"):
         "straddle: Serbia with Kosovo against Serbia and Montenegro without Kosovo (issue 686)",
-    # Added 2026-12-24 (issues 143, 706): measured 2.72% of IND-JK-1846-1947 (4,940 km2, 0.53% of
-    # PAK-1937-1947), 1937-1947. Cliopatria's 1947 Kashmir and Jammu princely-state outline
-    # (IND-JK-1846-1947) and CShapes 2.0's 1947 Pakistan outline (PAK-1937-1947) disagree along
-    # the western Kashmir boundary (72.56-75.33E, 32.30-36.03N). Neither contains the other.
-    ("IND-1937-1947", "IND-JK-1846-1947", "PAK-1937-1947"):
-        "cross-source border offset: Cliopatria 1947 J&K vs CShapes 2.0 1947 Pakistan (2.72%, 4,940 km2; issues 143, 706)",
+    # Added 2026-12-25 (whep-normalize batch 4, issue #706): IND-1937-1947 admits two orthogonal
+    # cross-cutting partitions used by different statistical series: the pre-1947 constitutional
+    # cut (IND-BRP-1937-1947 British Provinces + IND-PST-1886-1947 Princely States, 0.00% overlap
+    # with each other) and the 1947 Dominion partition cut (INU-1937-1947 + PAK-1937-1947, 0.00%
+    # overlap with each other). Neither cut nests inside the other (exact SCG-1992-2006 straddle
+    # shape); IND-JK-1846-1947 now nests inside IND-PST-1886-1947 under WP-P3, retiring the prior
+    # IND-JK / PAK cross-source border-offset entry.
+    ("IND-1937-1947", "IND-BRP-1937-1947", "INU-1937-1947"):
+        "straddle: British Provinces vs future Indian Union (orthogonal constitutional vs 1947 partition cuts, 71.77%; issue 706)",
+    ("IND-1937-1947", "IND-BRP-1937-1947", "PAK-1937-1947"):
+        "straddle: British Provinces vs future Pakistan (orthogonal constitutional vs 1947 partition cuts, 68.59%; issue 706)",
+    ("IND-1937-1947", "IND-PST-1886-1947", "INU-1937-1947"):
+        "straddle: Princely States vs future Indian Union (orthogonal constitutional vs 1947 partition cuts, 72.35%; issue 706)",
+    ("IND-1937-1947", "IND-PST-1886-1947", "PAK-1937-1947"):
+        "straddle: Princely States vs future Pakistan (orthogonal constitutional vs 1947 partition cuts, 31.39%; issue 706)",
 }
 
 

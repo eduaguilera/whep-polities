@@ -675,6 +675,78 @@ lexicon lookup shifts):
   British St Vincent / Saintes slip), plus the 2 exclusive-1960 handover rows (`french west africa
   (former)` 1960, `italian somaliland (former)` 1960).
 
+### Batch 4: British India 1941 partition, USSR remainder, Berlin ALKIS, Lagos, and remaining deterministic territories (2026-12-25, #706)
+
+Fourteen new polities (12 new `constructed` recipes in `scripts/sources/constructed/build.py` —
+adding reproducible fetchers for India State Stories 1941 districts (`scripts/sources/india-1941/fetch.sh`),
+Berlin Senate ALKIS Ortsteile WFS (`scripts/sources/berlin-alkis/fetch.sh`), geoBoundaries v6.0.0 NGA ADM2
+(`scripts/sources/geoboundaries-6.0/fetch.sh`), and eight GADM 4.1 `FETCH_ONLY` per-country extracts
+`PAK HRV RUS KAZ UZB TKM KGZ TJK` — plus 2 non-overlapping reuses of existing `ITS-1908-1960` and
+`AOF-1895-1960` geometries) and **19 `whep-normalize`-scoped aliases** resolve **18 distinct previously
+unresolved labels / 109 `(year, label)` pairs** (and **164+ harmonized value rows**) across all three
+unresolved tables above under standing policies WP-P2, WP-P3, WP-P4, WP-P5, WP-P6b, and WP-P7 (facts
+verified in [wikipedia-whep-normalize-2026-12-25](wikipedia-whep-normalize-2026-12-25.md)):
+
+| table in this document | before batch 4 | resolved in batch 4 | after batch 4 |
+|---|---:|---:|---:|
+| Unresolved territories (label list) | 29 labels, 166 pairs | **11 labels, 93 pairs** | 18 labels, 73 pairs |
+| Compound & other unresolved (harmonized) | 10 labels, 38 pairs (109 rows) | **3 labels, 9 pairs (60 rows)** | 7 labels, 29 pairs (49 rows) |
+| Qualified unrouted (WP-P5, `QUALIFIED_LABEL_YEARS`) | 3 territorial labels + 2 handover-1960 rows | **5 labels, 12 label-years** (+7 pairs beyond T1, 104+ rows) | **0 territorial labels** (only `other countries in asia (excl china)` residual) |
+| **Deduplicated batch 4 reduction** | | **18 labels, 109 pairs (164+ rows)** | |
+
+Groups added (zero Layer-B routing changes — every alias is scoped to `source = whep-normalize`, and
+0/1,517 existing geometries experience any WKB SHA256 drift):
+
+- **British India constitutional partition (70 pairs)**: [IND-PST-1886-1947](../polities/ind-pst-1886-1947.md)
+  (Princely States, 1,836,950 vs 1,845,361 km2 IIA stated, -0.46%), [IND-BRP-1886-1937](../polities/ind-brp-1886-1937.md)
+  (British Provinces incl. Burma, 3,052,931 vs 2,825,837 km2 IIA, +8.0%), and
+  [IND-BRP-1937-1947](../polities/ind-brp-1937-1947.md) (British Provinces excl. Burma, 2,386,238 vs
+  2,225,950 km2 IIA, +7.2%, plus WP-P5 `back_cast` for `british india (excl burma): british provinces`
+  1932-1936). Under WP-P3, `HYD-1724-1948`, `IND-JK-1846-1947`, and `IND-SK-1890-2025` are re-edged
+  inside `IND-PST-1886-1947`, while `IND-AN-1868-2025` and `MMR-1885-2025` are re-edged inside
+  `IND-BRP-1886-1937`.
+- **USSR / Russia excluding Far East, Transcaucasia, and Turkestan (5 pairs, 104 rows)**:
+  [F228-XFTT-1921-1926](../polities/f228-xftt-1921-1926.md) (16,036,125 km2, 0.00% overlap with
+  `TCAC-1921-1941` inside `F228-1921-1940`), resolving both `ussr (excl far east, transcaucasia,
+  turkestan)` (1922-1925) and WP-P5 `back_cast` `russia (excl far east, transcaucasia, turkestan)`
+  (1909-1913).
+- **French Morocco Western & Eastern Zones (4 labels, 8 pairs, 58 rows)**:
+  [MAR-W-1912-1925](../polities/mar-w-1912-1925.md) (297,920 km2) and
+  [MAR-E-1912-1925](../polities/mar-e-1912-1925.md) (52,343 km2), exact 2-way partition of
+  `MAR-1911-1956`.
+- **East Berlin (2 pairs)**: [EBL-1949-1990](../polities/ebl-1949-1990.md) (407.79 vs 403-409 km2
+  official, Berlin Senate ALKIS official 45 Soviet-sector Ortsteile inside `BRL-1949-1990`).
+- **1960 handover aggregates (2 pairs, completing 100% of territorial `QUALIFIED_LABEL_YEARS`)**:
+  [SOM-IS-1960-1961](../polities/som-is-1960-1961.md) (464,316 km2, exact complement of
+  `SOM-SL-1960-1961` inside `SOM-1960-2025`) and [FAOF-1960-1961](../polities/faof-1960-1961.md)
+  (4,623,223 km2, wired to its 8 independent 1960 member states under WP-P7).
+- **Federal Territory of Lagos, Northern Cameroons divisions, Weihaiwei, Sheikh Said, and Fiume**:
+  [NGA-LA-1954-1967](../polities/nga-la-1954-1967.md) (geoBoundaries NGA ADM2 land-only 4 core LGAs
+  minus `NGA-W-1939-1963`, 0.00% overlap inside `NGA-S-1914-1967`),
+  [BCM-AB-1916-1961](../polities/bcm-ab-1916-1961.md) (41,453 vs 41,735 km2 official, -0.68%),
+  [WEH-1898-1930](../polities/weh-1898-1930.md) (1898 treaty 10-mile coastal buffer, 752 vs 738-746
+  km2 IIA, +0.85%), [YEM-SHS-1913-1938](../polities/yem-shs-1913-1938.md) (`YEM.21.11_1` Dhubab,
+  1,526 vs 1,622 km2 IIA, -5.9%), and [FIU-1920-1924](../polities/fiu-1920-1924.md) (Rijeka west of
+  the Rječina river, 26.5 vs 28 km2 official, -5.2%).
+
+**Remaining unresolved after Batch 4 (0 territorial labels in Table 2; 0 territorial labels in
+Table 3; 9 genuinely blocked/science-decision territorial labels + 9 slips in Table 1):**
+
+- *Normalisation slips & same-cell collisions* (9 labels / 26p in Table 1; 7 labels / 29p / 49r in
+  Table 2): unchanged from Batch 3 (never invent polities for typos or colliding table cells).
+- *Blocked / science-decision territorial labels* (9 labels / 47p in Table 1 only):
+  `russia: 9 provinces` (10p) & `russia: other provinces` (9p) (require Tsarist guberniya shapefile
+  and edition-level IIA reconciliation), `spanish north africa` (8p; IIA states 213 km2 for
+  *Posesiones del Norte de África* vs 29.2 km2 `CEM-1800-2025`, and 1937 overlaps `spain: ceuta;
+  spain: melilla`), `tianjin foreign concessions` (6p; IIA `TIENTSIN` states 0.5 km2 = Italian
+  Concession of Tientsin 46 ha, ambiguous vs all 8 concessions ~15 km2), `french indochina:
+  guangzhouwan` (5p, 842 km2) & `german kiautschou bay` (3p, 552 km2) (no treaty-formula or vector
+  boundary in GADM ADM3 without arbitrary hand-tuned clipping), `french guadeloupe: saint vincent,
+  marie galante` (4p, British St Vincent / Les Saintes normalisation slip), `china: jehol` (1p;
+  overlaps untouched sibling `MAN-1945-1950` by 24.4% under `CHN-1947-1949`), and `china: sikang`
+  (1p; science decision between 230k km2 de facto ROC east of Jinsha vs 451k km2 de jure claim
+  overlapping `TIB-1913-1950`).
+
 ### Conventions the audit questioned, re-checked
 
 - **`british india` 1947 -> IND-1947-1949 stands.** The audit's rule gives a transition year to the
@@ -725,14 +797,15 @@ labels whose qualifier names the same territory as a polity; what is left:
 | `china (incl manchuria); taiwan` 1953 | 1 (1) | CHT-1950-2025 | CHT-1950-2025 |
 | `australia (excl victoria)` 1934-1938 | 1 (1) | AUS-1901-2025 | AUS-XVIC-1901-2025 (added 2026-12-13, #706: GADM 4.1 Australia minus Victoria) |
 | `british mauritius: other islands (excl rodrigues)` 1937, 1957 | 2 | unrouted | MUS-XROD-1814-1965 (added 2026-12-24, #706: Agalega + St Brandon + Chagos inside `MUS-DEP-1814-1965`) |
-| `russia (excl far east, transcaucasia, turkestan)` 1909-1913 | 1 (22) | F228-1905-1914 | unrouted: no polity is that remainder |
-| `ussr (excl far east, transcaucasia, turkestan)` 1922-1925 | 4 (82) | F228-1921-1940 | unrouted: likewise |
+| `british india (excl burma): british provinces` 1932-1936 | 5 | unrouted | IND-BRP-1937-1947, `back_cast` (added 2026-12-25, #706: British Provinces excl. Burma) |
+| `russia (excl far east, transcaucasia, turkestan)` 1909-1913 | 1 (22) | F228-1905-1914 | F228-XFTT-1921-1926, `back_cast` (added 2026-12-25, #706: interwar USSR excl. Far East/Transcaucasia/Turkestan) |
+| `ussr (excl far east, transcaucasia, turkestan)` 1922-1925 | 4 (82) | F228-1921-1940 | F228-XFTT-1921-1926 (added 2026-12-25, #706) |
 | `china (incl jehol, manchuria, sikang, sinkiang, taiwan, tibet)` 1947 | 1 (18) | CHN-1947-1949 | CHNT-1947-1949 (added 2026-12-13, #706: CShapes 710 1947-1949 union Tibet 711) |
 | `spanish morocco (former)` 1956-1960 | 5 | unrouted (SMO-1912-1956 ends exclusively 1956) | MAR-SPN-1956-1975 (added 2026-12-24, #706: former Northern Spanish Zone inside independent Morocco) |
-| `french west africa (former)` 1960, `italian somaliland (former)` 1960 | 2 | the outgoing polity, via the bare label's end-year fallback | unrouted: the polity ends exclusively in 1960 and no alias may claim it (`validate_alias_year_coverage.py`) |
+| `french west africa (former)` 1960, `italian somaliland (former)` 1960 | 2 | the outgoing polity, via the bare label's end-year fallback | FAOF-1960-1961 / SOM-IS-1960-1961 (added 2026-12-25, #706: 1960 handover aggregates) |
 
-The unrouted ones need a polygon (a remainder or a union) and so a geodata change; they are left
-for a follow-up rather than routed to a whole they are not.
+All territorial qualified labels in `QUALIFIED_LABEL_YEARS` are now resolved; only the intentional
+non-territory residual `other countries in asia (excl china)` remains `None`.
 
 **Years only the label list states (fixed 2026-10-02, the same day).** The rules above were written
 from the (label, year) pairs of the harmonized dataset, and four `(former)` labels also occur in the
@@ -798,8 +871,8 @@ Before the fix below, 3,220 resolved to the same polity as layer B and 27 did no
   Rhodesian federation; `us virgin islands` 1909-1916 names the Danish West Indies by their later
   sovereign (routed to DWI-1800-1917, as iia does). The US-prefixed Japanese labels are left
   unresolved rather than routed beside their `japanese ...` twins.
-- **Remaining territories the database lacks after Batches 1–3**: British India Princely States vs
-  British Provinces, Imperial Russia 9/other provinces & excl Far East/Transcaucasia/Turkestan,
-  Chinese leased territories/concessions (Kiautschou, Weihaiwei, Kwangchowan, Tianjin) and Jehol /
-  Sikang, Fiume, East Berlin, Federal Territory of Lagos, French Morocco western/eastern zones,
-  Spanish North Africa, Sheikh Said, and Adamawa/Bornu divisions of Northern Cameroons.
+- **Remaining territories the database lacks after Batches 1–4**: 9 genuinely blocked or
+  science-decision territorial labels (47 pairs in Table 1; 0 territorial labels remaining in Tables
+  2 and 3): Imperial Russia `9 provinces` / `other provinces`, `spanish north africa`, `tianjin
+  foreign concessions`, `french indochina: guangzhouwan`, `german kiautschou bay`, `french
+  guadeloupe: saint vincent, marie galante`, `china: jehol`, and `china: sikang`.

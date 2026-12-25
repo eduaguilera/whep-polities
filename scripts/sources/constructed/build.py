@@ -4041,6 +4041,239 @@ def build_ind_jk_1846_1947() -> ogr.Geometry:
     return _union(_cliopatria_feature("Kashmir and Jammu", 1947))
 
 
+# ---------------------------------------------------------------------------
+# whep-normalize Batch 4 builders (2026-12-25, issue #706)
+# ---------------------------------------------------------------------------
+
+INDIA_1941_PARQUET = REPO_ROOT / "data/geodata/india-1941/India-State-Districts-1941.parquet"
+BERLIN_ALKIS_GEOJSON = REPO_ROOT / "data/geodata/berlin-alkis/berlin_ortsteile.geojson"
+GEOBOUNDARIES_NGA_ADM2 = REPO_ROOT / "data/geodata/geoboundaries-6.0/geoBoundaries-NGA-ADM2.geojson"
+
+_PAK_PRINCELY_GID2 = (
+    "PAK.2.1_1",   # Kalat Division (Kalat, Kharan, Las Bela)
+    "PAK.2.2_1",   # Makran Division
+    "PAK.7.1_1",   # Bahawalpur Division
+    "PAK.5.6_1",   # Malakand Division (Chitral, Dir, Swat frontier states)
+)
+
+_RUS_FAR_EAST_1922_GID1 = (
+    "RUS.3_1",     # Amur
+    "RUS.12_1",    # Chukotka (Kamchatka Governorate)
+    "RUS.24_1",    # Kamchatka
+    "RUS.28_1",    # Khabarovsk
+    "RUS.40_1",    # Magadan (Kamchatka/Okhotsk littoral)
+    "RUS.56_1",    # Primor'ye (Maritime)
+    "RUS.61_1",    # Sakhalin (Northern Sakhalin)
+    "RUS.82_1",    # Yevrey (Jewish AO, Amur/Khabarovsk)
+    "RUS.83_1",    # Zabaykal'ye (Transbaikal)
+)
+
+_KAZ_TURKESTAN_1922_GID1 = (
+    "KAZ.1_1",     # Almaty (Semirechye)
+    "KAZ.11_1",    # Qyzylorda (Syr-Darya)
+    "KAZ.12_1",    # South Kazakhstan / Turkistan (Syr-Darya)
+    "KAZ.14_1",    # Zhambyl (Syr-Darya / Semirechye)
+)
+
+_WEIHAI_CHN_GID3 = (
+    "CHN.23.14.1_1",  # Rongcheng (Rencheng)
+    "CHN.23.14.2_1",  # Rushan
+    "CHN.23.14.3_1",  # Weihai urban (Huancui + Liugong Island)
+    "CHN.23.14.4_1",  # Wendeng
+)
+
+_FIUME_WEST_OF_RJECINA = (
+    (14.20, 45.25),
+    (14.4485, 45.25),
+    (14.4485, 45.3230),
+    (14.4478, 45.3270),
+    (14.4495, 45.3320),
+    (14.4515, 45.3380),
+    (14.4495, 45.3460),
+    (14.4530, 45.3550),
+    (14.4420, 45.3700),
+    (14.4350, 45.4000),
+    (14.20, 45.4000),
+    (14.20, 45.25),
+)
+
+
+def _ogr_to_shapely(geom: ogr.Geometry):
+    import shapely
+    from shapely import make_valid
+    return make_valid(shapely.from_wkb(bytes(geom.ExportToWkb())))
+
+
+def _shapely_to_ogr(geom) -> ogr.Geometry:
+    from shapely import make_valid
+    g = make_valid(geom)
+    og = ogr.CreateGeometryFromWkb(g.wkb)
+    return _only_polygons(og)
+
+
+def build_ind_pst_1886_1947() -> ogr.Geometry:
+    """Princely States of British India (1886-1947): India State Stories 1941 Princely States/Districts
+    union Pakistan Princely States (GADM 4.1 PAK Kalat/Makran/Bahawalpur/Malakand/Khairpur) union
+    existing HYD-1724-1948, IND-JK-1846-1947, IND-SK-1890-2025, clipped to IND-1937-1947."""
+    import geopandas as gpd
+    from shapely import make_valid
+    from shapely.ops import unary_union
+
+    if not INDIA_1941_PARQUET.exists():
+        raise FileNotFoundError(
+            f"{INDIA_1941_PARQUET} missing - run scripts/sources/india-1941/fetch.sh first."
+        )
+    ind41 = gpd.read_parquet(INDIA_1941_PARQUET)
+    ps_types = {
+        "Princely states",
+        "Princely districts",
+        "Boundaries not demarcated for minor states",
+    }
+    ind_ps = unary_union([make_valid(g) for g in ind41.loc[ind41["Type"].isin(ps_types), "geometry"]])
+    pak_ps = _ogr_to_shapely(
+        _union(
+            _gadm_country_union("PAK", 2, _PAK_PRINCELY_GID2),
+            _gadm_country("PAK", 3, "PAK.8.6.2_1"),  # Khairpur
+        )
+    )
+    hyd = _ogr_to_shapely(_cliopatria_feature("Hyderabad State", 1947))
+    ijk = _ogr_to_shapely(build_ind_jk_1846_1947())
+    isk = _ogr_to_shapely(_gadm_adm1("IND.30_1"))
+    ind37 = _ogr_to_shapely(build_ind_1937_1947())
+    pst = make_valid(unary_union([ind_ps, pak_ps, hyd, ijk, isk]).intersection(ind37))
+    # Close sub-10m inter-district digitization pinches (<0.001% area change) so s2 loops stay valid.
+    pst = make_valid(pst.buffer(1e-4).buffer(-1e-4).intersection(ind37))
+    return _shapely_to_ogr(pst)
+
+
+def build_ind_brp_1886_1937() -> ogr.Geometry:
+    """British Provinces of British India including Burma (1886-1937): IND-1914-1937 minus IND-PST-1886-1947."""
+    ind14 = _ogr_to_shapely(build_ind_1914_1937())
+    pst = _ogr_to_shapely(build_ind_pst_1886_1947())
+    return _shapely_to_ogr(ind14.difference(pst))
+
+
+def build_ind_brp_1937_1947() -> ogr.Geometry:
+    """British Provinces of British India excluding Burma (1937-1947): IND-1937-1947 minus IND-PST-1886-1947."""
+    ind37 = _ogr_to_shapely(build_ind_1937_1947())
+    pst = _ogr_to_shapely(build_ind_pst_1886_1947())
+    return _shapely_to_ogr(ind37.difference(pst))
+
+
+def build_f228_xftt_1921_1926() -> ogr.Geometry:
+    """USSR excluding Far East, Transcaucasia, and Turkestan (1921-1926): CShapes 365 (1921) minus
+    TCAC-1921-1941, Far Eastern Oblast (9 GADM RUS ADM1), and Turkestan (GADM UZB/TKM/KGZ/TJK + 4 S. KAZ ADM1)."""
+    import shapely
+    from shapely import make_valid
+    from shapely.geometry import box
+    from shapely.ops import unary_union
+
+    ussr = _ogr_to_shapely(_cshapes2_feature(365, 1921))
+    tcac = _ogr_to_shapely(build_tcac_1921_1941())
+    fe = _ogr_to_shapely(_gadm_country_union("RUS", 1, _RUS_FAR_EAST_1922_GID1))
+    turk = _ogr_to_shapely(
+        _union(
+            _gadm_country("UZB", 0, "UZB"),
+            _gadm_country("TKM", 0, "TKM"),
+            _gadm_country("KGZ", 0, "KGZ"),
+            _gadm_country("TJK", 0, "TJK"),
+            _gadm_country_union("KAZ", 1, _KAZ_TURKESTAN_1922_GID1),
+        )
+    )
+    diff = make_valid(ussr.difference(unary_union([tcac, fe, turk])))
+    # Drop CShapes-vs-GADM coastal slivers along the excluded Far East (including antimeridian
+    # Chukotka fragments east of Yakutia's 163E boundary) and Central Asian desert margins (<0.17% area).
+    clipped = make_valid(diff.intersection(box(18.0, 38.0, 163.0, 83.0)))
+    parts = list(clipped.geoms) if hasattr(clipped, "geoms") else [clipped]
+    kept = [p for p in parts if p.geom_type in ("Polygon", "MultiPolygon") and p.area >= 0.05]
+    clean = make_valid(unary_union(kept).buffer(1e-3).buffer(-1e-3).difference(tcac))
+    return _shapely_to_ogr(clean)
+
+
+def build_mar_w_1912_1925() -> ogr.Geometry:
+    """Western Zone of French Morocco (Maroc occidental, 1912-1925): CShapes 600 (1912) minus GADM MAR.10_1 (Oriental)."""
+    mar_fr = _ogr_to_shapely(_cshapes2_feature(600, 1912))
+    oriental = _ogr_to_shapely(_gadm_country("MAR", 1, "MAR.10_1"))
+    return _shapely_to_ogr(mar_fr.difference(oriental))
+
+
+def build_mar_e_1912_1925() -> ogr.Geometry:
+    """Eastern Zone of French Morocco (Maroc oriental, 1912-1925): CShapes 600 (1912) intersected with GADM MAR.10_1 (Oriental)."""
+    mar_fr = _ogr_to_shapely(_cshapes2_feature(600, 1912))
+    oriental = _ogr_to_shapely(_gadm_country("MAR", 1, "MAR.10_1"))
+    return _shapely_to_ogr(mar_fr.intersection(oriental))
+
+
+def build_ebl_1949_1990() -> ogr.Geometry:
+    """East Berlin (Soviet Sector, 1949-1990): Berlin Senate ALKIS official Ortsteile WFS (45 Soviet-sector
+    Ortsteile) clipped to Greater Berlin (GADM 4.1 DEU.3_1)."""
+    import geopandas as gpd
+    from shapely import make_valid
+    from shapely.ops import unary_union
+
+    if not BERLIN_ALKIS_GEOJSON.exists():
+        raise FileNotFoundError(
+            f"{BERLIN_ALKIS_GEOJSON} missing - run scripts/sources/berlin-alkis/fetch.sh first."
+        )
+    ber = gpd.read_file(BERLIN_ALKIS_GEOJSON)
+    bez = ber["sch"].astype(str).str[6:8]
+    east_mask = bez.isin(["03", "09", "10", "11"]) | ber["nam"].isin(["Mitte", "Friedrichshain"])
+    east = unary_union([make_valid(g) for g in ber.loc[east_mask, "geometry"]])
+    brl = _ogr_to_shapely(_gadm_adm1("DEU.3_1"))
+    return _shapely_to_ogr(east.intersection(brl))
+
+
+def build_nga_la_1954_1967() -> ogr.Geometry:
+    """Federal Territory of Lagos (1954-1967): geoBoundaries v6.0.0 NGA ADM2 land-only 4 core Lagos LGAs
+    (Lagos Island, Lagos Mainland, Apapa, Surulere in Lagos State) minus NGA-W-1939-1963."""
+    import geopandas as gpd
+    from shapely import make_valid
+    from shapely.geometry import box
+    from shapely.ops import unary_union
+
+    if not GEOBOUNDARIES_NGA_ADM2.exists():
+        raise FileNotFoundError(
+            f"{GEOBOUNDARIES_NGA_ADM2} missing - run scripts/sources/geoboundaries-6.0/fetch.sh first."
+        )
+    nga = gpd.read_file(GEOBOUNDARIES_NGA_ADM2)
+    lag_box = box(3.2, 6.35, 3.6, 6.65)
+    lag = nga[nga.geometry.intersects(lag_box)]
+    core_names = {"Lagos Island", "Lagos Mainland", "Apapa", "Surulere"}
+    core = unary_union([make_valid(g) for g in lag.loc[lag["shapeName"].isin(core_names), "geometry"]])
+    nga_w = _ogr_to_shapely(build_nga_w_1939_1963())
+    return _shapely_to_ogr(core.difference(nga_w))
+
+
+def build_bcm_ab_1916_1961() -> ogr.Geometry:
+    """Northern Cameroons: Adamawa and Bornu Divisions (1916-1961): BCM-N-1916-1961 minus Kurmi LGA
+    (GADM 4.1 NGA.35.9_1, Benue Province Tigon-Ndoro-Kentu trust strip)."""
+    bcm_n = _ogr_to_shapely(build_bcm_n_1916_1961())
+    kurmi = _ogr_to_shapely(_gadm_country("NGA", 2, "NGA.35.9_1"))
+    return _shapely_to_ogr(bcm_n.difference(kurmi))
+
+
+def build_weh_1898_1930() -> ogr.Geometry:
+    """British Weihaiwei (1898-1930): 1898 Convention of Peking 10-English-mile (16,093.44 m) buffer
+    of Weihaiwei Bay clipped to GADM 4.1 CHN Weihai ADM3 land."""
+    wh_land = _gadm_country_union("CHN", 3, _WEIHAI_CHN_GID3)
+    bay_water = _difference(_box(122.08, 37.41, 122.28, 37.56), wh_land)
+    ten_miles = _buffer_metres(bay_water, 16093.44, 32651)
+    return _only_polygons(_valid(ten_miles, "WEH 10mi").Intersection(_valid(wh_land, "Weihai land")))
+
+
+def build_yem_shs_1913_1938() -> ogr.Geometry:
+    """Sheikh Said Territory (Cheikh Saïd, 1913-1938): GADM 4.1 YEM ADM2 Dhubab District (YEM.21.11_1)."""
+    return _union(_gadm_country("YEM", 2, "YEM.21.11_1"))
+
+
+def build_fiu_1920_1924() -> ogr.Geometry:
+    """Free State of Fiume (1920-1924): GADM 4.1 HRV ADM2 Rijeka (HRV.13.34_1) clipped west of the
+    Rječina (Fiumara) river boundary (excluding Sušak on the east bank)."""
+    rij = _ogr_to_shapely(_gadm_country("HRV", 2, "HRV.13.34_1"))
+    west = _ogr_to_shapely(_polygon_from(_FIUME_WEST_OF_RJECINA))
+    return _shapely_to_ogr(rij.intersection(west))
+
+
 BUILDERS = [
     (
         "CZN-1903-1979",
@@ -5860,6 +6093,90 @@ BUILDERS = [
         "Papal States (to 1860)",
         build_pap_1800_1860,
         "Cliopatria Papal States @1814 minus GADM 4.1 SMR (issue #197).",
+    ),
+    # whep-normalize Batch 4 builders (2026-12-25, issue #706)
+    (
+        "IND-PST-1886-1947",
+        "Princely States of British India (1886-1947)",
+        build_ind_pst_1886_1947,
+        "India State Stories 1941 Princely States/Districts union GADM 4.1 PAK princely states "
+        "(Kalat, Makran, Bahawalpur, Malakand, Khairpur) union HYD/IND-JK/IND-SK, clipped to IND-1937-1947 "
+        "(1,836,974 vs 1,845,361 km2 IIA stated, -0.45%; issue #706 batch 4).",
+    ),
+    (
+        "IND-BRP-1886-1937",
+        "British Provinces of British India (including Burma, 1886-1937)",
+        build_ind_brp_1886_1937,
+        "IND-1914-1937 minus IND-PST-1886-1947 (3,052,708 vs 2,825,837 km2 IIA stated, +8.0%; "
+        "exact complement of Princely States inside IND-1914-1937; issue #706 batch 4).",
+    ),
+    (
+        "IND-BRP-1937-1947",
+        "British Provinces of British India (excluding Burma, 1937-1947)",
+        build_ind_brp_1937_1947,
+        "IND-1937-1947 minus IND-PST-1886-1947 (2,386,032 vs 2,225,950 km2 IIA stated, +7.2%; "
+        "exact complement of Princely States inside IND-1937-1947; issue #706 batch 4).",
+    ),
+    (
+        "F228-XFTT-1921-1926",
+        "USSR excluding Far East, Transcaucasia, and Turkestan (1921-1926)",
+        build_f228_xftt_1921_1926,
+        "CShapes 365 (1921) minus TCAC-1921-1941, Far Eastern Oblast (9 GADM RUS ADM1), and "
+        "Turkestan (GADM UZB/TKM/KGZ/TJK + 4 S. KAZ ADM1) = ~15.96M km2 (issue #706 batch 4).",
+    ),
+    (
+        "MAR-W-1912-1925",
+        "Western Zone of French Morocco (Maroc occidental, 1912-1925)",
+        build_mar_w_1912_1925,
+        "CShapes 600 (1912) minus GADM 4.1 MAR.10_1 (Oriental) = ~297,880 km2 (issue #706 batch 4).",
+    ),
+    (
+        "MAR-E-1912-1925",
+        "Eastern Zone of French Morocco (Maroc oriental, 1912-1925)",
+        build_mar_e_1912_1925,
+        "CShapes 600 (1912) intersected with GADM 4.1 MAR.10_1 (Oriental) = ~52,396 km2 (issue #706 batch 4).",
+    ),
+    (
+        "EBL-1949-1990",
+        "East Berlin (Soviet Sector, 1949-1990)",
+        build_ebl_1949_1990,
+        "Berlin Senate ALKIS official Ortsteile WFS (45 Soviet-sector Ortsteile) clipped to GADM DEU.3_1 "
+        "(~405 vs 403-409 km2 official; issue #706 batch 4).",
+    ),
+    (
+        "NGA-LA-1954-1967",
+        "Federal Territory of Lagos (1954-1967)",
+        build_nga_la_1954_1967,
+        "geoBoundaries v6.0.0 NGA ADM2 land-only 4 Lagos core LGAs minus NGA-W-1939-1963 "
+        "(75.4 vs 70 km2 official, +7.7%; issue #706 batch 4).",
+    ),
+    (
+        "BCM-AB-1916-1961",
+        "Northern Cameroons: Adamawa and Bornu Divisions (1916-1961)",
+        build_bcm_ab_1916_1961,
+        "BCM-N-1916-1961 minus GADM 4.1 NGA.35.9_1 (Kurmi LGA, Benue Province trust strip) "
+        "(~41,416 vs 41,735 km2 official, -0.76%; issue #706 batch 4).",
+    ),
+    (
+        "WEH-1898-1930",
+        "British Weihaiwei (1898-1930)",
+        build_weh_1898_1930,
+        "1898 Convention of Peking 10-English-mile (16,093.44 m) buffer of Weihaiwei Bay clipped to "
+        "GADM 4.1 CHN Weihai ADM3 land (754 vs 738-746 km2 IIA stated, +1.1% to +2.2%; issue #706 batch 4).",
+    ),
+    (
+        "YEM-SHS-1913-1938",
+        "Sheikh Said Territory (Cheikh Saïd, 1913-1938)",
+        build_yem_shs_1913_1938,
+        "GADM 4.1 YEM ADM2 Dhubab District (YEM.21.11_1) enclosing Sheikh Said peninsula "
+        "(1,541 vs 1,622 km2 IIA stated, -5.0%; issue #706 batch 4).",
+    ),
+    (
+        "FIU-1920-1924",
+        "Free State of Fiume (1920-1924)",
+        build_fiu_1920_1924,
+        "GADM 4.1 HRV ADM2 Rijeka (HRV.13.34_1) clipped west of the Rječina (Fiumara) river boundary "
+        "(26.3 vs 28 km2 official Free State, -6.0%; issue #706 batch 4).",
     ),
 ]
 

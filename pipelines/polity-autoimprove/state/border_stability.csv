@@ -94,6 +94,7 @@ AZE-1991-2025,1991,2025,373,national,cshapes-2.0,86014,stable_where_covered,1,19
 AZE-SSR-1920-1991,1920,1991,373,national,cshapes-2.0,86014,no_reference,0,,0,,,,,,
 BBRN-1888-1963,1888,1963,,aggregate,constructed,202447,no_reference,0,,0,,,,,,
 BCM-1916-1961,1916,1961,472,colonial,cshapes-2.0,87491,stable_where_covered,1,1919-1960,1,87444,87444,,,0.995,0.05
+BCM-AB-1916-1961,1916,1961,,subnational,constructed,41437,no_reference,0,,0,,,,,,
 BCM-N-1916-1961,1916,1961,,subnational,constructed,45823,no_reference,0,,0,,,,,,
 BCM-S-1916-1961,1916,1961,,subnational,constructed,41675,no_reference,0,,0,,,,,,
 BDI-1922-1962,1922,1962,,subnational,cshapes-2.0,27176,no_reference,0,,0,,,,,,
@@ -392,6 +393,7 @@ DZA-1919-1962,1919,1962,615,national,cshapes-2.0,2318386,stable_confirmed,1,1919
 DZA-1962-2025,1962,2025,615,national,cshapes-2.0,2318386,stable_where_covered,1,1962-2019,0,2317513,2317513,,,0.999,0.04
 DZA-CVD-1902-1919,1902,1919,,subnational,none,,no_reference,0,,0,,,,,,
 DZA-TSD-1902-1957,1902,1957,,subnational,constructed,1787370,no_reference,0,,0,,,,,,
+EBL-1949-1990,1949,1990,,subnational,constructed,408,no_reference,0,,0,,,,,,
 ECU-1830-1942,1830,1942,130,national,cshapes-2.0,341715,stable_where_covered,1,1886-1941,0,341765,341765,,,0.998,-0.01
 ECU-1942-2025,1942,2025,130,national,cshapes-2.0,255241,stable_where_covered,1,1942-2019,0,255274,255274,,,0.997,-0.01
 ECU-W-1832-2025,1832,2025,,subnational,gadm-4.1-adm1,7909,no_reference,0,,0,,,,,,
@@ -500,6 +502,7 @@ F228-1920-1921,1920,1921,365,national,cshapes-2.0,21506190,no_reference,0,,0,,,,
 F228-1921-1940,1921,1940,365,national,cshapes-2.0,21552092,stable_confirmed,1,1921-1939,0,21552704,21552704,,,0.999,-0.0
 F228-1940-1945,1940,1945,365,national,cshapes-2.0,21828130,stable_confirmed,1,1940-1944,0,21828529,21828529,,,0.999,-0.0
 F228-1945-1991,1945,1991,365,national,cshapes-2.0,22065490,stable_confirmed,1,1945-1990,0,22065965,22065965,,,0.999,-0.0
+F228-XFTT-1921-1926,1921,1926,,subnational,constructed,16036144,no_reference,0,,0,,,,,,
 F237-1954-1975,1954,1975,,aggregate,cshapes-2.0,324094,no_reference,0,,0,,,,,,
 F248-1918-1919,1918,1919,345,national,cshapes-2.0,158054,no_reference,0,,0,,,,,,
 F248-1919-1920,1919,1920,345,national,cshapes-2.0,192002,no_reference,0,,0,,,,,,
@@ -514,6 +517,7 @@ F51-1945-1947,1945,1947,315,national,cshapes-2.0,111773,stable_confirmed,1,1945-
 F51-1947-1993,1947,1993,315,national,cshapes-2.0,127598,stable_confirmed,1,1947-1992,0,127680,127680,,,0.997,-0.06
 F77-1949-1990,1949,1990,265,national,cshapes-2.0,109254,stable_confirmed,1,1949-1989,0,109254,109254,,,1.0,0.0
 F78-1949-1990,1949,1990,260,national,cshapes-2.0,247663,stable_confirmed,1,1949-1989,0,247663,247663,,,1.0,-0.0
+FAOF-1960-1961,1960,1961,,aggregate,constructed,4623068,no_reference,0,,0,,,,,,
 FCC-1862-1887,1862,1887,,national,constructed,66039,no_reference,0,,0,,,,,,
 FCG-1906-1910,1906,1910,,colonial,constructed,2495130,no_reference,0,,0,,,,,,
 FCM-1916-1920,1916,1920,,colonial,cshapes-2.0,422964,no_reference,0,,0,,,,,,
@@ -526,6 +530,7 @@ FIN-1917-1920,1917,1920,375,national,constructed,377867,stable_confirmed,1,1917-
 FIN-1920-1940,1920,1940,375,national,cshapes-2.0,388750,stable_confirmed,1,1920-1939,0,388768,388768,,,0.998,-0.0
 FIN-1940-1944,1940,1944,375,national,constructed,346108,stable_confirmed,1,1940-1943,0,335249,335249,,,0.967,3.24
 FIN-1944-2025,1944,2025,375,national,cshapes-2.0,335207,stable_where_covered,1,1944-2019,0,335249,335249,,,0.998,-0.01
+FIU-1920-1924,1920,1924,,city-territory,constructed,27,no_reference,0,,0,,,,,,
 FJI-1800-2025,1800,2025,950,national,gadm-4.1-adm0,18644,stable_where_covered,1,1886-2019,1,18032,18032,,,0.86,3.39
 FLK-1833-2025,1833,2025,,colonial,gadm-4.1-adm0,12207,no_reference,0,,0,,,,,,
 FMS-1909-1946,1909,1946,,colonial,cshapes-2.0,71477,no_reference,0,,0,,,,,,
@@ -768,7 +773,10 @@ IND-1937-1947,1937,1947,750,national,constructed,4223001,stable_confirmed,1,1937
 IND-1947-1949,1947,1949,750,national,constructed,3041767,stable_confirmed,1,1947-1948,0,3046196,3046196,,,0.998,-0.15
 IND-1949-2025,1949,2025,750,national,cshapes-2.0,3151797,stable_where_covered,1,1949-2019,0,3152040,3152040,,,0.999,-0.01
 IND-AN-1868-2025,1868,2025,,subnational,gadm-4.1-adm1,7605,no_reference,0,,0,,,,,,
+IND-BRP-1886-1937,1886,1937,,subnational,constructed,3052925,no_reference,0,,0,,,,,,
+IND-BRP-1937-1947,1937,1947,,subnational,constructed,2386231,no_reference,0,,0,,,,,,
 IND-JK-1846-1947,1846,1947,,subnational,constructed,181962,no_reference,0,,0,,,,,,
+IND-PST-1886-1947,1886,1947,,subnational,constructed,1836950,no_reference,0,,0,,,,,,
 IND-SK-1890-2025,1890,2025,,subnational,gadm-4.1-adm1,7093,no_reference,0,,0,,,,,,
 IND-XFP-1949-1954,1949,1954,,subnational,constructed,3147558,no_reference,0,,0,,,,,,
 IND-XPT-1954-1961,1954,1961,,subnational,constructed,3148078,no_reference,0,,0,,,,,,
@@ -968,10 +976,12 @@ MAR-1956-1958,1956,1958,600,national,cshapes-2.0,374453,stable_confirmed,1,1956-
 MAR-1958-1975,1958,1975,600,national,cshapes-2.0,403106,stable_confirmed,1,1958-1974,0,403235,403235,,,0.998,-0.03
 MAR-1975-1979,1975,1979,600,national,cshapes-2.0,574398,stable_confirmed,1,1975-1978,0,574429,574429,,,0.998,-0.01
 MAR-1979-2025,1979,2025,600,national,cshapes-2.0,672283,stable_where_covered,1,1979-2019,0,672203,672203,,,0.998,0.01
+MAR-E-1912-1925,1912,1925,,subnational,constructed,52342,no_reference,0,,0,,,,,,
 MAR-FRZ-1956-1975,1956,1975,,subnational,constructed,350268,no_reference,0,,0,,,,,,
 MAR-IFN-1934-1969,1934,1969,,colonial,constructed,1611,no_reference,0,,0,,,,,,
 MAR-SPN-1956-1975,1956,1975,,subnational,constructed,23803,no_reference,0,,0,,,,,,
 MAR-TNG-1956-1975,1956,1975,,subnational,constructed,322,no_reference,0,,0,,,,,,
+MAR-W-1912-1925,1912,1925,,subnational,constructed,297913,no_reference,0,,0,,,,,,
 MAR-XESH-1975-2025,1975,2025,,subnational,constructed,402887,no_reference,0,,0,,,,,,
 MARSM-1912-1956,1912,1956,,aggregate,constructed,402755,no_reference,0,,0,,,,,,
 MARTUN-1911-1956,1911,1956,,aggregate,constructed,505738,no_reference,0,,0,,,,,,
@@ -1110,6 +1120,7 @@ NGA-1914-1960,1914,1960,475,national,cshapes-2.0,862491,stable_confirmed,1,1914-
 NGA-1960-1961,1960,1961,475,national,cshapes-2.0,862491,no_reference,0,,0,,,,,,
 NGA-1961-2025,1961,2025,475,national,cshapes-2.0,908470,stable_where_covered,1,1961-2019,0,908494,908494,,,0.999,-0.0
 NGA-E-1939-1967,1939,1967,,subnational,constructed,74357,no_reference,0,,0,,,,,,
+NGA-LA-1954-1967,1954,1967,,subnational,constructed,73,no_reference,0,,0,,,,,,
 NGA-N-1914-1961,1914,1961,,subnational,cshapes-2.0,660437,no_reference,0,,0,,,,,,
 NGA-S-1914-1967,1914,1967,,subnational,cshapes-2.0,202245,no_reference,0,,0,,,,,,
 NGA-W-1939-1963,1939,1963,,subnational,constructed,111995,no_reference,0,,0,,,,,,
@@ -1308,6 +1319,7 @@ SNI-1906-1914,1906,1914,,national,cshapes-2.0,202245,no_reference,0,,0,,,,,,
 SNW-1814-1905,1814,1905,380,national,cshapes-europe,765831,stable_where_covered,1,1886-1904,0,766623,766623,,,0.99,-0.1
 SOK-1804-1903,1804,1903,,national,paine-2024,644061,no_reference,0,,0,,,,,,
 SOM-1960-2025,1960,2025,520,national,cshapes-2.0,635882,stable_where_covered,1,1960-2019,0,636242,636242,,,0.998,-0.06
+SOM-IS-1960-1961,1960,1961,,subnational,constructed,464286,no_reference,0,,0,,,,,,
 SOM-SL-1960-1961,1960,1961,,subnational,cshapes-2.0,171627,no_reference,0,,0,,,,,,
 SOMBI-1908-1960,1908,1960,,aggregate,cshapes-2.0,635882,no_reference,0,,0,,,,,,
 SPM-1816-2025,1816,2025,,colonial,gadm-4.1-adm0,230,no_reference,0,,0,,,,,,
@@ -1494,6 +1506,7 @@ VUT-1800-2025,1800,2025,935,national,gadm-4.1-adm0,12181,no_reference,0,,0,,,,,,
 WAD-1800-1912,1800,1912,,national,paine-2024,362774,no_reference,0,,0,,,,,,
 WBK-1950-1967,1950,1967,6631,colonial,cshapes-2.0,5847,stable_confirmed,1,1950-1966,0,5871,5871,,,0.985,-0.41
 WBL-1949-1990,1949,1990,,city-territory,cshapes-2.0,,no_reference,0,,0,,,,,,
+WEH-1898-1930,1898,1930,,colonial,constructed,752,no_reference,0,,0,,,,,,
 WIF-1958-1962,1958,1962,,aggregate,constructed,20912,no_reference,0,,0,,,,,,
 WIN-1833-1960,1833,1960,,colonial,constructed,2121,no_reference,0,,0,,,,,,
 WKI-1899-2025,1899,2025,,territory,gadm-4.1-adm1,8,no_reference,0,,0,,,,,,
@@ -1505,6 +1518,7 @@ YEM-1990-2000,1990,2000,678,national,cshapes-2.0,423783,stable_confirmed,1,1990-
 YEM-1990-2025,1990,2025,678,national,cshapes-2.0,453595,changed,2,1990-2019,0,423691,453550,1.07,2000,0.933,7.06
 YEM-2000-2025,2000,2025,678,national,cshapes-2.0,453595,stable_where_covered,1,2000-2019,0,453550,453550,,,0.999,0.01
 YEM-PRM-1857-1967,1857,1967,,subnational,constructed,13,no_reference,0,,0,,,,,,
+YEM-SHS-1913-1938,1913,1938,,territory,constructed,1526,no_reference,0,,0,,,,,,
 YEM-SOC-1886-1967,1886,1967,,subnational,constructed,3808,no_reference,0,,0,,,,,,
 ZAF-1910-2025,1910,2025,560,national,cshapes-2.0,1220223,stable_where_covered,1,1910-2019,0,1220229,1220229,,,0.999,-0.0
 ZAF-CAP-1910-1994,1910,1994,,subnational,cshapes-2.0,716155,no_reference,0,,0,,,,,,

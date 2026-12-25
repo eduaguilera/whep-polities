@@ -169,7 +169,13 @@ done
 # TLS adm2 (Atauro / Kambing Island), MOZ adm1 (Nyassa Company, Mozambique Company, and directly
 # administered Colony of Mozambique), SEN adm1 (Dakar and Dependencies), MLT adm1 (Gozo), MUS adm1
 # (Rodrigues, Agalega, St Brandon), TWN adm2 (Penghu / Pescadores), and SYR adm1/adm2 (Alawite State).
-FETCH_ONLY=(MAR YEM OMN GRC MYS COD NGA GNQ SLV TLS MOZ SEN MLT MUS TWN SYR)
+#
+# Added 2026-12-25 (whep-normalize batch 4, issue 706): PAK adm2/adm3 (Bahawalpur, Khairpur,
+# Kalat, Makran, Malakand princely states completing British India's Princely States partition),
+# HRV adm2 (Rijeka west of the Rječina river for the Free State of Fiume), and RUS/KAZ/UZB/TKM/
+# KGZ/TJK adm0/adm1 (Far Eastern Oblast and Turkestan subtraction for USSR excl. Far East,
+# Transcaucasia, and Turkestan, F228-XFTT-1921-1926).
+FETCH_ONLY=(MAR YEM OMN GRC MYS COD NGA GNQ SLV TLS MOZ SEN MLT MUS TWN SYR PAK HRV RUS KAZ UZB TKM KGZ TJK)
 for iso in "${FETCH_ONLY[@]}"; do
   CFILE="$OUT_DIR/gadm41_${iso}.gpkg"
   if [ ! -f "$CFILE" ]; then
