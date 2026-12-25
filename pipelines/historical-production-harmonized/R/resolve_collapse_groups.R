@@ -64,7 +64,8 @@ COLLAPSE_KEY <- c(
 grid_verdict_rank <- c("fine", "mixed", "coarse_100", "coarse_1000")
 
 coarsest_grid <- function(x) {
-  if (all(is.na(x))) NA_real_ else max(x, na.rm = TRUE)
+  x <- x[is.finite(x)]
+  if (length(x) == 0L) NA_real_ else max(x)
 }
 
 coarsest_verdict <- function(x) {
@@ -73,11 +74,17 @@ coarsest_verdict <- function(x) {
 }
 
 .same_values <- function(v) {
-  (max(v) - min(v)) <= IDENTICAL_TOLERANCE * max(1, abs(max(v)))
+  if (length(v) == 0L || any(!is.finite(v))) {
+    return(FALSE)
+  }
+  (max(v) - min(v)) <= IDENTICAL_TOLERANCE * max(1, max(abs(v)))
 }
 
 # The rule one source's rows fall under, and which of its rows carries the value.
 .reduce_one_source <- function(v) {
+  if (length(v) == 0L || any(!is.finite(v))) {
+    return(list(rule = "ambiguous", pick = NA_integer_))
+  }
   if (length(v) == 1L) {
     return(list(rule = "single", pick = 1L))
   }
@@ -86,7 +93,7 @@ coarsest_verdict <- function(x) {
   }
   top <- which.max(v)
   if (length(v) >= 3L &&
-    abs(v[[top]] - (sum(v) - v[[top]])) <= TBP_TOLERANCE * abs(v[[top]])) {
+    abs(v[[top]] - sum(v[-top])) <= TBP_TOLERANCE * abs(v[[top]])) {
     return(list(rule = "total_beside_parts", pick = top))
   }
   list(rule = "ambiguous", pick = NA_integer_)
@@ -95,9 +102,21 @@ coarsest_verdict <- function(x) {
 # Survivors that cannot be one measurement: a ratio beyond CONTRADICTION_RATIO, or a zero beside
 # a non-zero (a ratio of infinity). Two zeros are identical and never reach here.
 .contradicts <- function(v) {
+  if (length(v) < 2L) {
+    return(FALSE)
+  }
+  if (any(!is.finite(v))) {
+    return(TRUE)
+  }
   lo <- min(v)
   hi <- max(v)
-  if (lo <= 0) {
+  if (lo < 0) {
+    if (hi >= 0) {
+      return(TRUE)
+    }
+    return(abs(lo) / abs(hi) > CONTRADICTION_RATIO)
+  }
+  if (lo == 0) {
     return(hi > 0)
   }
   hi / lo > CONTRADICTION_RATIO
@@ -105,7 +124,8 @@ coarsest_verdict <- function(x) {
 
 .source_rank <- function(source) {
   r <- match(source, PRECEDENCE)
-  ifelse(is.na(r), length(PRECEDENCE) + 1L, r)
+  r[is.na(r)] <- length(PRECEDENCE) + 1L
+  as.integer(r)
 }
 
 # Render a number so the tracked table diffs cleanly and Python re-reads it exactly.
@@ -113,21 +133,54 @@ coarsest_verdict <- function(x) {
   sprintf("%.15g", x)
 }
 
+.empty_resolutions_tbl <- function() {
+  tibble::tibble(
+    year = integer(),
+    polity_code = character(),
+    item_prod_code = character(),
+    item_prod_name = character(),
+    unit = character(),
+    n_candidates = integer(),
+    candidates = character(),
+    labels = character(),
+    raw_items = character(),
+    source_rules = character(),
+    resolution = character(),
+    published_source = character(),
+    published_value = character()
+  )
+}
+
 # `rows` carries COLLAPSE_KEY, `raw_source`, `value` and whatever provenance columns the build
 # keeps. Returns list(published = one row per key, resolutions = the tracked audit table).
 resolve_collapse_groups <- function(rows) {
-  rows <- rows |>
-    dplyr::mutate(
-      .row = dplyr::row_number(),
-      .rank = .source_rank(.data$raw_source)
-    ) |>
-    dplyr::arrange(.data$.rank, .data$raw_source, .data$.row)
+  required_cols <- c(COLLAPSE_KEY, "raw_source", "value")
+  missing_cols <- setdiff(required_cols, names(rows))
+  if (length(missing_cols) > 0L) {
+    stop(
+      "resolve_collapse_groups() is missing required columns: ",
+      paste(missing_cols, collapse = ", ")
+    )
+  }
+  if (any(is.na(rows$raw_source) | !nzchar(as.character(rows$raw_source)))) {
+    stop("resolve_collapse_groups() received missing or empty `raw_source`")
+  }
+  if (any(!is.finite(rows$value))) {
+    stop("resolve_collapse_groups() received non-finite or NA `value`")
+  }
 
   rows <- rows |>
-    dplyr::mutate(.key = dplyr::cur_group_id(), .by = dplyr::all_of(COLLAPSE_KEY))
-  n_by_key <- tabulate(rows$.key)
-  single <- rows[n_by_key[rows$.key] == 1L, , drop = FALSE]
-  multi <- rows[n_by_key[rows$.key] > 1L, , drop = FALSE]
+    dplyr::mutate(
+      .rcg_row = dplyr::row_number(),
+      .rcg_rank = .source_rank(.data$raw_source)
+    ) |>
+    dplyr::arrange(.data$.rcg_rank, .data$raw_source, .data$.rcg_row)
+
+  rows <- rows |>
+    dplyr::mutate(.rcg_key = dplyr::cur_group_id(), .by = dplyr::all_of(COLLAPSE_KEY))
+  n_by_key <- tabulate(rows$.rcg_key)
+  single <- rows[n_by_key[rows$.rcg_key] == 1L, , drop = FALSE]
+  multi <- rows[n_by_key[rows$.rcg_key] > 1L, , drop = FALSE]
 
   picked <- integer(0)
   # PRECISION (issue 446): a published row carries the grid of the row it was chosen from; where
@@ -136,7 +189,7 @@ resolve_collapse_groups <- function(rows) {
   has_grid <- all(c("value_grid", "source_grid_verdict") %in% names(rows))
   grid_override <- list()
   audit <- vector("list", 0L)
-  for (part in split(seq_len(nrow(multi)), multi$.key)) {
+  for (part in split(seq_len(nrow(multi)), multi$.rcg_key)) {
     g <- multi[part, , drop = FALSE]
     by_src <- split(seq_len(nrow(g)), factor(g$raw_source, levels = unique(g$raw_source)))
     rules <- character(0)
@@ -183,11 +236,18 @@ resolve_collapse_groups <- function(rows) {
       # and not listed, or the table would be 2,500 rows of agreement burying the decisions.
       next
     }
+    item_prod_name <- if ("item_prod" %in% names(g)) {
+      as.character(g$item_prod[[1L]])
+    } else {
+      NA_character_
+    }
+    raw_countries <- if ("raw_country" %in% names(g)) g$raw_country else character(0)
+    raw_items_vec <- if ("raw_item" %in% names(g)) g$raw_item else character(0)
     audit[[length(audit) + 1L]] <- tibble::tibble(
       year = g$year[[1L]],
       polity_code = g$polity_code[[1L]],
       item_prod_code = .fmt_value(g$item_prod_code[[1L]]),
-      item_prod_name = g$item_prod[[1L]],
+      item_prod_name = item_prod_name,
       unit = g$unit[[1L]],
       n_candidates = nrow(g),
       candidates = paste(
@@ -198,8 +258,8 @@ resolve_collapse_groups <- function(rows) {
         ),
         collapse = "|"
       ),
-      labels = paste(sort(unique(g$raw_country)), collapse = " | "),
-      raw_items = paste(sort(unique(g$raw_item)), collapse = " | "),
+      labels = paste(sort(unique(raw_countries)), collapse = " | "),
+      raw_items = paste(sort(unique(raw_items_vec)), collapse = " | "),
       source_rules = paste0(names(rules), "=", rules, collapse = "|"),
       resolution = resolution,
       published_source = if (is.na(chosen)) "" else multi$raw_source[[chosen]],
@@ -214,12 +274,13 @@ resolve_collapse_groups <- function(rows) {
     }
   }
   published <- dplyr::bind_rows(single, multi[picked, , drop = FALSE]) |>
-    dplyr::arrange(.data$.row) |>
-    dplyr::select(-dplyr::all_of(c(".row", ".rank", ".key")))
-  resolutions <- dplyr::bind_rows(audit)
-  if (nrow(resolutions)) {
-    resolutions <- resolutions |>
+    dplyr::arrange(.data$.rcg_row) |>
+    dplyr::select(-dplyr::all_of(c(".rcg_row", ".rcg_rank", ".rcg_key")))
+  resolutions <- if (length(audit) > 0L) {
+    dplyr::bind_rows(audit) |>
       dplyr::arrange(.data$polity_code, .data$item_prod_code, .data$unit, .data$year)
+  } else {
+    .empty_resolutions_tbl()
   }
   list(published = published, resolutions = resolutions)
 }
