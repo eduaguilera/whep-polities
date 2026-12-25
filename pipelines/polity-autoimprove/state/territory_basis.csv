@@ -15,7 +15,7 @@ AIA-1800-2025,Anguilla,1800,2025,gadm-4.1-adm0,,estimate,True,assumed_constant,T
 ALB-1913-2025,Albania (1913-2025),1913,2025,cshapes-2.0,1913.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.11,single 1913 polygon held across a 112y span (1913-2025); borders may have changed,534
 ALK-1867-1959,Territory of Alaska,1867,1959,gadm-4.1-adm1,2020.0,assigned,True,back_projected,True,True,no_reference,,polygon vintage 2020 is AFTER the period ends (1959) — later/modern border applied back,39
 AMI-1946-1953,Amami Islands (US-administered),1946,1953,none,,unassigned,True,unassigned,True,False,no_reference,,no polygon (honest gap; never a false territory),0
-AND-1800-2025,Andorra,1800,2025,cshapes-europe,1816.0,assigned,True,assumed_constant,True,False,no_reference,,single 1816 polygon held across a 225y span (1800-2025); borders may have changed,4
+AND-1800-2025,Andorra,1800,2025,eurostat-gisco-countries,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,4
 ANG-1800-1890,Angola (to 1890),1800,1890,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,no_reference,,single 1886 polygon held across a 90y span (1800-1890); borders may have changed,0
 ANG-1890-1891,Angola (1890-1891),1890,1891,cshapes-2.0,1890.0,assigned,True,measured,False,False,no_reference,,vintage 1890 faithful to period 1890-1891,0
 ANG-1891-1905,Angola (1891-1905),1891,1905,cshapes-2.0,1891.0,assigned,True,measured,False,False,no_reference,,vintage 1891 faithful to period 1891-1905,6
@@ -73,7 +73,7 @@ ATGKNA-1937-1960,Antigua and Saint Kitts-Nevis (combined reporting unit),1937,19
 AUH-1800-1859,Austrian Empire (to 1859),1800,1859,constructed,,assigned,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 AUH-1859-1866,Austrian Empire (1859-1866),1859,1866,cliopatria,1860.0,assigned,True,measured,False,False,no_reference,,vintage 1860 faithful to period 1859-1866,0
 AUH-1866-1908,Austria-Hungary (1866-1908),1866,1908,cliopatria,1880.0,assigned,True,assumed_constant,True,False,stable_where_covered,8.54,single 1880 polygon held across a 42y span (1866-1908); borders may have changed,0
-AUH-1908-1918,Austria-Hungary (1908-1918),1908,1918,cshapes-2.0,1908.0,assigned,True,measured,False,False,stable_confirmed,-0.0,vintage 1908 faithful to period 1908-1918,14
+AUH-1908-1918,Austria-Hungary (1908-1918),1908,1918,constructed,1908.0,assigned,True,measured,False,False,stable_confirmed,-0.0,vintage 1908 faithful to period 1908-1918,14
 AUS-1800-1901,Australian Colonies (to 1901),1800,1901,cshapes-2.0,1901.0,proxy,True,assumed_constant,True,True,no_reference,,single 1901 polygon held across a 101y span (1800-1901); borders may have changed,715
 AUS-1901-2025,Australia,1901,2025,cshapes-2.0,1927.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.01,single 1927 polygon held across a 124y span (1901-2025); borders may have changed,2394
 AUS-ACT-1911-2025,Australian Capital Territory (state of Australia),1911,2025,gadm-4.1-adm1,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -87,8 +87,8 @@ AUS-WA-1901-2025,Western Australia (state of Australia),1901,2025,gadm-4.1-adm1,
 AUS-XVIC-1901-2025,Australia excluding Victoria,1901,2025,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 AUSA-1836-1901,South Australia (to 1900),1836,1901,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,no_reference,,single 1886 polygon held across a 65y span (1836-1901); borders may have changed,195
 AUT-1800-1918,Austria (Cisleithania),1800,1918,histogis-1860-habsburg,,assigned,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,1168
-AUT-1918-1919,Austria (1918-1919),1918,1919,cshapes-2.0,1918.0,assigned,True,measured,False,False,no_reference,,vintage 1918 faithful to period 1918-1919,35
-AUT-1919-2025,Austria,1919,2025,cshapes-2.0,1919.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.08,single 1919 polygon held across a 106y span (1919-2025); borders may have changed,2115
+AUT-1918-1919,Austria (1918-1919),1918,1919,constructed,1918.0,assigned,True,measured,False,False,no_reference,,vintage 1918 faithful to period 1918-1919,35
+AUT-1919-2025,Austria,1919,2025,constructed,1919.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.08,single 1919 polygon held across a 106y span (1919-2025); borders may have changed,2115
 AUWA-1829-1901,Western Australia (to 1900),1829,1901,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,no_reference,,single 1886 polygon held across a 72y span (1829-1901); borders may have changed,195
 AZE-1991-2025,Azerbaijan,1991,2025,cshapes-2.0,1991.0,assigned,False,assumed_constant,True,False,stable_where_covered,0.07,single 1991 polygon held across a 34y span (1991-2025); borders may have changed,0
 AZE-SSR-1920-1991,Azerbaijan SSR,1920,1991,cshapes-2.0,1991.0,proxy,True,assumed_constant,True,False,no_reference,,single 1991 polygon held across a 71y span (1920-1991); borders may have changed,27
@@ -116,7 +116,7 @@ BGA-1800-1894,Kingdom of Buganda,1800,1894,paine-2024,,assigned,True,assumed_con
 BGD-1947-1971,East Pakistan (1947-1971),1947,1971,cshapes-2.0,1971.0,assigned,True,measured,False,False,no_reference,,vintage 1971 faithful to period 1947-1971,8
 BGD-1971-2025,Bangladesh,1971,2025,cshapes-2.0,1971.0,assigned,False,assumed_constant,True,False,stable_where_covered,-0.0,single 1971 polygon held across a 54y span (1971-2025); borders may have changed,0
 BGR-1878-1885,Principality of Bulgaria (1878-1885),1878,1885,cshapes-europe,1879.0,assigned,True,measured,False,False,no_reference,,vintage 1879 faithful to period 1878-1885,0
-BGR-1885-1913,Bulgaria (1885-1913),1885,1913,cshapes-europe,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.02,single 1886 polygon held across a 28y span (1885-1913); borders may have changed,497
+BGR-1885-1913,Bulgaria (1885-1913),1885,1913,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.07,single 1886 polygon held across a 28y span (1885-1913); borders may have changed,497
 BGR-1913-1918,Bulgaria (1913-1918),1913,1918,cshapes-2.0,1913.0,assigned,True,measured,False,False,stable_confirmed,-0.06,vintage 1913 faithful to period 1913-1918,228
 BGR-1918-1919,Bulgaria (1918-1919),1918,1919,cshapes-2.0,1918.0,assigned,True,measured,False,False,no_reference,,vintage 1918 faithful to period 1918-1919,46
 BGR-1919-1940,Bulgaria (1919-1940),1919,1940,cshapes-2.0,1919.0,assigned,True,measured,False,False,stable_confirmed,-0.07,vintage 1919 faithful to period 1919-1940,1282
@@ -227,7 +227,7 @@ CAY-1800-1886,Kingdom of Cayor,1800,1886,paine-2024,,assigned,True,assumed_const
 CCK-1857-2025,Cocos (Keeling) Islands,1857,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 CCKCXR-1888-1958,Cocos (Keeling) Islands and Christmas Island (combined reporting unit),1888,1958,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 CEM-1800-2025,Ceuta and Melilla,1800,2025,gadm-4.1-adm1,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,2
-CHE-1800-2025,Switzerland,1800,2025,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.06,single 1886 polygon held across a 225y span (1800-2025); borders may have changed,3132
+CHE-1800-2025,Switzerland,1800,2025,constructed,1886.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.08,single 1886 polygon held across a 225y span (1800-2025); borders may have changed,3132
 CHI-1800-2025,Channel Islands (Bailiwicks of Jersey and Guernsey),1800,2025,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,6
 CHL-1810-1884,Chile (to 1884),1810,1884,constructed,,proxy,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,168
 CHL-1884-1899,Chile (1884-1899),1884,1899,cshapes-2.0,1886.0,assigned,True,measured,False,False,stable_where_covered,-0.15,vintage 1886 faithful to period 1884-1899,105
@@ -364,7 +364,7 @@ CZE-CL-1945-1993,"Czech lands (Bohemia, Moravia and Silesia within Czechoslovaki
 CZN-1903-1979,Panama Canal Zone (US-administered),1903,1979,constructed,,proxy,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,7
 DEU-1800-1866,Prussia (to 1866),1800,1866,cshapes-europe,1851.0,assigned,True,assumed_constant,True,True,no_reference,,single 1851 polygon held across a 66y span (1800-1866); borders may have changed,131
 DEU-1866-1871,North German Confederation (1866-1871),1866,1871,cshapes-europe,1867.0,assigned,True,measured,False,False,no_reference,,vintage 1867 faithful to period 1866-1871,42
-DEU-1871-1919,German Empire (1871-1919),1871,1919,cshapes-europe,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.01,single 1886 polygon held across a 48y span (1871-1919); borders may have changed,882
+DEU-1871-1919,German Empire (1871-1919),1871,1919,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.01,single 1886 polygon held across a 48y span (1871-1919); borders may have changed,882
 DEU-1919-1920,Germany (1919-1920),1919,1920,cshapes-2.0,1919.0,assigned,True,measured,False,False,no_reference,,vintage 1919 faithful to period 1919-1920,32
 DEU-1920-1938,Germany (1920-1938),1920,1938,cshapes-2.0,1920.0,assigned,True,measured,False,True,no_reference,,vintage 1920 faithful to period 1920-1938; footnote coverage caveat (FAO/IIA yearbook),798
 DEU-1938-1945,Germany (1938-1945),1938,1945,cshapes-2.0,1938.0,assigned,True,measured,False,False,no_reference,,vintage 1938 faithful to period 1938-1945,311
@@ -381,7 +381,7 @@ DMA-1800-2025,Dominica,1800,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,T
 DMG-1800-1899,Sultanate of Damagaram,1800,1899,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 DMO-1800-1860,Duchy Modena,1800,1860,cliopatria,1815.0,assigned,True,assumed_constant,True,False,no_reference,,single 1815 polygon held across a 60y span (1800-1860); borders may have changed,0
 DNK-1800-1864,Denmark (with Schleswig-Holstein),1800,1864,cshapes-europe,1816.0,assigned,True,assumed_constant,True,True,no_reference,,single 1816 polygon held across a 64y span (1800-1864); borders may have changed,11
-DNK-1864-1920,Denmark (to 1920),1864,1920,cshapes-europe,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.21,single 1886 polygon held across a 56y span (1864-1920); borders may have changed,775
+DNK-1864-1920,Denmark (to 1920),1864,1920,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.02,single 1886 polygon held across a 56y span (1864-1920); borders may have changed,775
 DNK-1920-2025,Denmark,1920,2025,cshapes-2.0,1920.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.02,single 1920 polygon held across a 105y span (1920-2025); borders may have changed,1319
 DNZ-1920-1939,Free City of Danzig,1920,1939,cshapes-2.0,1930.0,assigned,True,measured,False,False,no_reference,,vintage 1930 faithful to period 1920-1939,0
 DOM-1800-2025,Dominican Republic,1800,2025,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,stable_where_covered,0.04,single 1886 polygon held across a 225y span (1800-2025); borders may have changed,1097
@@ -434,7 +434,7 @@ ESP-15-1833-2025,A Coruña (province of Spain),1833,2025,mapspain-ign,,assigned,
 ESP-16-1833-2025,Cuenca (province of Spain),1833,2025,mapspain-ign,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 ESP-17-1833-2025,Girona (province of Spain),1833,2025,mapspain-ign,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 ESP-18-1833-2025,Granada (province of Spain),1833,2025,mapspain-ign,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
-ESP-1800-2025,Spain,1800,2025,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,stable_where_covered,0.0,single 1886 polygon held across a 225y span (1800-2025); borders may have changed,13360
+ESP-1800-2025,Spain,1800,2025,constructed,1886.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.0,single 1886 polygon held across a 225y span (1800-2025); borders may have changed,13360
 ESP-19-1833-2025,Guadalajara (province of Spain),1833,2025,mapspain-ign,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 ESP-20-1833-2025,Gipuzkoa (province of Spain),1833,2025,mapspain-ign,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 ESP-21-1833-2025,Huelva (province of Spain),1833,2025,mapspain-ign,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -558,9 +558,9 @@ FRA-18-1800-2025,Cher,1800,2025,gadm-4.1-adm2,,assigned,True,assumed_constant,Tr
 FRA-1800-1860,"France (before Savoy and Nice, to 1860)",1800,1860,cshapes-europe,1816.0,assigned,True,assumed_constant,True,True,no_reference,,single 1816 polygon held across a 60y span (1800-1860); borders may have changed,147
 FRA-1800-1919,France (to 1919),1800,1919,cshapes-europe,1816.0,assigned,True,assumed_constant,True,False,stable_where_covered,0.32,single 1816 polygon held across a 119y span (1800-1919); borders may have changed,0
 FRA-1860-1871,"France (with Savoy, Nice and Alsace-Lorraine, 1860-1871)",1860,1871,cshapes-europe,1861.0,assigned,True,measured,False,False,no_reference,,vintage 1861 faithful to period 1860-1871,166
-FRA-1871-1919,"France (without Alsace-Lorraine, 1871-1919)",1871,1919,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.0,single 1886 polygon held across a 48y span (1871-1919); borders may have changed,2358
+FRA-1871-1919,"France (without Alsace-Lorraine, 1871-1919)",1871,1919,constructed,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.0,single 1886 polygon held across a 48y span (1871-1919); borders may have changed,2358
 FRA-19-1800-2025,Corrèze (département of France),1800,2025,gadm-4.1-adm2,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
-FRA-1919-2025,France,1919,2025,cshapes-2.0,1919.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.0,single 1919 polygon held across a 106y span (1919-2025); borders may have changed; footnote coverage caveat (FAO/IIA yearbook),4092
+FRA-1919-2025,France,1919,2025,constructed,1919.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.0,single 1919 polygon held across a 106y span (1919-2025); borders may have changed; footnote coverage caveat (FAO/IIA yearbook),4092
 FRA-20R-1800-2025,Corsica (whole island),1800,2025,gadm-4.1-adm1,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 FRA-21-1800-2025,Côte-d'Or,1800,2025,gadm-4.1-adm2,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 FRA-22-1800-2025,Côtes-d'Armor,1800,2025,gadm-4.1-adm2,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -694,7 +694,7 @@ GNQ-RMU-1886-1968,Rio Muni (Continental Spanish Guinea),1886,1968,constructed,,a
 GOB-1800-1808,Kingdom of Gobir,1800,1808,paine-2024,,assigned,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 GRC-1830-1881,Greece (1830–1881),1830,1881,cliopatria,1830.0,assigned,True,assumed_constant,True,True,no_reference,,single 1830 polygon held across a 51y span (1830-1881); borders may have changed,5
 GRC-1830-1913,Greece (to 1913),1830,1913,cshapes-europe,1835.0,assigned,True,assumed_constant,True,False,stable_where_covered,-27.42,single 1835 polygon held across a 83y span (1830-1913); borders may have changed,0
-GRC-1881-1913,Greece (1881–1913),1881,1913,cshapes-europe,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.22,single 1886 polygon held across a 32y span (1881-1913); borders may have changed,60
+GRC-1881-1913,Greece (1881–1913),1881,1913,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.06,single 1886 polygon held across a 32y span (1881-1913); borders may have changed,60
 GRC-1913-1919,Greece (1913-1919),1913,1919,constructed,,assigned,True,assumed_constant,False,False,stable_confirmed,-1.99,"polygon present but no recorded vintage year; border VERIFIED STABLE across the whole span against CShapes (area agrees within 1.99%), so the single polygon is not an assumption",170
 GRC-1919-1947,Greece (1919-1947),1919,1947,constructed,,assigned,True,assumed_constant,False,False,stable_confirmed,-1.85,"polygon present but no recorded vintage year; border VERIFIED STABLE across the whole span against CShapes (area agrees within 1.85%), so the single polygon is not an assumption",1226
 GRC-1919-2025,Greece,1919,2025,cshapes-2.0,1919.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.06,single 1919 polygon held across a 106y span (1919-2025); borders may have changed; footnote coverage caveat (FAO/IIA yearbook),0
@@ -1047,7 +1047,7 @@ MMR-1852-1885,Upper Burma (1852-1885),1852,1885,cliopatria,1859.0,assigned,True,
 MMR-1885-2025,Myanmar,1885,2025,cshapes-2.0,1967.0,polygon_vintage_drift,True,assumed_constant,True,True,no_reference,,single 1967 polygon held across a 140y span (1885-2025); borders may have changed,528
 MMR-LWR-1852-1885,British Lower Burma (1852-1885),1852,1885,constructed,,proxy,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,24
 MMR-LWR-1885-1890,Lower Burma (1885-1890),1885,1890,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,5
-MNE-1878-1913,Montenegro (to 1913),1878,1913,cshapes-europe,1886.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.06,single 1886 polygon held across a 35y span (1878-1913); borders may have changed,0
+MNE-1878-1913,Montenegro (to 1913),1878,1913,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.09,single 1886 polygon held across a 35y span (1878-1913); borders may have changed,0
 MNE-1913-1915,Montenegro (1913-1915),1913,1915,cshapes-2.0,1886.0,assigned,True,back_projected,True,False,stable_confirmed,-37.5,polygon vintage 1886 is BEFORE the period starts (1913),0
 MNE-1913-1918,Montenegro (1913-1918),1913,1918,cshapes-2.0,1915.0,assigned,True,measured,False,False,stable_confirmed,0.09,vintage 1915 faithful to period 1913-1918,0
 MNE-2006-2025,Montenegro,2006,2025,cshapes-2.0,2006.0,assigned,False,measured,False,False,stable_where_covered,-0.0,vintage 2006 faithful to period 2006-2025,0
@@ -1248,7 +1248,7 @@ RNAM-1850-2021,North America Other,1850,2021,reporting-areas,,unassigned,True,un
 RNAM-1850-2025,North America Other,1850,2025,reporting-areas,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 ROCE-1850-2021,Oceania Other,1850,2021,reporting-areas,,unassigned,True,unassigned,True,False,no_reference,,no polygon (honest gap; never a false territory),0
 ROCE-1850-2025,Oceania Other,1850,2025,reporting-areas,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
-ROU-1859-1913,Romania (to 1913),1859,1913,cshapes-europe,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.04,single 1886 polygon held across a 54y span (1859-1913); borders may have changed,675
+ROU-1859-1913,Romania (to 1913),1859,1913,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.02,single 1886 polygon held across a 54y span (1859-1913); borders may have changed,675
 ROU-1913-1918,Romania (1913-1918),1913,1918,cshapes-2.0,1913.0,assigned,True,measured,False,False,stable_confirmed,0.01,vintage 1913 faithful to period 1913-1918,129
 ROU-1918-1919,Romania (1918-1919),1918,1919,cshapes-2.0,1921.0,assigned,True,back_projected,True,True,no_reference,,polygon vintage 1921 is AFTER the period ends (1919) — later/modern border applied back,31
 ROU-1919-1920,Romania (1919-1920),1919,1920,cshapes-2.0,1919.0,assigned,True,measured,False,False,no_reference,,vintage 1919 faithful to period 1919-1920,39
@@ -1291,8 +1291,8 @@ SER-1816-1833,Principality of Serbia (1816-1833),1816,1833,none,,unassigned,Fals
 SER-1816-1913,Serbia (1816-1913),1816,1913,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,no_reference,,single 1886 polygon held across a 97y span (1816-1913); borders may have changed,0
 SER-1833-1878,Principality of Serbia (1833-1878),1833,1878,cliopatria,1860.0,proxy,True,assumed_constant,True,False,no_reference,,single 1860 polygon held across a 45y span (1833-1878); borders may have changed,0
 SER-1878-1913,Kingdom of Serbia (1878-1913),1878,1913,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,True,no_reference,,single 1886 polygon held across a 35y span (1878-1913); borders may have changed,369
-SER-1913-1918,Serbia (1913-1918),1913,1918,cshapes-europe,1915.0,assigned,True,measured,False,False,no_reference,,vintage 1915 faithful to period 1913-1918,3
-SER-1918-1945,Serbia within Yugoslavia (1918-1945),1918,1945,cshapes-europe,1915.0,proxy,True,back_projected,True,False,no_reference,,polygon vintage 1915 is BEFORE the period starts (1918),0
+SER-1913-1918,Serbia (1913-1918),1913,1918,cshapes-2.0,1916.0,assigned,True,measured,False,False,no_reference,,vintage 1916 faithful to period 1913-1918,3
+SER-1918-1945,Serbia within Yugoslavia (1918-1945),1918,1945,cshapes-2.0,1916.0,proxy,True,back_projected,True,False,no_reference,,polygon vintage 1916 is BEFORE the period starts (1918),0
 SER-1945-2006,Serbia within Yugoslavia (1945-2006),1945,2006,cshapes-2.0,2007.0,assigned,True,back_projected,True,False,no_reference,,polygon vintage 2007 is AFTER the period ends (2006) — later/modern border applied back,0
 SER-2006-2008,Serbia (2006-2008),2006,2008,cshapes-2.0,1992.0,assigned,False,back_projected,True,False,no_reference,,polygon vintage 1992 is BEFORE the period starts (2006),0
 SGP-1824-1946,Singapore (Straits Settlements),1824,1946,cshapes-2.0,1953.0,proxy,True,back_projected,True,False,no_reference,,polygon vintage 1953 is AFTER the period ends (1946) — later/modern border applied back,0
@@ -1321,7 +1321,7 @@ SMR-1800-2025,San Marino,1800,2025,gadm-4.1-adm0,,proxy,True,assumed_constant,Tr
 SNE-1800-1887,Kingdom of Sine,1800,1887,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SNI-1899-1906,Southern Nigeria (1899-1906),1899,1906,cshapes-2.0,1899.0,assigned,True,measured,False,False,no_reference,,vintage 1899 faithful to period 1899-1906,0
 SNI-1906-1914,Southern Nigeria (1906-1914),1906,1914,cshapes-2.0,1906.0,assigned,True,measured,False,False,no_reference,,vintage 1906 faithful to period 1906-1914,0
-SNW-1814-1905,"Sweden-Norway (Union, 1814-1905)",1814,1905,cshapes-europe,1816.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.1,single 1816 polygon held across a 91y span (1814-1905); borders may have changed,0
+SNW-1814-1905,"Sweden-Norway (Union, 1814-1905)",1814,1905,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.07,single 1886 polygon held across a 91y span (1814-1905); borders may have changed,0
 SOK-1804-1903,Sokoto Caliphate,1804,1903,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SOM-1960-2025,Somalia,1960,2025,cshapes-2.0,1960.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.06,single 1960 polygon held across a 65y span (1960-2025); borders may have changed,4
 SOM-IS-1960-1961,"Former Italian Somaliland (Southern Region of Somalia, 1960)",1960,1961,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
@@ -1351,7 +1351,7 @@ SWA-1884-1912,Spanish West Africa (to 1912),1884,1912,cshapes-2.0,1886.0,assigne
 SWA-1912-1958,Spanish West Africa (1912-1958),1912,1958,cshapes-2.0,1912.0,assigned,True,assumed_constant,True,False,no_reference,,single 1912 polygon held across a 46y span (1912-1958); borders may have changed,5
 SWE-1800-1809,Sweden (with Finland to 1809),1800,1809,gadm-4.1-adm0,,proxy,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SWE-1809-1814,Sweden (1809-1814),1809,1814,gadm-4.1-adm0,,proxy,False,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
-SWE-1814-1905,Sweden (1814-1905),1814,1905,gadm-4.1-adm0,,proxy,True,assumed_constant,True,True,stable_where_covered,-41.39,polygon present but no recorded vintage year,821
+SWE-1814-1905,Sweden (1814-1905),1814,1905,cshapes-2.0,1906.0,proxy,True,back_projected,True,True,stable_where_covered,-41.83,polygon vintage 1906 is AFTER the period ends (1905) — later/modern border applied back,821
 SWE-1905-2025,Sweden,1905,2025,cshapes-2.0,1905.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.02,single 1905 polygon held across a 120y span (1905-2025); borders may have changed,1906
 SWK-1800-1894,Swazi Kingdom,1800,1894,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SWZ-1894-2025,Eswatini,1894,2025,cshapes-2.0,1902.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.04,single 1902 polygon held across a 131y span (1894-2025); borders may have changed,155

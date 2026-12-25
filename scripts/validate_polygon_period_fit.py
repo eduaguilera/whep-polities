@@ -107,6 +107,13 @@ BASELINE = frozenset({
     # both in span, so signal A no longer fires and "B:ITA-1861-1866 / ITA-1866-1870" and
     # "B:ITA-1866-1870 / ITA-1870-1919" below are gone with them.
     "A:ROU-1918-1919",
+    # A:SWE-1814-1905 added 2026-12-25 (issue 143). CShapes 380's in-span step (1886-1905,
+    # 766,623 km2) is the combined Sweden-Norway union (`SNW-1814-1905`), whereas this row
+    # carries Sweden proper (unchanged 1814-1905 borders per swe-1814-1905.md). Binding the
+    # post-dissolution 1905-2019 Sweden step (`fyr=1906`, 445,979 km2) matches SWE-1905-2025
+    # and NOR-1800-2025 on CShapes 2.0, eliminating 1,092 km2 of GADM-vs-CShapes border slivers
+    # and making the SNW-1814-1905 partition exact to 1.0000x.
+    "A:SWE-1814-1905",
     "A:TUR-1800-1913",
     # --- cleared (signal A), issue 123 ---
     # The Congo four, SWA-1912-1958 and TCD-1912-1919 left this list on 2026-08-12 without leaving a

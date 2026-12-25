@@ -20,8 +20,9 @@ Registered to resolve issue #570 small-territory polygon overstatements where `c
 ## What it adds
 
 - Single-file global dataset registered as `eurostat-gisco-countries` in `scripts/sources.yaml`, keyed by `ISO3_CODE`, fetched by `scripts/sources/eurostat-gisco-countries/fetch.sh`.
-- Polities updated to `eurostat-gisco-countries` in issue #570:
-  - `LIE-1800-2025` (Liechtenstein, `ISO3_CODE = LIE`): 160.09 km² raw, 161.04 km² shipped vs 160 km² stated (160.5 km² official; +0.65% / +0.33%), also cutting neighbor overlap with `AUT-1919-2025` + `CHE-1800-2025` from 15.61 km² to 9.78 km².
+- Polities updated to `eurostat-gisco-countries` in issues #570 and #143:
+  - `AND-1800-2025` (Andorra, `ISO3_CODE = AND`): 466.12 km² raw, 460.75 km² shipped vs 468 km² official (467.63 km², -0.32% raw / -1.47% shipped; replaces coarse 13-vertex `cshapes-europe/232` at 498.17 km², +6.53%, issue #143).
+  - `LIE-1800-2025` (Liechtenstein, `ISO3_CODE = LIE`): 160.09 km² raw, 161.04 km² shipped vs 160 km² stated (160.5 km² official; +0.65% / +0.33%), also cutting neighbor overlap with `AUT-1919-2025` + `CHE-1800-2025` from 15.61 km² to 9.78 km² (and to 0.00 km² via neighbor carving in issue #143).
   - `VGB-1800-2025` (British Virgin Islands, `ISO3_CODE = VGB`): 153.85 km² raw, 153.75 km² shipped vs 153 km² stated (151–153 km² official; +0.49% / +1.82%).
   - `SYC-1903-2025` (Seychelles, `ISO3_CODE = SYC`): 463.45 km² raw, 463.05 km² shipped vs 455 km² stated (455–459 km² official; +1.77% / +0.88%).
   - `NRU-1888-2025` (Nauru, `ISO3_CODE = NRU`): 20.94 km² raw, 20.93 km² shipped vs 21 km² stated (-0.33%).

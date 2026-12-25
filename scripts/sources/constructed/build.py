@@ -39,6 +39,9 @@ GADM41_ADM1 = REPO_ROOT / "data/geodata/gadm-4.1/gadm41_adm1.gpkg"
 GADM41_ADM0 = REPO_ROOT / "data/geodata/gadm-4.1/gadm41_adm0.gpkg"
 # Built for a short explicit country list only -- see ADM2_COUNTRIES in the fetch script.
 GADM41_ADM2 = REPO_ROOT / "data/geodata/gadm-4.1/gadm41_adm2.gpkg"
+EUROSTAT_GISCO_COUNTRIES = (
+    REPO_ROOT / "data/geodata/eurostat-gisco-countries/countries_2024.geojson"
+)
 CLIOPATRIA = REPO_ROOT / "data/geodata/cliopatria/cliopatria_polities_only.geojson"
 CROWNLANDS = (
     REPO_ROOT
@@ -407,72 +410,38 @@ def _union(*geoms: ogr.Geometry) -> ogr.Geometry:
     return acc
 
 
-def build_fid_1887_1954() -> ogr.Geometry:
-    """French Indochina 1887-1954 = Cliopatria's "French Indochina" at 1920, with the parts
-    outside mainland Indochina removed.
-
-    The attached Cliopatria polygon CONTAINED NEW CALEDONIA, REUNION AND KERGUELEN -- 15 parts
-    spanning 55.1E to 168.0E and 49.8S to 39.6N, so a containment test put Noumea, Saint-Denis
-    and Port-aux-Francais inside French Indochina. All 35 steps of that feature carry them, so
-    no choice of polygon_feature_year fixes it; the feature is a record of French possessions
-    east of Africa rather than of Indochina.
-
-    Two things this recipe fixes at once:
-
-      * 11 parts totalling 36,992 km2 are dropped: New Caledonia 20,278, Kerguelen 8,939,
-        Reunion 3,513, the Loyalty Islands ~2,700, and 681 km2 near Tianjin (39.4N) which is
-        the French concession there. Guangzhouwan (110.4E, 21.2N) is INSIDE the envelope and
-        deliberately kept -- it was leased to France and administered from Indochina.
-      * The result is VALID, but not for free. The raw feature fails is_valid in Cliopatria's
-        own GeoJSON, and clipping does not cure it: two KEPT parts abut along a line, which a
-        multipolygon may not do. They are unioned, which preserves area exactly, where
-        make_valid would have dropped a 56.7 km2 part. See the assertion in the body.
-
-    1920 rather than the 1900 the page previously declared. Clipped areas by step:
-
-        1895-1897   659,948      1908-1939   753,213   <- stable mature extent
-        1900-1904   662,141      1946-1955   751,021
-        1905-1907   700,369      1940-1945     2,473   <- Japanese occupation
-
-    French Indochina's territory was essentially complete after the 1907 Franco-Siamese treaty
-    and stable until 1940, so the plateau is the right representation for a row spanning
-    1887-1954. 1920 falls inside exactly one step (1919-1921), which keeps the binding
-    deterministic. Result 753,049 km2 against the commonly cited ~740,000, i.e. 1.8% high --
-    where the previously attached polygon was 5% LOW while containing three wrong territories,
-    the two errors partly cancelling, which is why no area check ever flagged it.
-    """
-    raw = _cliopatria_feature("French Indochina", 1920)
-    clipped = _keep_parts_within(raw, 99.0, 7.5, 110.5, 24.5)
-    if clipped is None or clipped.IsEmpty():
-        raise ValueError("clipping French Indochina to the mainland envelope left nothing")
-
-    # The clipped multipolygon is still invalid, and the reason decides the repair. EVERY
-    # INDIVIDUAL PART IS VALID; two of them share a boundary LINE, which a multipolygon may not
-    # do (points are allowed, lines are not). So this is adjacency recorded as two pieces, not a
-    # broken ring -- and the two candidate repairs behave completely differently:
-    #
-    #     union       753,049.331 km2   area-preserving; merges the two adjacent pieces
-    #     make_valid  752,992.664 km2   DROPS the 56.7 km2 part entirely
-    #
-    # make_valid would delete real territory to satisfy the predicate. Union is therefore the
-    # correct repair here, and the assertion below is what makes that a checked claim rather
-    # than a preference: if a future Cliopatria vintage makes these parts genuinely OVERLAP
-    # instead of abut, the union would shrink and this raises instead of quietly changing area.
-    before = sum(
-        clipped.GetGeometryRef(i).GetArea() for i in range(clipped.GetGeometryCount())
-    )
-    merged = clipped.GetGeometryRef(0).Clone()
-    for i in range(1, clipped.GetGeometryCount()):
-        merged = merged.Union(clipped.GetGeometryRef(i))
-    if abs(merged.GetArea() - before) > before * 1e-9:
-        raise ValueError(
-            "unioning the kept parts of French Indochina changed the area "
-            f"({before:.6f} -> {merged.GetArea():.6f} in square degrees): the parts now overlap "
-            "rather than abut, so decide the repair explicitly instead of unioning"
+def _eurostat_gisco_country(iso3: str) -> ogr.Geometry:
+    """Return the Eurostat GISCO 2024 1:1M country polygon for ISO3_CODE."""
+    if not EUROSTAT_GISCO_COUNTRIES.exists():
+        raise FileNotFoundError(
+            f"{EUROSTAT_GISCO_COUNTRIES} missing — run "
+            "scripts/sources/eurostat-gisco-countries/fetch.sh first."
         )
-    if not merged.IsValid():
-        raise ValueError("French Indochina is still invalid after unioning the kept parts")
-    return merged
+    ds = ogr.Open(str(EUROSTAT_GISCO_COUNTRIES))
+    lyr = ds.GetLayer(0)
+    for f in lyr:
+        if f.GetField("ISO3_CODE") == iso3:
+            return f.GetGeometryRef().Clone()
+    raise LookupError(f"Eurostat GISCO countries missing ISO3_CODE={iso3}")
+
+
+def build_fid_1887_1954() -> ogr.Geometry:
+    """French Indochina 1887-1954 = CShapes 2.0 union of Cambodia (811), Laos (812),
+    and Vietnam (815) at 1920 (issue #143).
+
+    Replaced Cliopatria's coarse clipped 'French Indochina' @1920 (753,034 km2), which
+    overlapped CShapes 2.0 China by 3,495 km2 (including an oversized 2,193 km2
+    Guangzhouwan blob vs 842 km2 official / KGW-1898-1945's dedicated polity) and
+    Thailand by 3,487 km2 while leaving 7,178 km2 of Laos (LAO-1893-1954) outside the
+    federation outline. The CShapes 2.0 union measures 735,872 km2 (-0.61% vs IIA
+    1933/38 stated 740,400 km2; -0.28% vs IIA 1929 stated 737,942 km2), sits 0.00 km2
+    raw from China and Thailand, and contains KHM/LAO/VNM at 99.98-100.0%.
+    """
+    return _union(
+        _cshapes2_feature(811, 1920),
+        _cshapes2_feature(812, 1920),
+        _cshapes2_feature(815, 1920),
+    )
 
 
 def build_papng_1920_1949() -> ogr.Geometry:
@@ -3106,6 +3075,41 @@ def build_pap_1800_1860() -> ogr.Geometry:
     )
 
 
+def build_fra_1919_2025() -> ogr.Geometry:
+    """France 1919-2025 = CShapes 220's `1919-2019` step MINUS Andorra (`AND`, Eurostat GISCO 2024; issue #143)."""
+    return _difference(_cshapes2_step(220, 1919, 2019), _eurostat_gisco_country("AND"))
+
+
+def build_fra_1871_1919() -> ogr.Geometry:
+    """France 1871-1919 = CShapes 220's `1886-1919` step MINUS Andorra (`AND`, Eurostat GISCO 2024; issue #143)."""
+    return _difference(_cshapes2_step(220, 1886, 1919), _eurostat_gisco_country("AND"))
+
+
+def build_esp_1800_2025() -> ogr.Geometry:
+    """Spain 1800-2025 = CShapes 230's `1886-2019` step MINUS Andorra (`AND`, Eurostat GISCO 2024; issue #143)."""
+    return _difference(_cshapes2_step(230, 1886, 2019), _eurostat_gisco_country("AND"))
+
+
+def build_che_1800_2025() -> ogr.Geometry:
+    """Switzerland 1800-2025 = CShapes 225's `1886-2019` step MINUS Liechtenstein (`LIE`, Eurostat GISCO 2024; issue #143)."""
+    return _difference(_cshapes2_step(225, 1886, 2019), _eurostat_gisco_country("LIE"))
+
+
+def build_aut_1919_2025() -> ogr.Geometry:
+    """Austria 1919-2025 = CShapes 305's `1919-2019` step MINUS Liechtenstein (`LIE`, Eurostat GISCO 2024; issue #143)."""
+    return _difference(_cshapes2_step(305, 1919, 2019), _eurostat_gisco_country("LIE"))
+
+
+def build_aut_1918_1919() -> ogr.Geometry:
+    """Austria 1918-1919 = CShapes 305's `1918-1919` step MINUS Liechtenstein (`LIE`, Eurostat GISCO 2024; issue #143)."""
+    return _difference(_cshapes2_step(305, 1918, 1919), _eurostat_gisco_country("LIE"))
+
+
+def build_auh_1908_1918() -> ogr.Geometry:
+    """Austria-Hungary 1908-1918 = CShapes 300's `1908-1918` step MINUS Liechtenstein (`LIE`, Eurostat GISCO 2024; issue #143)."""
+    return _difference(_cshapes2_step(300, 1908, 1918), _eurostat_gisco_country("LIE"))
+
+
 def build_chn_1800_1860() -> ogr.Geometry:
     """Qing China to 1860 = CShapes 710's 1886-1895 step plus Outer Manchuria, the land north of
     the Amur and east of the Ussuri that the treaties of Aigun (1858) and Peking (1860) gave Russia.
@@ -4498,12 +4502,10 @@ BUILDERS = [
         "FID-1887-1954",
         "French Indochina",
         build_fid_1887_1954,
-        "Cliopatria 'French Indochina' at 1920, clipped to the mainland envelope "
-        "(99-110.5E, 7.5-24.5N). REPLACES a polygon that contained New Caledonia, Reunion and "
-        "Kerguelen -- all 35 steps of that feature carry them, so no feature_year fixed it. "
-        "Drops 11 parts totalling 36,992 km2, keeps Guangzhouwan, and yields a VALID geometry "
-        "where the raw feature is invalid in Cliopatria's own GeoJSON. 753,049 km2 against "
-        "~740,000 cited.",
+        "CShapes 2.0 union of Cambodia (811), Laos (812), and Vietnam (815) at 1920 "
+        "(735,872 km2 vs IIA 1933/38 stated 740,400 km2, -0.61%; eliminates 6,950 km2 of "
+        "Cliopatria cross-source border slivers vs CHN/THA and aligns KHM/LAO/VNM containment "
+        "to 99.98-100.0%; issue #143).",
     ),
     (
         "HUN-1940-1944",
@@ -6335,6 +6337,48 @@ BUILDERS = [
         build_chn_sik_1939_1955,
         "Virtual Shanghai / Modern China Geospatial Database (ENP-China, CC0 1.0) 1947-1949 ROC province "
         "boundary (`Xikang`, s_id=3; ~409,999 vs 451,520 km2 FAO 1952 stated, -9.2%; issue #706 batch 5).",
+    ),
+    (
+        "FRA-1919-2025",
+        "France",
+        build_fra_1919_2025,
+        "CShapes 2.0 220 (1919-2019) minus Eurostat GISCO 2024 AND (issue #143).",
+    ),
+    (
+        "FRA-1871-1919",
+        "France (without Alsace-Lorraine, 1871-1919)",
+        build_fra_1871_1919,
+        "CShapes 2.0 220 (1886-1919) minus Eurostat GISCO 2024 AND (issue #143).",
+    ),
+    (
+        "ESP-1800-2025",
+        "Spain",
+        build_esp_1800_2025,
+        "CShapes 2.0 230 (1886-2019) minus Eurostat GISCO 2024 AND (issue #143).",
+    ),
+    (
+        "CHE-1800-2025",
+        "Switzerland",
+        build_che_1800_2025,
+        "CShapes 2.0 225 (1886-2019) minus Eurostat GISCO 2024 LIE (issue #143).",
+    ),
+    (
+        "AUT-1919-2025",
+        "Austria",
+        build_aut_1919_2025,
+        "CShapes 2.0 305 (1919-2019) minus Eurostat GISCO 2024 LIE (issue #143).",
+    ),
+    (
+        "AUT-1918-1919",
+        "Austria (1918-1919)",
+        build_aut_1918_1919,
+        "CShapes 2.0 305 (1918-1919) minus Eurostat GISCO 2024 LIE (issue #143).",
+    ),
+    (
+        "AUH-1908-1918",
+        "Austria-Hungary (1908-1918)",
+        build_auh_1908_1918,
+        "CShapes 2.0 300 (1908-1918) minus Eurostat GISCO 2024 LIE (issue #143).",
     ),
 ]
 
