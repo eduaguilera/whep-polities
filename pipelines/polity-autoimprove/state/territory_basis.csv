@@ -1299,6 +1299,7 @@ SGPCC-1903-1956,"Singapore, Christmas Island, and Cocos (Keeling) Islands (1903-
 SGPCXR-1900-1958,"Singapore and Christmas Island (combined reporting unit, 1900-1958)",1900,1958,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SGS-1800-2025,South Georgia and the South Sandwich Islands,1800,2025,gadm-4.1-adm0,,estimate,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SHN-1834-2025,Saint Helena island,1834,2025,gadm-4.1-adm1,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,17
+SHN-ASC-1922-2025,Saint Helena and Ascension,1922,2025,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SHN-RA-1938-2025,"Saint Helena, Ascension and Tristan da Cunha",1938,2025,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SJM-1930-2025,Svalbard and Jan Mayen (combined reporting unit),1930,2025,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 SLB-1800-2025,Solomon Islands,1800,2025,gadm-4.1-adm0,,proxy,True,assumed_constant,True,False,changed,42.82,polygon present but no recorded vintage year,30

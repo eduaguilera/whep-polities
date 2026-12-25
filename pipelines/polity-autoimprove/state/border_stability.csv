@@ -1299,6 +1299,7 @@ SGPCC-1903-1956,1903,1956,,aggregate,constructed,692,no_reference,0,,0,,,,,,
 SGPCXR-1900-1958,1900,1958,,aggregate,constructed,683,no_reference,0,,0,,,,,,
 SGS-1800-2025,1800,2025,,territory,gadm-4.1-adm0,4052,no_reference,0,,0,,,,,,
 SHN-1834-2025,1834,2025,,territory,gadm-4.1-adm1,123,no_reference,0,,0,,,,,,
+SHN-ASC-1922-2025,1922,2025,,territory,constructed,222,no_reference,0,,0,,,,,,
 SHN-RA-1938-2025,1938,2025,,territory,gadm-4.1-adm0,411,no_reference,0,,0,,,,,,
 SJM-1930-2025,1930,2025,,aggregate,constructed,60223,no_reference,0,,0,,,,,,
 SLB-1800-2025,1800,2025,940,national,gadm-4.1-adm0,28051,changed,2,1893-2019,2,19641,26861,1.368,1899,0.599,42.82

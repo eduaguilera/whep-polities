@@ -4274,6 +4274,17 @@ def build_fiu_1920_1924() -> ogr.Geometry:
     return _shapely_to_ogr(rij.intersection(west))
 
 
+def build_shn_asc_1922_2025() -> ogr.Geometry:
+    """Saint Helena and Ascension = GADM 4.1 adm1 Saint Helena (SHN.2_1) union Ascension (SHN.1_1).
+
+    The same two features SHN-1834-2025 and ASC-1815-2025 bind, excluding Tristan da Cunha
+    (SHN.3_1). Supports FAO 1952 Table 3 `St. Helena & Dependencies` (1937, 1951), sourced from
+    UN Statistical Office series covering Saint Helena and Ascension only (UN DYB 1949-52 fn 29/
+    31/34; FAO 1958 Table 3 fn 52; issue #743).
+    """
+    return _union(_gadm_adm1("SHN.2_1"), _gadm_adm1("SHN.1_1"))
+
+
 BUILDERS = [
     (
         "CZN-1903-1979",
@@ -6177,6 +6188,13 @@ BUILDERS = [
         build_fiu_1920_1924,
         "GADM 4.1 HRV ADM2 Rijeka (HRV.13.34_1) clipped west of the Rječina (Fiumara) river boundary "
         "(26.3 vs 28 km2 official Free State, -6.0%; issue #706 batch 4).",
+    ),
+    (
+        "SHN-ASC-1922-2025",
+        "Saint Helena and Ascension",
+        build_shn_asc_1922_2025,
+        "GADM 4.1 ADM1 Saint Helena (SHN.2_1) union Ascension (SHN.1_1), excluding Tristan da Cunha "
+        "(SHN.3_1); ~222.3 km2 vs UN Demographic Yearbook 1949-52 stated 210 km2 (+5.9%; issue #743).",
     ),
 ]
 
