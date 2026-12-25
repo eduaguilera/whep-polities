@@ -5,8 +5,14 @@
 # These correspond to the two source slugs `gadm-4.1-adm0` and `gadm-4.1-adm1`
 # in scripts/sources.yaml.
 set -euo pipefail
-OUT_DIR="$(cd "$(dirname "$0")/../../.." && pwd)/data/geodata/gadm-4.1"
+OUT_DIR="$(cd "$(dirname -- "$0")/../../.." && pwd)/data/geodata/gadm-4.1"
 mkdir -p "$OUT_DIR"
+
+TMP_DIR="$(mktemp -d "$OUT_DIR/.fetch-tmp.XXXXXX")"
+cleanup() { rm -rf "${TMP_DIR:-}"; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # Countries and territories currently cited by the wiki or by derived
 # reporting-area polygons. Extend as more polities use GADM.
@@ -76,7 +82,38 @@ COUNTRIES=(
 ADM0="$OUT_DIR/gadm41_adm0.gpkg"
 ADM1="$OUT_DIR/gadm41_adm1.gpkg"
 ADM2="$OUT_DIR/gadm41_adm2.gpkg"
-rm -f "$ADM0" "$ADM1" "$ADM2"
+TMP_ADM0="$TMP_DIR/gadm41_adm0.gpkg"
+TMP_ADM1="$TMP_DIR/gadm41_adm1.gpkg"
+TMP_ADM2="$TMP_DIR/gadm41_adm2.gpkg"
+
+fetch_country() {
+  local iso="$1"
+  local target="$OUT_DIR/gadm41_${iso}.gpkg"
+  local tmp_file="$TMP_DIR/gadm41_${iso}.gpkg"
+  if [ -f "$target" ]; then
+    return 0
+  fi
+  rm -f "$tmp_file"
+  if curl -fL -o "$tmp_file" "https://geodata.ucdavis.edu/gadm/gadm4.1/gpkg/gadm41_${iso}.gpkg" && [ -s "$tmp_file" ]; then
+    mv -f "$tmp_file" "$target"
+    echo "Fetched: $target"
+    return 0
+  fi
+  rm -f "$tmp_file"
+  echo "WARN: GADM 4.1 has no fetchable file for ${iso}; skipping." >&2
+  return 1
+}
+
+append_layer() {
+  local dst="$1"
+  local src="$2"
+  local layer="$3"
+  if [ ! -f "$dst" ]; then
+    ogr2ogr -f GPKG -nln polygons "$dst" "$src" "$layer"
+  else
+    ogr2ogr -f GPKG -update -append -nln polygons "$dst" "$src" "$layer"
+  fi
+}
 
 # Level 2 is built for a SHORT EXPLICIT LIST, not for every country, because a global adm2 extract
 # is far larger than anything here needs and the per-country files already on disk can be re-read
@@ -97,41 +134,32 @@ ADM2_COUNTRIES=(IDN FRA ITA)
 
 for iso in "${COUNTRIES[@]}"; do
   CFILE="$OUT_DIR/gadm41_${iso}.gpkg"
-  if [ ! -f "$CFILE" ]; then
-    if curl -fL -o "$CFILE" "https://geodata.ucdavis.edu/gadm/gadm4.1/gpkg/gadm41_${iso}.gpkg"; then
-      echo "Fetched: $CFILE"
-    else
-      rm -f "$CFILE"
-      echo "WARN: GADM 4.1 has no fetchable file for ${iso}; skipping." >&2
-      continue
-    fi
+  if ! fetch_country "$iso"; then
+    continue
   fi
+  LAYERS="$(ogrinfo -q "$CFILE" 2>/dev/null || true)"
   # Level 0 (country outline)
-  if ogrinfo -q "$CFILE" 2>/dev/null | grep -q 'ADM_ADM_0'; then
-    if [ ! -f "$ADM0" ]; then
-      ogr2ogr -f GPKG -nln polygons "$ADM0" "$CFILE" ADM_ADM_0
-    else
-      ogr2ogr -f GPKG -update -append -nln polygons "$ADM0" "$CFILE" ADM_ADM_0
-    fi
-  fi
+  case "$LAYERS" in
+    *ADM_ADM_0*)
+      append_layer "$TMP_ADM0" "$CFILE" ADM_ADM_0
+      ;;
+  esac
   # Level 2 (admin-2 / districts) -- only for the countries named in ADM2_COUNTRIES
   for want in "${ADM2_COUNTRIES[@]}"; do
-    if [ "$iso" = "$want" ] && ogrinfo -q "$CFILE" 2>/dev/null | grep -q 'ADM_ADM_2'; then
-      if [ ! -f "$ADM2" ]; then
-        ogr2ogr -f GPKG -nln polygons "$ADM2" "$CFILE" ADM_ADM_2
-      else
-        ogr2ogr -f GPKG -update -append -nln polygons "$ADM2" "$CFILE" ADM_ADM_2
-      fi
+    if [ "$iso" = "$want" ]; then
+      case "$LAYERS" in
+        *ADM_ADM_2*)
+          append_layer "$TMP_ADM2" "$CFILE" ADM_ADM_2
+          ;;
+      esac
     fi
   done
   # Level 1 (admin-1 / provinces)
-  if ogrinfo -q "$CFILE" 2>/dev/null | grep -q 'ADM_ADM_1'; then
-    if [ ! -f "$ADM1" ]; then
-      ogr2ogr -f GPKG -nln polygons "$ADM1" "$CFILE" ADM_ADM_1
-    else
-      ogr2ogr -f GPKG -update -append -nln polygons "$ADM1" "$CFILE" ADM_ADM_1
-    fi
-  fi
+  case "$LAYERS" in
+    *ADM_ADM_1*)
+      append_layer "$TMP_ADM1" "$CFILE" ADM_ADM_1
+      ;;
+  esac
 done
 
 # Level 2 for countries whose per-country file is fetched EARLY in COUNTRIES, appended AFTER the loop
@@ -145,8 +173,13 @@ done
 ADM2_LATE=(CHN)
 for iso in "${ADM2_LATE[@]}"; do
   CFILE="$OUT_DIR/gadm41_${iso}.gpkg"
-  if [ -f "$CFILE" ] && ogrinfo -q "$CFILE" 2>/dev/null | grep -q 'ADM_ADM_2'; then
-    ogr2ogr -f GPKG -update -append -nln polygons "$ADM2" "$CFILE" ADM_ADM_2
+  if [ -f "$CFILE" ]; then
+    LAYERS="$(ogrinfo -q "$CFILE" 2>/dev/null || true)"
+    case "$LAYERS" in
+      *ADM_ADM_2*)
+        append_layer "$TMP_ADM2" "$CFILE" ADM_ADM_2
+        ;;
+    esac
   fi
 done
 # Per-country files that are DOWNLOADED ONLY, never appended to the combined adm0/adm1/adm2 files, so
@@ -177,16 +210,20 @@ done
 # Transcaucasia, and Turkestan, F228-XFTT-1921-1926).
 FETCH_ONLY=(MAR YEM OMN GRC MYS COD NGA GNQ SLV TLS MOZ SEN MLT MUS TWN SYR PAK HRV RUS KAZ UZB TKM KGZ TJK)
 for iso in "${FETCH_ONLY[@]}"; do
-  CFILE="$OUT_DIR/gadm41_${iso}.gpkg"
-  if [ ! -f "$CFILE" ]; then
-    if curl -fL -o "$CFILE" "https://geodata.ucdavis.edu/gadm/gadm4.1/gpkg/gadm41_${iso}.gpkg"; then
-      echo "Fetched: $CFILE"
-    else
-      rm -f "$CFILE"
-      echo "WARN: GADM 4.1 has no fetchable file for ${iso}; skipping." >&2
-    fi
-  fi
+  fetch_country "$iso" || true
 done
+
+if [ ! -f "$TMP_ADM0" ]; then
+  echo "ERROR: no GADM 4.1 ADM_ADM_0 layers were built." >&2
+  exit 1
+fi
+mv -f "$TMP_ADM0" "$ADM0"
 echo "Wrote: $ADM0"
-echo "Wrote: $ADM1"
-[ -f "$ADM2" ] && echo "Wrote: $ADM2 (countries: ${ADM2_COUNTRIES[*]} ${ADM2_LATE[*]})"
+if [ -f "$TMP_ADM1" ]; then
+  mv -f "$TMP_ADM1" "$ADM1"
+  echo "Wrote: $ADM1"
+fi
+if [ -f "$TMP_ADM2" ]; then
+  mv -f "$TMP_ADM2" "$ADM2"
+  echo "Wrote: $ADM2 (countries: ${ADM2_COUNTRIES[*]} ${ADM2_LATE[*]})"
+fi

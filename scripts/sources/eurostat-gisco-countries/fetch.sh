@@ -8,20 +8,32 @@
 # and NRU). The single 1:1M GeoJSON carries all 263 ISO3-keyed country/territory
 # features worldwide under EU open-data reuse terms (CC BY 4.0 aligned).
 set -euo pipefail
-OUT_DIR="$(cd "$(dirname "$0")/../../.." && pwd)/data/geodata/eurostat-gisco-countries"
+OUT_DIR="$(cd "$(dirname -- "$0")/../../.." && pwd)/data/geodata/eurostat-gisco-countries"
 mkdir -p "$OUT_DIR"
+
+TMP_DIR="$(mktemp -d "$OUT_DIR/.fetch-tmp.XXXXXX")"
+cleanup() { rm -rf "${TMP_DIR:-}"; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 FILE="$OUT_DIR/countries_2024.geojson"
 URL="https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2024_4326.geojson"
 if [ ! -f "$FILE" ]; then
-  curl -fL -A "Mozilla/5.0" -o "$FILE" "$URL" || {
-    rm -f "$FILE"
-    echo ""
-    echo "ERROR: automatic download failed."
-    echo "Please download the file manually from a browser:"
-    echo "  $URL"
-    echo "and place it at: $FILE"
-    echo "Then re-run this script."
+  TMP_FILE="$TMP_DIR/countries_2024.geojson"
+  curl -fL -A "Mozilla/5.0" -o "$TMP_FILE" "$URL" || {
+    echo "" >&2
+    echo "ERROR: automatic download failed." >&2
+    echo "Please download the file manually from a browser:" >&2
+    echo "  $URL" >&2
+    echo "and place it at: $FILE" >&2
+    echo "Then re-run this script." >&2
     exit 1
   }
+  if [ ! -s "$TMP_FILE" ]; then
+    echo "ERROR: downloaded empty response from $URL" >&2
+    exit 1
+  fi
+  mv -f "$TMP_FILE" "$FILE"
 fi
 echo "Fetched: $FILE"

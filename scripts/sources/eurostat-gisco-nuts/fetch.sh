@@ -11,19 +11,32 @@
 # The file carries all 334 NUTS-2 features for the EU, not only Portugal's, so registering it also
 # gives the other NUTS-reporting countries in this table a level-2 source without a second fetch.
 set -euo pipefail
-OUT_DIR="$(cd "$(dirname "$0")/../../.." && pwd)/data/geodata/eurostat-gisco-nuts"
+OUT_DIR="$(cd "$(dirname -- "$0")/../../.." && pwd)/data/geodata/eurostat-gisco-nuts"
 mkdir -p "$OUT_DIR"
+
+TMP_DIR="$(mktemp -d "$OUT_DIR/.fetch-tmp.XXXXXX")"
+cleanup() { rm -rf "${TMP_DIR:-}"; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 FILE="$OUT_DIR/nuts2_2021.geojson"
 URL="https://gisco-services.ec.europa.eu/distribution/v2/nuts/geojson/NUTS_RG_01M_2021_4326_LEVL_2.geojson"
 if [ ! -f "$FILE" ]; then
-  curl -fL -A "Mozilla/5.0" -o "$FILE" "$URL" || {
-    echo ""
-    echo "ERROR: automatic download failed."
-    echo "Please download the file manually from a browser:"
-    echo "  $URL"
-    echo "and place it at: $FILE"
-    echo "Then re-run this script."
+  TMP_FILE="$TMP_DIR/nuts2_2021.geojson"
+  curl -fL -A "Mozilla/5.0" -o "$TMP_FILE" "$URL" || {
+    echo "" >&2
+    echo "ERROR: automatic download failed." >&2
+    echo "Please download the file manually from a browser:" >&2
+    echo "  $URL" >&2
+    echo "and place it at: $FILE" >&2
+    echo "Then re-run this script." >&2
     exit 1
   }
+  if [ ! -s "$TMP_FILE" ]; then
+    echo "ERROR: downloaded empty response from $URL" >&2
+    exit 1
+  fi
+  mv -f "$TMP_FILE" "$FILE"
 fi
 echo "Fetched: $FILE"
