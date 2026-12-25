@@ -119,6 +119,11 @@ EARTH_RADIUS_METERS = 6371010.0
 SNAP_GRID_DEGREES = 1e-9
 
 
+# Fixed timestamp matching build_database.py so in-place GPKG repairs stay
+# reproducible instead of stamping wall-clock time into gpkg_contents.last_change.
+GPKG_FIXED_TIMESTAMP = "2000-01-01T00:00:00.000Z"
+
+
 def s2_failure(geom) -> str | None:
     """s2's complaint about `geom`, or None if s2 can load it and measure it.
 
@@ -145,6 +150,8 @@ def geodesic_area_km2(geom) -> float:
     import shapely
     import spherely
 
+    if geom is None or geom.is_empty:
+        return 0.0
     m2 = spherely.area(
         spherely.from_wkb(shapely.to_wkb(geom)), radius=EARTH_RADIUS_METERS
     )
@@ -172,12 +179,17 @@ def repair_geometry(geom, method: str = DEFAULT_METHOD):
         return geom
     if method == "preserve":
         preserved = _as_multipolygon(geom.buffer(0))
-        if s2_failure(preserved) is None:
+        if not preserved.is_empty and s2_failure(preserved) is None:
             return preserved
     noded = shapely.make_valid(
         shapely.set_precision(shapely.make_valid(geom), SNAP_GRID_DEGREES)
     )
-    return _as_multipolygon(noded)
+    repaired = _as_multipolygon(noded)
+    # Never silently collapse a non-empty broken polygon into an empty geometry,
+    # which s2_failure() would then treat as valid.
+    if repaired.is_empty:
+        return geom
+    return repaired
 
 
 def _as_multipolygon(geom):
@@ -198,20 +210,24 @@ def _as_multipolygon(geom):
     """
     import shapely
 
+    if geom is None or geom.is_empty:
+        return shapely.MultiPolygon()
     if geom.geom_type == "MultiPolygon":
         return geom
     if geom.geom_type == "Polygon":
         return shapely.multipolygons([geom])
-    parts = [
-        p
-        for p in shapely.get_parts(geom)
-        if p.geom_type in ("Polygon", "MultiPolygon") and not p.is_empty
-    ]
     polygons: list = []
-    for part in parts:
-        polygons.extend(
-            shapely.get_parts(part) if part.geom_type == "MultiPolygon" else [part]
-        )
+    stack = [geom]
+    while stack:
+        cur = stack.pop()
+        if cur is None or cur.is_empty:
+            continue
+        if cur.geom_type == "Polygon":
+            polygons.append(cur)
+        elif cur.geom_type in ("MultiPolygon", "GeometryCollection"):
+            stack.extend(reversed(shapely.get_parts(cur)))
+    if not polygons:
+        return shapely.MultiPolygon()
     return shapely.multipolygons(polygons)
 
 
@@ -226,10 +242,13 @@ def repair_wkb(wkb: bytes, method: str = DEFAULT_METHOD) -> bytes | None:
     geom = shapely.from_wkb(wkb)
     if s2_failure(geom) is None:
         return None
-    return shapely.to_wkb(repair_geometry(geom, method=method))
+    repaired = repair_geometry(geom, method=method)
+    if repaired is geom or repaired.is_empty or s2_failure(repaired) is not None:
+        return None
+    return shapely.to_wkb(repaired)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
         "--dry-run",
@@ -245,13 +264,13 @@ def main() -> int:
              "and removes it. They differ by 12,845 km2 on IRN-1800-1828 and by 0 on "
              "six of the ten, so this is a per-row decision and not a tuning knob.",
     )
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     try:
         import geopandas as gpd
         import shapely
         import spherely  # noqa: F401 - imported for the availability check
-        from osgeo import ogr
+        from osgeo import gdal, ogr
     except ImportError as exc:
         print(f"FAIL: geopandas/shapely/spherely/osgeo unavailable ({exc})")
         print("  pip install -r requirements-ci.txt  (osgeo comes from python3-gdal)")
@@ -269,17 +288,33 @@ def main() -> int:
             / 1e6
         )
 
+    if not args.dry_run:
+        gdal.SetConfigOption("OGR_CURRENT_DATE", GPKG_FIXED_TIMESTAMP)
+
     # Updated feature by feature through OGR rather than rewritten with
     # GeoDataFrame.to_file(), which would re-derive the layer schema and the field
     # types. build_database.py compares the GeoPackage's attributes against the wiki
     # and syncs them in place, so a schema this script invented would show up there as
     # a spurious mismatch. Only the geometry column of the affected rows is touched.
-    ds = ogr.Open(POLITIES_GPKG, update=1)
+    try:
+        ds = ogr.Open(POLITIES_GPKG, update=0 if args.dry_run else 1)
+    except RuntimeError as exc:
+        print(f"FAIL: could not open {POLITIES_GPKG} ({exc})")
+        return 2
+    if ds is None or ds.GetLayerCount() == 0:
+        ds = None
+        print(f"FAIL: {POLITIES_GPKG} is unreadable or has no layers")
+        return 2
     lyr = ds.GetLayer(0)
+    if lyr is None:
+        ds = None
+        print(f"FAIL: {POLITIES_GPKG} has no readable layer 0")
+        return 2
     total = lyr.GetFeatureCount()
 
     changed: list[tuple[str, str, float, float, float]] = []
     unfixed: list[tuple[str, str]] = []
+    pending: list = []
     lyr.ResetReading()
     for feat in lyr:
         ogr_geom = feat.GetGeometryRef()
@@ -291,7 +326,11 @@ def main() -> int:
         if reason is None:
             continue
         repaired = repair_geometry(geom, method=args.method)
-        still = s2_failure(repaired)
+        still = (
+            "repair produced empty geometry"
+            if repaired.is_empty
+            else s2_failure(repaired)
+        )
         if still is not None:
             unfixed.append((code, still))
             continue
@@ -299,15 +338,20 @@ def main() -> int:
         alt = repair_geometry(geom, method=other)
         spread = (
             abs(planar_km2(repaired) - planar_km2(alt))
-            if s2_failure(alt) is None
+            if not alt.is_empty and s2_failure(alt) is None
             else 0.0
         )
         changed.append(
             (code, reason, planar_km2(geom), planar_km2(repaired), spread)
         )
         if not args.dry_run:
-            feat.SetGeometry(ogr.CreateGeometryFromWkb(shapely.to_wkb(repaired)))
-            lyr.SetFeature(feat)
+            updated = feat.Clone()
+            updated.SetGeometry(ogr.CreateGeometryFromWkb(shapely.to_wkb(repaired)))
+            pending.append(updated)
+
+    for updated in pending:
+        lyr.SetFeature(updated)
+    pending = None
 
     print(f"features in {os.path.basename(POLITIES_GPKG)}: {total}")
     print(f"method: {args.method}   s2 could not load: "
@@ -327,6 +371,7 @@ def main() -> int:
     # after the writes, not instead of them.
     if changed and not args.dry_run:
         ds.ExecuteSQL("VACUUM")
+    lyr = None
     ds = None
 
     if not changed:
@@ -334,6 +379,9 @@ def main() -> int:
         return 1 if unfixed else 0
     if args.dry_run:
         print(f"\n--dry-run: {len(changed)} geometry(ies) NOT written")
+        if unfixed:
+            print("Some geometries remain unloadable; see validate_s2_polygons.py")
+            return 1
         return 0
     print(f"\nWrote {POLITIES_GPKG} ({len(changed)} geometry(ies) repaired)")
     if unfixed:
