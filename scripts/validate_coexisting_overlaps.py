@@ -22,13 +22,16 @@ WITHOUT deciding class 1, by naming every substantial overlap individually with 
 it belongs to.
 
 THE SEPARATION THAT MAKES THAT POSSIBLE, measured rather than assumed. Expressed as a
-share OF THE SMALLER polity, the classes do not touch: the sliver tail reaches at most
-1.07% (`MMR-1885-2025`/`THA-1909-2025`), the Saudi-Yemen frontier is 6.58% of Yemen, and
-every disputed or nested pair is 14.1% or more -- most of them above 79%. Anything from
-about 1.1% to 6.5% therefore splits "two sources disagreeing about where a border runs"
-from "two rows claiming the same territory on purpose". This gate uses 10%: above it, a
-pair must be NAMED and CLASSIFIED below; at or below it, the pair is a resolution
-artefact and only its size is gated.
+share OF THE SMALLER polity, the classes do not touch: before rebinding the four modern
+Cliopatria rows to CShapes 2.0 (2026-12-25, issue 143), the sliver tail reached 1.07%
+(`MMR-1885-2025`/`THA-1909-2025`) and the Saudi-Yemen frontier was 6.58% of Yemen; after
+both repairs the largest remaining sliver is 261.7 km2 (`ESH-1975-2025`/`MRT-1979-2025`,
+0.10%) and microstate border slivers top out at 4.63% (`CHE`/`LIE`, 7.5 km2), while every
+disputed or nested pair is 19.2% or more -- most of them above 79%. Anything around 10%
+therefore splits "two sources disagreeing about where a border runs" from "two rows
+claiming the same territory on purpose". This gate uses 10%: above it, a pair must be
+NAMED and CLASSIFIED below; at or below it, the pair is a resolution artefact and only its
+size is gated.
 
   A  SUBSTANTIAL   a coexisting pair overlapping >= --substantive of the smaller polity
                    must appear in DECIDED_OVERLAPS with its class. A new one is a real
@@ -39,13 +42,14 @@ artefact and only its size is gated.
                    checked year is reported too, so a resolved pair cannot leave a pin
                    behind that quietly protects nothing.
   B  LARGE SLIVER  a sub-threshold pair above --max-sliver km2 must be pinned with its
-                   measured size (+-5%). Five exist, and pinning the SIZE rather than
-                   just the name is what makes a border drifting further apart visible.
+                   measured size (+-5%). Zero remain after Saudi/Yemen and the four
+                   Cliopatria-to-CShapes rebindings (MMR, NPL, NLD, OMN; issue 143), so
+                   any new >500 km2 border disagreement fails immediately.
   C  TAIL BUDGET   the total of every remaining sliver pair, per checked year, must not
                    exceed its pinned budget. This is the "tolerance for the long tail"
                    issue 143 asked for, and it is a BUDGET rather than a per-pair
-                   tolerance on purpose: ~180 pairs of 0.006% each are individually
-                   uninteresting and collectively 5,000 km2 that a consumer double-counts.
+                   tolerance on purpose: ~148-178 pairs of ~0.01% each are individually
+                   small and collectively ~2,621 km2 (2015) that a consumer double-counts.
 
 WHY YEARS >= 1990 ONLY. The checked years are 1990, 2000, 2010, 2015 and 2020. Earlier
 slices are dominated by the class-2 convention at colonial scale -- measured, 1925 has ~50
@@ -88,7 +92,7 @@ decided. What is asserted is that the part of the over-claim which is nobody's d
 cannot grow silently, and that the part which IS a decision is enumerated with its class.
 
 Usage:
-  python3 scripts/validate_coexisting_overlaps.py [--substantive 0.10] [--max-sliver 2000]
+  python3 scripts/validate_coexisting_overlaps.py [--substantive 0.10] [--max-sliver 500]
 """
 import argparse
 import csv
@@ -234,29 +238,30 @@ DECIDED_OVERLAPS = {
     ("SHN-RA-1938-2025", "TDC-1816-2025"): "nested",
 }
 
-# Signal B. Sliver pairs above --max-sliver km2, with the size measured 2026-08-17. Each
-# is below the 10% share threshold, so none of them is a territory coded twice; they are
-# two polygon sources disagreeing about where one border runs. Pinned by SIZE so that a
-# rebinding which moves a border further apart is reported even though the pair is already
-# known.
+# Signal B. Sliver pairs above --max-sliver km2. Each is below the 10% share threshold, so
+# none is a territory coded twice; they are two polygon sources disagreeing about where one
+# border runs. Now empty: all five historical pins were source-vintage mismatches resolved
+# onto coherent CShapes 2.0 footprints, and --max-sliver is tightened from 2,000 to 500 km2
+# (largest remaining sliver is ESH-1975-2025 / MRT-1979-2025 at 261.7 km2).
 LARGE_SLIVERS = {
     # Saudi/Yemen's former 29,828 km2 exception was a pre/post-2000
     # source-vintage mismatch, not an unresolved modern frontier (issue 143).
     # Coherent dated footprints remove it; no replacement tolerance is added.
-    # 1.07% of Thailand -- the largest genuine resolution artefact in the set, and the
-    # number that sets the top of class 3.
-    ("MMR-1885-2025", "THA-1909-2025"): 5458.7,
-    # 0.72% of Myanmar, along the Chinese border.
-    ("CHN-1950-2025", "MMR-1885-2025"): 4845.5,
-    # 1.70% and 1.57% of Nepal: the Himalayan border drawn from two sources.
-    ("IND-1949-2025", "NPL-1816-2025"): 2529.3,
-    ("CHN-1950-2025", "NPL-1816-2025"): 2332.8,
+    # REMOVED 2026-12-25 (issue 143): MMR-1885-2025/THA-1909-2025 (5,458.7 -> 0.0 km2),
+    # CHN-1950-2025/MMR-1885-2025 (4,845.5 -> 25.8 km2), IND-1949-2025/NPL-1816-2025
+    # (2,529.3 -> 3.7 km2), and CHN-1950-2025/NPL-1816-2025 (2,332.8 -> 5.7 km2) were all
+    # caused by coarse Cliopatria snapshots (53-185 verts) bordering CShapes 2.0 neighbours.
+    # Rebinding MMR, NPL, NLD, and OMN to CShapes 2.0 (gwcodes 775, 790, 210, 698) eliminated
+    # all four large slivers (0.00 km2 raw) and halved the Class C tail budget below.
 }
 SLIVER_PIN_TOLERANCE = 0.05
 
 # Signal C. The total of every sliver pair NOT in LARGE_SLIVERS, per year, in km2,
-# measured 2026-08-17. Around 150-180 pairs per year, each a few km2 to a few hundred, and
-# collectively the part of the cell over-claim that is nobody's decision.
+# re-measured 2026-12-25 after rebinding MMR, NPL, NLD, and OMN from Cliopatria to
+# CShapes 2.0 (issue 143). Around 148-178 pairs per year, dominated by 2,284.3 km2 (172
+# pairs, incl. 3 ITA-1947 constructed-CShapes borders) of independent 0.01-degree
+# simplification slivers across raw-disjoint CShapes 2.0 borders plus 337.3 km2 (6 pairs)
+# of cross-source microstate/disputed boundaries (ESH/MRT 261.7, JOR/PSE 52.8, AND, LIE).
 #
 # BIDIRECTIONAL, like every baseline here. Growth above 1% fails: adding a polity whose
 # polygon disagrees with its neighbours' is legitimate work, and the pin's job is to make
@@ -264,11 +269,11 @@ SLIVER_PIN_TOLERANCE = 0.05
 # 10% below fails too, because a tail that has been reduced must be re-pinned at its new
 # size or the gate goes on protecting territory that is no longer there.
 TAIL_BUDGET_KM2 = {
-    1990: 4870.3,
-    2000: 5105.0,
-    2010: 5134.7,
-    2015: 5160.5,
-    2020: 5160.5,
+    1990: 2331.5,
+    2000: 2566.0,
+    2010: 2595.7,
+    2015: 2621.5,
+    2020: 2621.5,
 }
 TAIL_GROWTH_TOLERANCE = 0.01
 TAIL_SHRINK_TOLERANCE = 0.10
@@ -451,7 +456,7 @@ def main() -> int:
     ap.add_argument(
         "--max-sliver",
         type=float,
-        default=2000.0,
+        default=500.0,
         help="a sub-threshold pair above this many km2 must be pinned by size",
     )
     args = ap.parse_args()

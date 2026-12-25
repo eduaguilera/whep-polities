@@ -1040,7 +1040,7 @@ MLT-GZ-1800-2025,Gozo (Malta),1800,2025,constructed,,assigned,True,assumed_const
 MMR-1800-1826,Konbaung Burma (to 1826),1800,1826,cliopatria,1822.0,assigned,False,assumed_constant,True,False,no_reference,,single 1822 polygon held across a 26y span (1800-1826); borders may have changed,0
 MMR-1826-1852,Burma (1826-1852),1826,1852,cliopatria,1842.0,assigned,False,assumed_constant,True,False,no_reference,,single 1842 polygon held across a 26y span (1826-1852); borders may have changed,0
 MMR-1852-1885,Upper Burma (1852-1885),1852,1885,cliopatria,1859.0,assigned,True,assumed_constant,True,False,no_reference,,single 1859 polygon held across a 33y span (1852-1885); borders may have changed,0
-MMR-1885-2025,Myanmar,1885,2025,cliopatria,1967.0,polygon_vintage_drift,True,assumed_constant,True,True,no_reference,,single 1967 polygon held across a 140y span (1885-2025); borders may have changed,528
+MMR-1885-2025,Myanmar,1885,2025,cshapes-2.0,1967.0,polygon_vintage_drift,True,assumed_constant,True,True,no_reference,,single 1967 polygon held across a 140y span (1885-2025); borders may have changed,528
 MMR-LWR-1852-1885,British Lower Burma (1852-1885),1852,1885,constructed,,proxy,True,assumed_constant,True,True,no_reference,,polygon present but no recorded vintage year,24
 MMR-LWR-1885-1890,Lower Burma (1885-1890),1885,1890,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,5
 MNE-1878-1913,Montenegro (to 1913),1878,1913,cshapes-europe,1886.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.06,single 1886 polygon held across a 35y span (1878-1913); borders may have changed,0
@@ -1130,13 +1130,13 @@ NIC-1800-2025,Nicaragua,1800,2025,cshapes-2.0,1886.0,assigned,True,assumed_const
 NIU-1800-2025,Niue,1800,2025,gadm-4.1-adm0,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,2
 NKR-1800-1901,Kingdom of Nkore (Ankole),1800,1901,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 NLD-1800-1830,United Kingdom of the Netherlands,1800,1830,cliopatria,1820.0,assigned,False,assumed_constant,True,False,no_reference,,single 1820 polygon held across a 30y span (1800-1830); borders may have changed,0
-NLD-1830-2025,Netherlands,1830,2025,cliopatria,1950.0,assigned,True,assumed_constant,True,False,no_reference,,single 1950 polygon held across a 195y span (1830-2025); borders may have changed,2927
+NLD-1830-2025,Netherlands,1830,2025,cshapes-2.0,1950.0,assigned,True,assumed_constant,True,False,no_reference,,single 1950 polygon held across a 195y span (1830-2025); borders may have changed,2927
 NNG-1949-1963,Netherlands New Guinea (1949-1963),1949,1963,cshapes-2.0,1955.0,assigned,True,measured,False,False,no_reference,,vintage 1955 faithful to period 1949-1963,5
 NNI-1899-1904,Northern Nigeria (1899-1904),1899,1904,cshapes-2.0,1899.0,assigned,True,measured,False,False,no_reference,,vintage 1899 faithful to period 1899-1904,0
 NNI-1904-1914,Northern Nigeria (1904-1914),1904,1914,cshapes-2.0,1905.0,assigned,True,measured,False,False,no_reference,,vintage 1905 faithful to period 1904-1914,0
 NOR-1800-2025,Norway,1800,2025,cshapes-2.0,1905.0,assigned,True,assumed_constant,True,True,stable_where_covered,-0.16,single 1905 polygon held across a 225y span (1800-2025); borders may have changed,1637
 NPL-1800-1816,Greater Nepal,1800,1816,cliopatria,1800.0,assigned,False,measured,False,False,no_reference,,vintage 1800 faithful to period 1800-1816,0
-NPL-1816-2025,Nepal,1816,2025,cliopatria,1929.0,assigned,True,assumed_constant,True,False,no_reference,,single 1929 polygon held across a 209y span (1816-2025); borders may have changed,38
+NPL-1816-2025,Nepal,1816,2025,cshapes-2.0,1929.0,assigned,True,assumed_constant,True,False,no_reference,,single 1929 polygon held across a 209y span (1816-2025); borders may have changed,38
 NRH-1911-1953,Northern Rhodesia (1911-1953),1911,1953,cshapes-2.0,1911.0,assigned,True,assumed_constant,True,True,no_reference,,single 1911 polygon held across a 42y span (1911-1953); borders may have changed,246
 NRH-1953-1964,Northern Rhodesia within Federation of Rhodesia and Nyasaland (1953-1964),1953,1964,cshapes-2.0,1953.0,assigned,True,measured,False,False,no_reference,,vintage 1953 faithful to period 1953-1964,8
 NRU-1888-2025,Nauru,1888,2025,eurostat-gisco-countries,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,29
@@ -1148,7 +1148,7 @@ NZI-1926-1965,"New Zealand island territories (Cook Islands, Niue, Tokelau)",192
 NZL-1840-2025,New Zealand,1840,2025,cshapes-2.0,1907.0,assigned,True,assumed_constant,True,True,stable_where_covered,0.07,single 1907 polygon held across a 185y span (1840-2025); borders may have changed; footnote coverage caveat (FAO/IIA yearbook),1924
 NZL-CMP-1840-2025,Campbell Island (New Zealand),1840,2025,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 OMN-1800-1856,Omani Empire,1800,1856,cliopatria,1840.0,assigned,False,assumed_constant,True,False,no_reference,,single 1840 polygon held across a 56y span (1800-1856); borders may have changed,0
-OMN-1856-2025,Sultanate of Oman,1856,2025,cliopatria,1973.0,assigned,True,assumed_constant,True,False,no_reference,,single 1973 polygon held across a 169y span (1856-2025); borders may have changed,4
+OMN-1856-2025,Sultanate of Oman,1856,2025,cshapes-2.0,1973.0,assigned,True,assumed_constant,True,False,no_reference,,single 1973 polygon held across a 169y span (1856-2025); borders may have changed,4
 OMN-KM-1854-1967,Kuria Muria (Al Halaniyat) Islands (Aden dependency),1854,1967,constructed,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 OTT-1800-1886,Ottoman Empire (to 1886),1800,1886,cliopatria,1857.0,assigned,True,assumed_constant,True,False,no_reference,,single 1857 polygon held across a 86y span (1800-1886); borders may have changed,0
 OTT-1886-1908,Ottoman Empire (1886–1908),1886,1908,cshapes-2.0,1886.0,assigned,True,measured,False,False,stable_confirmed,0.01,vintage 1886 faithful to period 1886-1908,0

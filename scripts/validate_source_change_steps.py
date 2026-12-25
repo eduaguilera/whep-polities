@@ -253,6 +253,28 @@ BASELINE = {
         "1885 Egypt and outside Cliopatria's Khedivate — so the step understates the Sudan "
         "loss and overstates the total change. The event dominates."
     ),
+    # Added 2026-12-25 (issue 143): rebinding the last four modern Cliopatria rows (MMR, NPL,
+    # NLD, OMN) onto CShapes 2.0 turned three already-large transitions into source-changing
+    # steps (NPL 1.22x stays below the 1.3x threshold).
+    "MMR-1852-1885 -> MMR-1885-2025": (
+        "EVENT: the Third Anglo-Burmese War (November 1885) annexed Konbaung Upper Burma "
+        "(436,997 km2) and united it with British Lower Burma (Arakan, Pegu, Irrawaddy, and "
+        "Tenasserim, ~223,000 km2) into unified British Burma (666,681 km2 in CShapes 775, "
+        "1.53x). The step is real history; previously 1.55x within Cliopatria."
+    ),
+    "NLD-1800-1830 -> NLD-1830-2025": (
+        "EVENT: the Belgian Revolution (August 1830) and Treaty of London (1839) separated "
+        "Belgium and Luxembourg from the United Kingdom of the Netherlands (71,105 -> 34,867 "
+        "km2, 2.04x). CShapes 210 matches FAO 1952 stated 35,050 km2 to -0.3%; previously "
+        "1.86x within Cliopatria (38,295 km2, which omitted Maastricht and filled IJsselmeer)."
+    ),
+    "OMN-1800-1856 -> OMN-1856-2025": (
+        "ARTEFACT: Cliopatria's 1840 Omani Empire polygon (176,188 km2) draws only the "
+        "Arabian coastal strip plus East African holdings and omits the Rub al Khali interior "
+        "that modern Oman includes (308,696 km2 in CShapes 698, 1.75x). The sign reversal "
+        "was already 1.78x within Cliopatria (176,188 -> 314,239 km2) and is the same "
+        "pre-1990 interior-boundary convention gap documented in validate_stated_areas.py."
+    ),
 }
 
 

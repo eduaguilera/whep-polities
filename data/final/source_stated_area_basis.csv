@@ -269,8 +269,8 @@ MEX-1848-2025,Mexico,iia,1969154,9,1909;1925;1929;1932;1933;1938,MEXIQUE;mexique
 MKY-1918-1962,Mutawakkilite Kingdom of Yemen (1918-1962),fao,195000,1,1952,Yemen,136644,0.701,agrees,"OUR POLYGON IS THE SMALLER TERRITORY, and neither figure can be called wrong yet. FAO 1952 states 195,000 km2 for `Yemen` at 1947 against our 136,644 (0.70x), CShapes 678 at its 1930 vintage. 195,000 km2 is the conventional area of the Yemen Arab Republic for decades afterwards, so it is not a one-off bad number. The gap is the undemarcated north and east: the Imamate's desert frontier with Saudi Arabia (Najran, al-Jawf, the Rub al Khali edge) and with the Aden Protectorate was not settled until the 2000 Jeddah treaty. A gazetteer figure counts the claimed desert and a mapped polygon draws only the administered ground. Surfaced 2026-09-24 when this gate began trying the routing's source-scoped `fao1952` alias before the bare `fao` source, so the statement stopped being compared with F249-1918-1990."
 MLT-1800-2025,Malta,fao,320,1,1952,Malta,292,0.912,agrees,
 MLT-1800-2025,Malta,iia,303,7,1909;1925;1932;1933;1938,MALTE,292,0.963,agrees,
-MMR-1885-2025,Myanmar,fao,678020,1,1952,Burma,675971,0.997,agrees,
-MMR-1885-2025,Myanmar,iia,604733,1,1938,BIRMANIE,675971,1.118,agrees,
+MMR-1885-2025,Myanmar,fao,678020,1,1952,Burma,666681,0.983,agrees,
+MMR-1885-2025,Myanmar,iia,604733,1,1938,BIRMANIE,666681,1.102,agrees,
 MNE-1878-1913,Montenegro (to 1913),iia,9080,1,1909,MONTÉNÉGRO,9944,1.095,agrees,
 MNE-1913-1918,Montenegro (1913-1918),iia,14512,2,1925;1929,MONTÉNÉGRO;monténégro,15922,1.097,agrees,
 MNG-1921-2025,Mongolia,fao,1621200,1,1952,Mongolian People's Republic,1563034,0.964,agrees,
@@ -297,13 +297,13 @@ NGA-1914-1960,Nigeria (1914-1960),iia,876745,5,1909;1929;1932;1933;1938,NIGERIA;
 NGBC-1916-1960,Nigeria and British Cameroons (combined reporting unit),fao,966720,1,1952,Nigeria and Br Cameroons,949950,0.983,agrees,
 NIC-1800-2025,Nicaragua,fao,148000,1,1952,Nicaragua,128077,0.865,agrees,
 NIC-1800-2025,Nicaragua,iia,118453,9,1909;1925;1929;1932;1933;1938,NICARAGUA;nicaragua,128077,1.081,agrees,
-NLD-1830-2025,Netherlands,fao,35050,1,1952,Netherlands,38295,1.093,agrees,
-NLD-1830-2025,Netherlands,iia,34186,8,1909;1925;1929;1932;1933;1938,PAYS-BAS;pays-bas,38295,1.120,agrees,
+NLD-1830-2025,Netherlands,fao,35050,1,1952,Netherlands,34867,0.995,agrees,
+NLD-1830-2025,Netherlands,iia,34186,8,1909;1925;1929;1932;1933;1938,PAYS-BAS;pays-bas,34867,1.020,agrees,
 NNG-1949-1963,Netherlands New Guinea (1949-1963),fao,412780,1,1952,New Guinea,410399,0.994,agrees,
 NOR-1800-2025,Norway,fao,324220,1,1952,Norway,320132,0.987,agrees,
 NOR-1800-2025,Norway,iia,323658,8,1909;1925;1929;1932;1933;1938,NORVEGE;NORVÈGE;norvège,320132,0.989,agrees,
-NPL-1816-2025,Nepal,fao,140000,1,1952,Nepal,148391,1.060,agrees,
-NPL-1816-2025,Nepal,iia,140000,9,1909;1925;1929;1932;1933;1938,NEPAL;NÉPAL;NÉPÂL;népal,148391,1.060,agrees,
+NPL-1816-2025,Nepal,fao,140000,1,1952,Nepal,147255,1.052,agrees,
+NPL-1816-2025,Nepal,iia,140000,9,1909;1925;1929;1932;1933;1938,NEPAL;NÉPAL;NÉPÂL;népal,147255,1.052,agrees,
 NRH-1911-1953,Northern Rhodesia (1911-1953),fao,746240,1,1952,Northern Rhodesia,752073,1.008,agrees,
 NRH-1911-1953,Northern Rhodesia (1911-1953),iia,745777,3,1932;1933;1938,RHODESIE SEPTENTRIONALE;RHODÉSIE SEPTENTRIONALE,752073,1.008,agrees,
 NRU-1888-2025,Nauru,fao,20,1,1952,Nauru,21,1.047,agrees,
@@ -311,8 +311,8 @@ NRU-1888-2025,Nauru,iia,22,6,1909;1925;1929;1932;1933;1938,ILES DU PACIFIQUE: NA
 NZI-1926-1965,"New Zealand island territories (Cook Islands, Niue, Tokelau)",fao,530,1,1952,New Zealand Niue Cook & Tokelau,561,1.058,agrees,
 NZL-1840-2025,New Zealand,fao,268670,1,1952,New Zealand,268690,1.000,agrees,
 NZL-1840-2025,New Zealand,iia,268998,9,1909;1925;1929;1932;1933;1938,NOCVELLE-ZÉLANDE british;NOUVELLE-ZELANDE;NOUVELLE-ZÉLANDE;nouvelle-zélande,268690,0.999,agrees,
-OMN-1856-2025,Sultanate of Oman,fao,212400,1,1952,Muscat and Oman,314239,1.479,agrees,"FAO 1952 states 212,400 km2 for 1948 against our 314,239 -- the same 82,000-square-mile figure IIA prints as 212,376, rounded to the nearest hundred, so the two sources agreeing is one source agreeing with itself. See the iia entry. Surfaced by retargeting `muscat and oman`, whose target `Oman` was inert because no polity carries that name."
-OMN-1856-2025,Sultanate of Oman,iia,212376,2,1909,OMAN,314239,1.480,agrees,"IIA states 212,376 km2 (1911 and 1921 editions) against our 314,239. This is not an independent measurement from FAO's 212,400: 82,000 square miles is 212,379 km2, so both publishers are reprinting one imperial-era estimate. Our polygon is 1.015x present-day Oman, so the gap is the era rather than the geometry -- the Rub al Khali boundary was undefined until 1990. Surfaced by adding the `oman` lexicon entry, which had no rule scoped to iia."
+OMN-1856-2025,Sultanate of Oman,fao,212400,1,1952,Muscat and Oman,308696,1.453,agrees,"FAO 1952 states 212,400 km2 for 1948 against our 308,696 -- the same 82,000-square-mile figure IIA prints as 212,376, rounded to the nearest hundred, so the two sources agreeing is one source agreeing with itself. See the iia entry. Surfaced by retargeting `muscat and oman`, whose target `Oman` was inert because no polity carries that name."
+OMN-1856-2025,Sultanate of Oman,iia,212376,2,1909,OMAN,308696,1.454,agrees,"IIA states 212,376 km2 (1911 and 1921 editions) against our 308,696. This is not an independent measurement from FAO's 212,400: 82,000 square miles is 212,379 km2, so both publishers are reprinting one imperial-era estimate. Our polygon (CShapes 2.0 gwcode 698) is 0.997x present-day Oman (309,500 km2), so the gap is the era rather than the geometry -- the Rub al Khali boundary was undefined until 1990. Surfaced by adding the `oman` lexicon entry, which had no rule scoped to iia."
 PAK-1947-1949,Pakistan (1947-1949),fao,976360,1,1952,Pakistan,932577,0.955,agrees,
 PAL-1920-1948,Palestine (1920-1948),iia,26158,5,1925;1929;1932;1933;1938,PALESTINE;PALESTINE br;palestine,27009,1.033,agrees,
 PAN-1903-1979,"Panama (1903-1979, before Canal Zone return)",fao,74010,1,1952,Panama,74050,1.001,agrees,

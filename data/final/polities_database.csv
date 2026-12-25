@@ -200,7 +200,7 @@ BSW-1841-1963,Sarawak (Brooke Raj / Crown Colony),1841,1963,colonial,MYS,824,Asi
 BTFTO-1920-1957,"British and French Togoland (combined reporting unit, 1920-1957)",1920,1957,aggregate,,,Africa,draft,2026-12-24,constructed,BTFTO-1920-1957,,assigned,83695.08,,,,geodesic_wgs84,
 BTL-1920-1957,British Togoland (1920-1957),1920,1957,colonial,GHA,,Africa,draft,2026-06-26,constructed,BTL-1920-1957,1957,assigned,26544.88,GTO-1884-1920,GHA-1957-2025,,geodesic_wgs84,
 BTN-1800-2025,Bhutan,1800,2025,national,BTN,,Asia,draft,2026-04-12,cshapes-2.0,760,1886,assigned,39798.86,,,,geodesic_wgs84,
-BURIC-1934-1954,Burma and French Indochina (combined reporting unit),1934,1954,aggregate,,,Asia,draft,2026-12-24,constructed,BURIC-1934-1954,,assigned,1429017.93,,,,geodesic_wgs84,
+BURIC-1934-1954,Burma and French Indochina (combined reporting unit),1934,1954,aggregate,,,Asia,draft,2026-12-24,constructed,BURIC-1934-1954,,assigned,1419663.95,,,,geodesic_wgs84,
 BWA-1966-2025,Botswana,1966,2025,national,BWA,571,Africa,draft,2026-04-13,cshapes-2.0,571,1966,assigned,578417.44,BEC-1885-1966,,,geodesic_wgs84,
 BWI-1833-1962,British West Indies (colonial aggregate),1833,1962,national,BWI,,North America,draft,2026-06-26,constructed,BWI-1833-1962,,proxy,32837.42,,JAM-1800-2025; TTO-1800-2025; BRB-1800-2025; BHS-1800-2025; ATG-1800-2025; GRD-1800-2025; VCT-1833-2025; DMA-1800-2025; LCA-1838-2025; KNA-1800-2025; MSR-1800-2025,,geodesic_wgs84,
 CAF-1906-1912,Central African Republic (1906-1912),1906,1912,national,CAF,482,Africa,draft,2026-04-13,cshapes-2.0,482,1906,assigned,618713.15,,CAF-1912-1919,,geodesic_wgs84,
@@ -711,7 +711,7 @@ GUY-1800-2025,Guyana,1800,2025,national,GUY,110,South America,draft,2026-04-13,c
 HATAY-1938-1939,Sanjak of Alexandretta / Hatay State,1938,1939,colonial,TUR,,Asia,draft,2026-06-25,none,,,unassigned,,SYR-1922-1946,TUR-1920-2025,,,
 HAW-1959-2025,Hawaii (state of the United States),1959,2025,subnational,USA,,North America,draft,2026-09-07,gadm-4.1-adm1,USA.12_1,,assigned,16706.38,,,,geodesic_wgs84,
 HAWI-1898-1959,Territory of Hawaii,1898,1959,national,,4,Oceania,draft,2026-06-24,cshapes-2.0,4,1898,assigned,16631.33,,USA-1959-2025,,geodesic_wgs84,16686
-HIM4-1913-2025,"Bhutan, Tibet, Nepal and Sikkim (Himalayan combined reporting unit)",1913,2025,aggregate,,,Asia,draft,2026-12-13,constructed,HIM4-1913-2025,,proxy,1317905.62,,,,geodesic_wgs84,
+HIM4-1913-2025,"Bhutan, Tibet, Nepal and Sikkim (Himalayan combined reporting unit)",1913,2025,aggregate,,,Asia,draft,2026-12-13,constructed,HIM4-1913-2025,,proxy,1318460.24,,,,geodesic_wgs84,
 HKG-1842-1860,"Hong Kong (Hong Kong Island, 1842-1860)",1842,1860,national,HKG,,Asia,draft,2026-10-07,constructed,HKG-1842-1860,,assigned,83.16,CHN-1800-1860,HKG-1860-1898,,geodesic_wgs84,
 HKG-1860-1898,"Hong Kong (with Kowloon, 1860-1898)",1860,1898,national,HKG,,Asia,draft,2026-10-07,constructed,HKG-1860-1898,,proxy,96.50,HKG-1842-1860,HKG-1898-2025,,geodesic_wgs84,
 HKG-1898-2025,Hong Kong (1898-2025),1898,2025,national,HKG,,Asia,draft,2026-04-17,gadm-4.1-adm1,CHN.HKG,,assigned,1128.35,HKG-1860-1898,,,geodesic_wgs84,
@@ -1040,9 +1040,9 @@ MLT-GZ-1800-2025,Gozo (Malta),1800,2025,subnational,,,Europe,draft,2026-12-24,co
 MMR-1800-1826,Konbaung Burma (to 1826),1800,1826,national,MMR,,Asia,draft,2026-04-15,cliopatria,Burma,1822,assigned,797902.85,,MMR-1826-1852,,geodesic_wgs84,
 MMR-1826-1852,Burma (1826-1852),1826,1852,national,MMR,,Asia,draft,2026-04-13,cliopatria,Burma,1842,assigned,552405.04,,MMR-1852-1885,,geodesic_wgs84,
 MMR-1852-1885,Upper Burma (1852-1885),1852,1885,national,MMR,,Asia,draft,2026-04-13,cliopatria,Burma,1859,assigned,436986.09,MMR-1826-1852,MMR-1885-2025,,geodesic_wgs84,
-MMR-1885-2025,Myanmar,1885,2025,national,MMR,,Asia,draft,2026-04-12,cliopatria,Burma,1967,polygon_vintage_drift,675983.70,MMR-1852-1885,,,geodesic_wgs84,
+MMR-1885-2025,Myanmar,1885,2025,national,MMR,,Asia,draft,2026-04-12,cshapes-2.0,775,1967,polygon_vintage_drift,666681.42,MMR-1852-1885,,,geodesic_wgs84,
 MMR-LWR-1852-1885,British Lower Burma (1852-1885),1852,1885,colonial,MMR,,Asia,draft,2026-06-30,constructed,MMR-LWR-1852-1885,,proxy,115677.28,MMR-1826-1852,MMR-1885-2025; MMR-LWR-1885-1890,,geodesic_wgs84,
-MMR-LWR-1885-1890,Lower Burma (1885-1890),1885,1890,subnational,MMR,,Asia,draft,2026-12-13,constructed,MMR-LWR-1885-1890,,assigned,230188.09,MMR-LWR-1852-1885,,,geodesic_wgs84,225899
+MMR-LWR-1885-1890,Lower Burma (1885-1890),1885,1890,subnational,MMR,,Asia,draft,2026-12-13,constructed,MMR-LWR-1885-1890,,assigned,222891.20,MMR-LWR-1852-1885,,,geodesic_wgs84,225899
 MNE-1878-1913,Montenegro (to 1913),1878,1913,national,MNE,341,Europe,draft,2026-04-12,cshapes-europe,341,1886,assigned,9943.21,,MNE-1913-1918,,geodesic_wgs84,
 MNE-1913-1915,Montenegro (1913-1915),1913,1915,national,MNE,341,Europe,retired,2026-04-12,cshapes-2.0,341,1886,assigned,9939.91,MNE-1878-1913,MNE-1913-1918,,geodesic_wgs84,
 MNE-1913-1918,Montenegro (1913-1918),1913,1918,national,MNE,341,Europe,draft,2026-04-15,cshapes-2.0,341,1915,assigned,15919.87,MNE-1878-1913,F248-1918-1919,,geodesic_wgs84,
@@ -1130,13 +1130,13 @@ NIC-1800-2025,Nicaragua,1800,2025,national,NIC,93,North America,draft,2026-04-12
 NIU-1800-2025,Niue,1800,2025,territory,NIU,,Oceania,draft,2026-07-02,gadm-4.1-adm0,NIU,,assigned,264.35,,,,geodesic_wgs84,
 NKR-1800-1901,Kingdom of Nkore (Ankole),1800,1901,national,,,Africa,draft,2026-04-13,paine-2024,Nkore,,assigned,13134.53,,UGA-1894-1902; UGA-1962-2025,,geodesic_wgs84,
 NLD-1800-1830,United Kingdom of the Netherlands,1800,1830,national,NLD,,Europe,draft,2026-04-12,cliopatria,Netherlands,1820,assigned,71099.49,,NLD-1830-2025; LUX-1839-2025,,geodesic_wgs84,
-NLD-1830-2025,Netherlands,1830,2025,national,NLD,,Europe,draft,2026-04-12,cliopatria,Netherlands,1950,assigned,38297.23,NLD-1800-1830,,,geodesic_wgs84,
+NLD-1830-2025,Netherlands,1830,2025,national,NLD,,Europe,draft,2026-04-12,cshapes-2.0,210,1950,assigned,34869.28,NLD-1800-1830,,,geodesic_wgs84,
 NNG-1949-1963,Netherlands New Guinea (1949-1963),1949,1963,colonial,IDN,,Oceania,draft,2026-07-24,cshapes-2.0,851,1955,assigned,410399.23,IDN-1945-1949,IDN-1963-1976,,geodesic_wgs84,410361
 NNI-1899-1904,Northern Nigeria (1899-1904),1899,1904,national,NNI,475,Africa,draft,2026-04-13,cshapes-2.0,4784,1899,assigned,727173.27,,NNI-1904-1914,,geodesic_wgs84,
 NNI-1904-1914,Northern Nigeria (1904-1914),1904,1914,national,NNI,475,Africa,draft,2026-04-13,cshapes-2.0,4784,1905,assigned,660403.74,NNI-1899-1904,NGA-1914-1960,,geodesic_wgs84,
 NOR-1800-2025,Norway,1800,2025,national,NOR,385,Europe,draft,2026-04-13,cshapes-2.0,385,1905,assigned,320114.93,,,,geodesic_wgs84,
 NPL-1800-1816,Greater Nepal,1800,1816,national,NPL,,Asia,draft,2026-04-13,cliopatria,Nepal,1800,assigned,179816.88,,NPL-1816-2025,,geodesic_wgs84,
-NPL-1816-2025,Nepal,1816,2025,national,NPL,,Asia,draft,2026-04-12,cliopatria,Nepal,1929,assigned,148403.75,NPL-1800-1816,,,geodesic_wgs84,
+NPL-1816-2025,Nepal,1816,2025,national,NPL,,Asia,draft,2026-04-12,cshapes-2.0,790,1929,assigned,147251.71,NPL-1800-1816,,,geodesic_wgs84,
 NRH-1911-1953,Northern Rhodesia (1911-1953),1911,1953,colonial,ZMB,,,draft,,cshapes-2.0,551,1911,assigned,752071.57,NWR-1900-1905,FRN-1953-1964,,geodesic_wgs84,751924
 NRH-1953-1964,Northern Rhodesia within Federation of Rhodesia and Nyasaland (1953-1964),1953,1964,national,ZMB,551,Africa,draft,2026-07-02,cshapes-2.0,551,1953,assigned,752071.57,NRH-1911-1953,ZMB-1964-2025,,geodesic_wgs84,
 NRU-1888-2025,Nauru,1888,2025,national,NRU,970,Oceania,draft,2026-04-13,eurostat-gisco-countries,NRU,,assigned,20.93,,,,geodesic_wgs84,21
@@ -1148,7 +1148,7 @@ NZI-1926-1965,"New Zealand island territories (Cook Islands, Niue, Tokelau)",192
 NZL-1840-2025,New Zealand,1840,2025,national,NZL,920,Oceania,draft,2026-08-13,cshapes-2.0,920,1907,assigned,268695.28,,,,geodesic_wgs84,
 NZL-CMP-1840-2025,Campbell Island (New Zealand),1840,2025,subnational,,,Oceania,draft,2026-12-13,constructed,NZL-CMP-1840-2025,,assigned,114.10,,,,geodesic_wgs84,
 OMN-1800-1856,Omani Empire,1800,1856,national,OMN,,Asia,draft,2026-04-13,cliopatria,Sultanate of Oman,1840,assigned,176182.64,,OMN-1856-2025,,geodesic_wgs84,
-OMN-1856-2025,Sultanate of Oman,1856,2025,national,OMN,,Asia,draft,2026-04-12,cliopatria,Sultanate of Oman,1973,assigned,314248.29,OMN-1800-1856,,,geodesic_wgs84,
+OMN-1856-2025,Sultanate of Oman,1856,2025,national,OMN,,Asia,draft,2026-04-12,cshapes-2.0,698,1973,assigned,308702.32,OMN-1800-1856,,,geodesic_wgs84,
 OMN-KM-1854-1967,Kuria Muria (Al Halaniyat) Islands (Aden dependency),1854,1967,subnational,,,Asia,draft,2026-12-13,constructed,OMN-KM-1854-1967,,assigned,79.96,,,,geodesic_wgs84,
 OTT-1800-1886,Ottoman Empire (to 1886),1800,1886,national,OTT,640,Asia,draft,2026-04-11,cliopatria,Ottoman Empire,1857,assigned,2106427.90,,OTT-1886-1908,,geodesic_wgs84,
 OTT-1886-1908,Ottoman Empire (1886–1908),1886,1908,national,OTT,640,Asia,reviewed,2026-04-12,cshapes-2.0,640,1886,assigned,2823287.34,OTT-1800-1886,OTT-1908-1912,,geodesic_wgs84,
