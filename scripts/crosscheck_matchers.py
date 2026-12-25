@@ -311,6 +311,18 @@ FIXTURE = (
     ("Morocco", "MAR", "faostat", 1974, "MAR-1958-1975"),
     ("Morocco", "MAR", "faostat", 1975, "MAR-XESH-1975-2025"),
     ("Morocco", "MAR", "faostat", 1990, "MAR-XESH-1975-2025"),
+    # whep-normalize Batch 5 (#706): CC0 OpenHistoricalMap leases/concessions and
+    # Virtual Shanghai 1947 ROC provinces, plus Layer-B non-interference guards.
+    ("german kiautschou bay", None, "whep-normalize", 1911, "KIA-1898-1922"),
+    ("german kiautschou bay", None, "whep-normalize", 1921, "KIA-1898-1922"),
+    ("tianjin foreign concessions", None, "whep-normalize", 1911, "TIJ-1901-1943"),
+    ("tianjin foreign concessions", None, "whep-normalize", 1932, "TIJ-1901-1943"),
+    ("french indochina: guangzhouwan", None, "whep-normalize", 1913, "KGW-1898-1945"),
+    ("french indochina: guangzhouwan", None, "whep-normalize", 1937, "KGW-1898-1945"),
+    ("china: jehol", None, "whep-normalize", 1947, "CHN-JEH-1945-1955"),
+    ("china: sikang", None, "whep-normalize", 1947, "CHN-SIK-1939-1955"),
+    ("China Jehol", None, "fao1952", 1947, None),
+    ("China Sikang", None, "fao1952", 1947, None),
 )
 
 # Every YEAR a whep-normalize label WITH A BRACKETED QUALIFIER occurs in, pinned to its

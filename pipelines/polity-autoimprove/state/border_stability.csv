@@ -264,7 +264,9 @@ CHN-1945-1947,1945,1947,710,national,cshapes-2.0,7532446,stable_confirmed,1,1945
 CHN-1947-1949,1947,1949,710,national,cshapes-2.0,7593571,stable_confirmed,1,1947-1948,0,7593654,7593654,,,0.999,-0.0
 CHN-1949-1950,1949,1950,710,national,cshapes-2.0,7557599,no_reference,0,,0,,,,,,
 CHN-1950-2025,1950,2025,,national,cshapes-2.0,9369120,no_reference,0,,0,,,,,,
+CHN-JEH-1945-1955,1945,1955,,subnational,constructed,149495,no_reference,0,,0,,,,,,
 CHN-P22-1939-1953,1939,1953,,subnational,constructed,5110763,no_reference,0,,0,,,,,,
+CHN-SIK-1939-1955,1939,1955,,subnational,constructed,410021,no_reference,0,,0,,,,,,
 CHN-XJ-1884-2025,1884,2025,,subnational,gadm-4.1-adm1,1599290,no_reference,0,,0,,,,,,
 CHN-XZ-1951-2025,1951,2025,,subnational,gadm-4.1-adm1,1125941,no_reference,0,,0,,,,,,
 CHNMC-1932-1945,1932,1945,,aggregate,constructed,7502092,no_reference,0,,0,,,,,,
@@ -904,11 +906,13 @@ KEN-1963-2025,1963,2025,501,national,cshapes-2.0,581930,stable_where_covered,1,1
 KER-1887-2025,1887,2025,,territory,constructed,34,no_reference,0,,0,,,,,,
 KEUG-1907-1924,1907,1924,,aggregate,constructed,918112,no_reference,0,,0,,,,,,
 KEUG-1924-1962,1924,1962,,aggregate,constructed,823944,no_reference,0,,0,,,,,,
+KGW-1898-1945,1898,1945,,colonial,constructed,1061,no_reference,0,,0,,,,,,
 KGZ-1991-2025,1991,2025,703,national,cshapes-2.0,199548,stable_where_covered,1,1991-2019,0,199565,199565,,,0.997,-0.01
 KHM-1800-1904,1800,1904,,national,cshapes-2.0,130348,no_reference,0,,0,,,,,,
 KHM-1904-1907,1904,1907,,national,cshapes-2.0,149038,no_reference,0,,0,,,,,,
 KHM-1907-1953,1907,1953,811,national,cshapes-2.0,181798,stable_confirmed,1,1907-1952,0,181751,181751,,,0.998,0.03
 KHM-1953-2025,1953,2025,811,national,cshapes-2.0,181798,stable_where_covered,1,1953-2019,0,181751,181751,,,0.998,0.03
+KIA-1898-1922,1898,1922,,colonial,constructed,541,no_reference,0,,0,,,,,,
 KIR-1800-2025,1800,2025,946,national,gadm-4.1-adm0,1010,no_reference,0,,0,,,,,,
 KIR-BAN-1900-2025,1900,2025,,subnational,constructed,7,no_reference,0,,0,,,,,,
 KIR-PHX-1937-2025,1937,2025,,subnational,constructed,43,no_reference,0,,0,,,,,,
@@ -1382,6 +1386,7 @@ THA-1904-1907,1904,1907,800,national,cshapes-2.0,585491,stable_confirmed,1,1904-
 THA-1907-1909,1907,1909,800,national,cshapes-2.0,552707,stable_confirmed,1,1907-1908,0,552812,552812,,,0.997,-0.02
 THA-1909-2025,1909,2025,800,national,cshapes-2.0,512149,stable_where_covered,1,1909-2019,0,512205,512205,,,0.998,-0.01
 TIB-1913-1950,1913,1950,,national,gadm-4.1-adm1,1125941,no_reference,0,,0,,,,,,
+TIJ-1901-1943,1901,1943,,colonial,constructed,0,no_reference,0,,0,,,,,,
 TJK-1991-2025,1991,2025,702,national,cshapes-2.0,142363,stable_where_covered,1,1991-2019,0,142405,142405,,,0.996,-0.03
 TKL-1800-2025,1800,2025,,territory,gadm-4.1-adm0,16,no_reference,0,,0,,,,,,
 TKM-1991-2025,1991,2025,701,national,cshapes-2.0,471617,stable_where_covered,1,1991-2019,0,471678,471678,,,0.998,-0.01

@@ -4297,6 +4297,98 @@ def build_shn_asc_1922_2025() -> ogr.Geometry:
     return _union(_gadm_adm1("SHN.2_1"), _gadm_adm1("SHN.1_1"))
 
 
+# ---------- whep-normalize batch 5 (2026-12-25, issue #706) ----------
+# Reproducibly fetched CC0 historical vector datasets:
+#   - OpenHistoricalMap Overpass JSON extracts (scripts/sources/openhistoricalmap/fetch.sh)
+#   - Virtual Shanghai / ENP-China 1947-1949 ROC provinces (scripts/sources/roc-provinces-1947/fetch.sh)
+OHM_DIR = REPO_ROOT / "data/geodata/openhistoricalmap"
+ROC_1947_SHP = REPO_ROOT / "data/geodata/roc-provinces-1947/Prov_1947_1949/1947_1949.shp"
+
+
+def _ohm_json_to_shapely(fname: str):
+    """Build a valid shapely polygonal geometry from an OHM Overpass `out geom;` JSON file."""
+    import json
+    from shapely.geometry import LineString, Polygon
+    from shapely.ops import polygonize, unary_union
+    import shapely
+
+    path = OHM_DIR / fname
+    if not path.exists():
+        raise FileNotFoundError(f"{path} missing - run scripts/sources/openhistoricalmap/fetch.sh first.")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    el = data["elements"][0]
+    if el.get("type") == "way":
+        coords = [(p["lon"], p["lat"]) for p in el["geometry"]]
+        return shapely.make_valid(Polygon(coords))
+    outer_lines, inner_lines = [], []
+    for m in el.get("members", []):
+        if m.get("type") == "way" and "geometry" in m:
+            coords = [(p["lon"], p["lat"]) for p in m["geometry"]]
+            if len(coords) >= 2:
+                ls = LineString(coords)
+                if m.get("role") == "inner":
+                    inner_lines.append(ls)
+                else:
+                    outer_lines.append(ls)
+    geom = unary_union(list(polygonize(outer_lines)))
+    if inner_lines:
+        inners = list(polygonize(inner_lines))
+        if inners:
+            geom = geom.difference(unary_union(inners))
+    return shapely.make_valid(geom)
+
+
+def _roc_1947_province(name: str) -> ogr.Geometry:
+    """Read a named province (`p_47_49_na`) from Virtual Shanghai 1947-1949 ROC shapefile in WGS84."""
+    import geopandas as gpd
+    import shapely
+
+    if not ROC_1947_SHP.exists():
+        raise FileNotFoundError(
+            f"{ROC_1947_SHP} missing - run scripts/sources/roc-provinces-1947/fetch.sh first."
+        )
+    gdf = gpd.read_file(ROC_1947_SHP).to_crs("EPSG:4326")
+    sub = gdf[gdf["p_47_49_na"] == name]
+    if sub.empty:
+        raise LookupError(f"{ROC_1947_SHP.name} has no p_47_49_na={name!r}")
+    return _shapely_to_ogr(shapely.make_valid(sub.geometry.union_all()))
+
+
+def build_kia_1898_1922() -> ogr.Geometry:
+    """Kiautschou Bay Leased Territory (1898-1922): OpenHistoricalMap relation 2889899
+    (Deutsches Pachtgebiet Kiautschou, CC0) clipped to GADM 4.1 CHN ADM0 land (~549.2 vs 552 km2)."""
+    ohm = _ohm_json_to_shapely("kiautschou_2889899.json")
+    chn_land = _ogr_to_shapely(_gadm_country("CHN", 0, "CHN"))
+    return _shapely_to_ogr(ohm.intersection(chn_land))
+
+
+def build_tij_1901_1943() -> ogr.Geometry:
+    """Italian Concession of Tianjin (1901-1943): OpenHistoricalMap way 199889935
+    (Concessione italiana di Tientsin, CC0; 0.453 vs 0.458 km2 official / 0.5 km2 IIA stated)."""
+    return _shapely_to_ogr(_ohm_json_to_shapely("tianjin_italian_199889935.json"))
+
+
+def build_kgw_1898_1945() -> ogr.Geometry:
+    """Kwangchowan Leased Territory (1898-1945): OpenHistoricalMap relation 2889933
+    (Territoire de Kouang-Tchéou-Wan, CC0) clipped to GADM 4.1 CHN Zhanjiang urban district
+    (CHN.6.18.6_1, excluding Suixi/Leizhou spillover; ~1,077 km2 vs 842 km2 1900 survey / 1,300 km2 conventional)."""
+    ohm = _ohm_json_to_shapely("kwangchowan_2889933.json")
+    zj = _ogr_to_shapely(_gadm_country("CHN", 3, "CHN.6.18.6_1"))
+    return _shapely_to_ogr(ohm.intersection(zj))
+
+
+def build_chn_jeh_1945_1955() -> ogr.Geometry:
+    """Jehol Province (Rehe, 1945-1955): Virtual Shanghai / ENP-China 1947-1949 ROC province
+    boundary (`p_47_49_na = 'Jehol'`, s_id=15, CC0; 149,531 vs 179,980 km2 FAO 1952 stated)."""
+    return _roc_1947_province("Jehol")
+
+
+def build_chn_sik_1939_1955() -> ogr.Geometry:
+    """Sikang Province (Xikang, 1939-1955): Virtual Shanghai / ENP-China 1947-1949 ROC province
+    boundary (`p_47_49_na = 'Xikang'`, s_id=3, CC0; 409,999 vs 451,520 km2 FAO 1952 stated)."""
+    return _roc_1947_province("Xikang")
+
+
 BUILDERS = [
     (
         "CZN-1903-1979",
@@ -6207,6 +6299,42 @@ BUILDERS = [
         build_shn_asc_1922_2025,
         "GADM 4.1 ADM1 Saint Helena (SHN.2_1) union Ascension (SHN.1_1), excluding Tristan da Cunha "
         "(SHN.3_1); ~222.3 km2 vs UN Demographic Yearbook 1949-52 stated 210 km2 (+5.9%; issue #743).",
+    ),
+    (
+        "KIA-1898-1922",
+        "Kiautschou Bay Leased Territory (1898-1922)",
+        build_kia_1898_1922,
+        "OpenHistoricalMap relation 2889899 (Deutsches Pachtgebiet Kiautschou, CC0) clipped to "
+        "GADM 4.1 CHN ADM0 land (~549.2 vs 552.0 km2 German official, -0.51%; issue #706 batch 5).",
+    ),
+    (
+        "TIJ-1901-1943",
+        "Italian Concession of Tianjin (1901-1943)",
+        build_tij_1901_1943,
+        "OpenHistoricalMap way 199889935 (Concessione italiana di Tientsin, CC0; 0.453 vs 0.458 km2 "
+        "official / 0.5 km2 IIA 1909-1925 stated across all 6 data years 1911-1932; issue #706 batch 5).",
+    ),
+    (
+        "KGW-1898-1945",
+        "Kwangchowan Leased Territory (1898-1945)",
+        build_kgw_1898_1945,
+        "OpenHistoricalMap relation 2889933 (Territoire de Kouang-Tchéou-Wan, CC0) clipped to GADM 4.1 "
+        "CHN Zhanjiang urban district (CHN.6.18.6_1; ~1,077 km2 vs 842 km2 1900 land survey and 1,300 km2 "
+        "conventional area, proxy reflecting post-1958 coastal reclamation; issue #706 batch 5).",
+    ),
+    (
+        "CHN-JEH-1945-1955",
+        "Jehol Province (Rehe, 1945-1955)",
+        build_chn_jeh_1945_1955,
+        "Virtual Shanghai / Modern China Geospatial Database (ENP-China, CC0 1.0) 1947-1949 ROC province "
+        "boundary (`Jehol`, s_id=15; ~149,531 vs 179,980 km2 FAO 1952 stated, -16.9%; issue #706 batch 5).",
+    ),
+    (
+        "CHN-SIK-1939-1955",
+        "Sikang Province (Xikang, 1939-1955)",
+        build_chn_sik_1939_1955,
+        "Virtual Shanghai / Modern China Geospatial Database (ENP-China, CC0 1.0) 1947-1949 ROC province "
+        "boundary (`Xikang`, s_id=3; ~409,999 vs 451,520 km2 FAO 1952 stated, -9.2%; issue #706 batch 5).",
     ),
 ]
 

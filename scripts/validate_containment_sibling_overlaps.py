@@ -108,6 +108,34 @@ BASELINE: dict[tuple[str, str, str], str] = {
         "straddle: Princely States vs future Indian Union (orthogonal constitutional vs 1947 partition cuts, 72.35%; issue 706)",
     ("IND-1937-1947", "IND-PST-1886-1947", "PAK-1937-1947"):
         "straddle: Princely States vs future Pakistan (orthogonal constitutional vs 1947 partition cuts, 31.39%; issue 706)",
+    # Added 2026-12-25 (whep-normalize batch 5, issue #706): Virtual Shanghai / ENP-China 1947-1949
+    # ROC provincial boundaries (`CHN-JEH-1945-1955` Jehol, `CHN-SIK-1939-1955` Sikang) coexist inside
+    # the 1945-1955 China rows beside modern post-1955 GADM 4.1 proxies (`MAN-1945-1950` /
+    # `MAN-1950-1955` whose modern Liaoning `CHN.18_1` absorbed Chaoyang/Fuxin after Jehol's 1955
+    # abolition; `CHN-XZ-1951-2025` whose modern TAR `CHN.29_1` absorbed Chamdo after Sikang's 1955
+    # abolition; and `CHN-P22-1939-1953` whose modern prefecture subtraction differs along Hebei and
+    # Sichuan lines). Neither member contains the other; pinning preserves authentic 1947 ROC areas
+    # (149.5k vs 180.0k FAO Jehol; 410.0k vs 451.5k FAO Sikang) and zero WKB drift on untouched rows.
+    ("CHN-1945-1947", "CHN-JEH-1945-1955", "CHN-P22-1939-1953"):
+        "vintage offset: Virtual Shanghai 1947 Jehol vs modern GADM Chengde boundary in CHN-P22 (3.38%; issue 706)",
+    ("CHN-1945-1947", "CHN-JEH-1945-1955", "MAN-1945-1950"):
+        "vintage straddle: Virtual Shanghai 1947 Jehol vs modern post-1955 Liaoning proxy in MAN-1945-1950 (17.21%; issue 706)",
+    ("CHN-1947-1949", "CHN-JEH-1945-1955", "CHN-P22-1939-1953"):
+        "vintage offset: Virtual Shanghai 1947 Jehol vs modern GADM Chengde boundary in CHN-P22 (3.38%; issue 706)",
+    ("CHN-1947-1949", "CHN-JEH-1945-1955", "MAN-1945-1950"):
+        "vintage straddle: Virtual Shanghai 1947 Jehol vs modern post-1955 Liaoning proxy in MAN-1945-1950 (17.21%; issue 706)",
+    ("CHN-1949-1950", "CHN-JEH-1945-1955", "CHN-P22-1939-1953"):
+        "vintage offset: Virtual Shanghai 1947 Jehol vs modern GADM Chengde boundary in CHN-P22 (3.38%; issue 706)",
+    ("CHN-1949-1950", "CHN-JEH-1945-1955", "MAN-1945-1950"):
+        "vintage straddle: Virtual Shanghai 1947 Jehol vs modern post-1955 Liaoning proxy in MAN-1945-1950 (17.21%; issue 706)",
+    ("CHN-1950-2025", "CHN-JEH-1945-1955", "CHN-P22-1939-1953"):
+        "vintage offset: Virtual Shanghai 1947 Jehol vs modern GADM Chengde boundary in CHN-P22 (3.38%; issue 706)",
+    ("CHN-1950-2025", "CHN-JEH-1945-1955", "MAN-1950-1955"):
+        "vintage straddle: Virtual Shanghai 1947 Jehol vs modern post-1955 Liaoning proxy in MAN-1950-1955 (17.21%; issue 706)",
+    ("CHN-1950-2025", "CHN-P22-1939-1953", "CHN-SIK-1939-1955"):
+        "vintage offset: Virtual Shanghai 1947 Sikang vs modern GADM Sichuan boundary in CHN-P22 (2.09%; issue 706)",
+    ("CHN-1950-2025", "CHN-SIK-1939-1955", "CHN-XZ-1951-2025"):
+        "vintage straddle: Virtual Shanghai 1947 Sikang (incl. Chamdo) vs modern post-1955 TAR proxy CHN-XZ (60.29%; issue 706)",
 }
 
 
