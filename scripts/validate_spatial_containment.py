@@ -366,6 +366,14 @@ LEGITIMATE_CONTAINERS = frozenset({
     "FMSSG-1909-1946", "GMIC-1899-1914", "IDNG-1949-1963", "INDCH-1954-1975",
     "MARSM-1912-1956", "MARTUN-1911-1956", "PMS-1909-1946", "RPM-1934-1952",
     "SENMLI-1919-1944", "SGPCC-1903-1956", "SGPCXR-1900-1958", "SSM-1914-1945",
+    # Added 2026-12-25 (whep-normalize batch 4, issue #706, WP-P2/WP-P3/WP-P7):
+    # - FAOF-1960-1961: 1960 Former French West Africa aggregate holding the 8 successor states.
+    # - CHN-1921-1932: pushed from 2 to 3 legitimate sub-polities by British Weihaiwei (WEH-1898-1930)
+    #   alongside KWA-1905-1945 and MAN-1921-1932.
+    # - NGNC-1916-1961: pushed from 2 to 3 by BCM-AB-1916-1961 (Adamawa/Bornu divisions inside BCM-N).
+    # - F248-1920-1947: Kingdom of Yugoslavia CShapes 345 polygon does not carve out the 26 km2
+    #   Free State of Fiume (FIU-1920-1924), pushing it from 2 (SER-1918-1945, SER-1945-2006) to 3.
+    "CHN-1921-1932", "F248-1920-1947", "FAOF-1960-1961", "NGNC-1916-1961",
 })
 
 ap = argparse.ArgumentParser()

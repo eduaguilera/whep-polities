@@ -293,7 +293,7 @@ FIXTURE = (
 QUALIFIED_LABEL_YEARS = (
     ('australia (excl victoria)', 'AUS-XVIC-1901-2025', "1934-1938"),
     ('british india (excl burma)', 'IND-1937-1947', "1926-1937"),
-    ('british india (excl burma): british provinces', None, "1932-1936"),
+    ('british india (excl burma): british provinces', 'IND-BRP-1937-1947', "1932-1936"),
     ('british mauritius: other islands (excl rodrigues)', 'MUS-XROD-1814-1965', "1937 1957"),
     ('china (incl jehol, manchuria, sikang, sinkiang, taiwan, tibet)', 'CHNT-1947-1949', "1947"),
     ('china (incl manchuria); taiwan', 'CHT-1950-2025', "1953"),
@@ -302,14 +302,14 @@ QUALIFIED_LABEL_YEARS = (
     ('french morocco (former)', 'MAR-1911-1956', "1934-1938 1947-1955"),
     ('french morocco (former)', 'MAR-FRZ-1956-1975', "1956-1960"),
     ('french west africa (former)', 'AOF-1895-1960', "1959"),
-    ('french west africa (former)', None, "1960"),
+    ('french west africa (former)', 'FAOF-1960-1961', "1960"),
     ('italian somaliland (former)', 'ITS-1908-1960', "1946-1959"),
-    ('italian somaliland (former)', None, "1960"),
+    ('italian somaliland (former)', 'SOM-IS-1960-1961', "1960"),
     ('other countries in asia (excl china)', None, "1948-1950 1952-1954"),
-    ('russia (excl far east, transcaucasia, turkestan)', None, "1909-1913"),
+    ('russia (excl far east, transcaucasia, turkestan)', 'F228-XFTT-1921-1926', "1909-1913"),
     ('spanish morocco (former)', 'SMO-1912-1956', "1934-1938 1945 1947-1955"),
     ('spanish morocco (former)', 'MAR-SPN-1956-1975', "1956-1960"),
-    ('ussr (excl far east, transcaucasia, turkestan)', None, "1922-1925"),
+    ('ussr (excl far east, transcaucasia, turkestan)', 'F228-XFTT-1921-1926', "1922-1925"),
     ('ussr (incl dagestan)', 'F228-1921-1940', "1934 1939"),
 )
 QUALIFIED_LABEL_SOURCE = "whep-normalize"

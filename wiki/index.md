@@ -14,17 +14,17 @@ double the real polity total.)
 
 | Metric | Value |
 |---|---|
-| Polities in the database | 1517 |
-| Polity pages | 1517 |
-| Sources ingested | 50 |
-| `status: draft` | 1408 |
+| Polities in the database | 1531 |
+| Polity pages | 1531 |
+| Sources ingested | 51 |
+| `status: draft` | 1422 |
 | `status: reviewed` | 59 |
 | `status: superseded` / `retired` | 27 / 23 |
 | Pages with no source citation | 627 |
 | Pages citing biger-1995 | 429 |
 | Open questions (`### oq-`) | 2011 |
 
-**By continent:** Europe 415 · Africa 361 · Asia 315 · North America 178 · South America 162 · Oceania 78 · Antarctica 5 · World 2
+**By continent:** Europe 418 · Africa 367 · Asia 320 · North America 178 · South America 162 · Oceania 78 · Antarctica 5 · World 2
 
 Regenerate with `python3 scripts/update_wiki_index.py`. The authoritative
 catalog is `data/final/polities_database.csv`; the per-continent notes below

@@ -40,3 +40,24 @@ for iso in "${COUNTRIES[@]}"; do
   fi
 done
 echo "Wrote: $ADM0"
+
+# Per-country ADM2 GeoJSONs downloaded only for constructed recipes (never appended to
+# gbopen_adm0.gpkg). Added 2026-12-25 (whep-normalize batch 4, issue #706): NGA ADM2
+# supplies land-only LGA outlines for the Federal Territory of Lagos (NGA-LA-1954-1967),
+# avoiding GADM 4.1's 230 km2 Lagos Lagoon water polygon merged into Lagos Island LGA.
+ADM2_FETCH_ONLY=(
+  NGA
+)
+for iso in "${ADM2_FETCH_ONLY[@]}"; do
+  CFILE="$OUT_DIR/geoBoundaries-${iso}-ADM2.geojson"
+  URL="https://github.com/wmgeolab/geoBoundaries/raw/${COMMIT}/releaseData/gbOpen/${iso}/ADM2/geoBoundaries-${iso}-ADM2.geojson"
+  if [ ! -f "$CFILE" ]; then
+    if curl -fL -A "Mozilla/5.0" -o "$CFILE" "$URL"; then
+      echo "Fetched: $CFILE"
+    else
+      rm -f "$CFILE"
+      echo "ERROR: failed to download ${URL}" >&2
+      exit 1
+    fi
+  fi
+done
