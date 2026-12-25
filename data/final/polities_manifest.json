@@ -217,9 +217,9 @@
  },
  "label_alias_map": {
   "path": "data/final/label_alias_map.csv",
-  "sha256": "df713f0743593c43e8391b1a8d88052275c124ab8991143d4b19b662e5df0984",
-  "aliases": 3506,
-  "labels": 1961,
+  "sha256": "6fb3facf4748ef4c24f6cddf07e0e2fbfce35ae36bd12b9e5ac880b19cec20c6",
+  "aliases": 3522,
+  "labels": 1963,
   "sources": [
    "crops-manure-n",
    "eurostat-nuts2013",
@@ -228,6 +228,7 @@
    "fao1952",
    "faostat",
    "federico_tena",
+   "fishstat",
    "fishstat-trade",
    "ibge-uf",
    "ihme-gbd",
