@@ -6,26 +6,54 @@ I-43167 records legal entry into force on 2000-07-04. These tests enforce
 an explicit annual-2000 representation, not daily statistical precision.
 """
 from pathlib import Path
+import re
+import sys
 import unittest
 
 import yaml
 
-from _common import DEAD_STATUS
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 
-ROOT = Path(__file__).resolve().parents[1]
+from _common import DEAD_STATUS  # noqa: E402
+
+ROOT = SCRIPTS_DIR.parent
+_FM_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", re.DOTALL)
 
 
-def reporting_period(iso3, year):
+def _parse_frontmatter(text: str) -> str | None:
+    match = _FM_RE.match(text)
+    if not match:
+        return None
+    return match.group(1)
+
+
+def _is_int_year(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def reporting_period(iso3: str, year: int, wiki_dir: Path | None = None):
+    polities_dir = wiki_dir if wiki_dir is not None else ROOT / "wiki" / "polities"
     matches = []
-    for path in (ROOT / "wiki" / "polities").glob("*.md"):
-        text = path.read_text(encoding="utf-8")
-        if not text.startswith("---\n"):
+    for path in sorted(polities_dir.glob("*.md")):
+        if path.name.startswith("_"):
             continue
-        row = yaml.safe_load(text.split("---", 2)[1])
+        text = path.read_text(encoding="utf-8")
+        fm_text = _parse_frontmatter(text)
+        if not fm_text or iso3 not in fm_text:
+            continue
+        row = yaml.safe_load(fm_text)
+        if not isinstance(row, dict):
+            continue
+        start_year = row.get("start_year")
+        end_year = row.get("end_year")
         if (
             row.get("iso3") == iso3
             and row.get("status") not in DEAD_STATUS
-            and row.get("start_year", 9999) <= year < row.get("end_year", 0)
+            and _is_int_year(start_year)
+            and _is_int_year(end_year)
+            and start_year <= year < end_year
         ):
             matches.append(row)
     return matches

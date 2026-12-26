@@ -22,8 +22,73 @@
 # Prerequisite for a full polygon rebuild: raw polygon sources fetched into
 # data/geodata/<slug>/. See scripts/sources/<slug>/fetch.* to (re)download.
 set -euo pipefail
-PROJ_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PROJ_ROOT="$(cd "$(dirname -- "$0")/.." && pwd)"
 cd "$PROJ_ROOT"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  bash scripts/rebuild.sh [--check | build_database.py args...]
+
+Options:
+  --check                     Verify all derived tables, wiki index, and manifest without writing.
+  --sync-attributes           Sync CSV and GeoPackage attributes without rebuilding geometries.
+  --allow-fewer-geometries    Forward to build_database.py.
+  --simplify-tolerance VALUE  Forward to build_database.py.
+  --densify-tolerance VALUE   Forward to build_database.py.
+  -h, --help                  Show this help and exit without modifying any file.
+EOF
+}
+
+CHECK_MODE=0
+SYNC_ATTRIBUTES=0
+BUILD_ARGS=()
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --check)
+      CHECK_MODE=1
+      shift
+      ;;
+    --sync-attributes)
+      SYNC_ATTRIBUTES=1
+      BUILD_ARGS+=("$1")
+      shift
+      ;;
+    --allow-fewer-geometries)
+      BUILD_ARGS+=("$1")
+      shift
+      ;;
+    --simplify-tolerance|--densify-tolerance)
+      if [ $# -lt 2 ]; then
+        echo "ERROR: $1 requires a value." >&2
+        usage >&2
+        exit 2
+      fi
+      BUILD_ARGS+=("$1" "$2")
+      shift 2
+      ;;
+    --simplify-tolerance=*|--densify-tolerance=*)
+      BUILD_ARGS+=("$1")
+      shift
+      ;;
+    *)
+      echo "ERROR: unknown argument: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [ "$CHECK_MODE" -eq 1 ] && [ "${#BUILD_ARGS[@]}" -gt 0 ]; then
+  echo "ERROR: --check cannot be combined with build flags (${BUILD_ARGS[*]})." >&2
+  usage >&2
+  exit 2
+fi
 
 OFFLINE_PUBLISHERS=(
   scripts/write_faostat_area_map.py
@@ -36,9 +101,9 @@ OFFLINE_PUBLISHERS=(
 
 # Check-only mode: verify every derived table, wiki index, and manifest
 # without modifying any file.
-if [[ " $* " == *" --check "* ]]; then
+if [ "$CHECK_MODE" -eq 1 ]; then
   echo "Checking database, published tables, wiki index, and manifest..."
-  python3 scripts/build_database.py "$@"
+  python3 scripts/build_database.py --check
   for pub in "${OFFLINE_PUBLISHERS[@]}"; do
     python3 "$pub" --check
   done
@@ -49,22 +114,24 @@ if [[ " $* " == *" --check "* ]]; then
 fi
 
 # Step 0: rebuild derived `constructed` and `reporting-areas` polygons from
-# whatever raw upstream sources are already fetched. Cheap and deterministic;
-# keeps derived GeoJSONs in sync so build_database.py picks up updates.
-if [ -f data/geodata/cshapes-2.0/CShapes-2.0.shp ]; then
-  echo "Rebuilding derived 'constructed' polygons..."
-  python3 scripts/sources/constructed/build.py
-  echo
-fi
+# whatever raw upstream sources are already fetched. Skipped for
+# --sync-attributes, which leaves geometries untouched.
+if [ "$SYNC_ATTRIBUTES" -eq 0 ]; then
+  if [ -f data/geodata/cshapes-2.0/CShapes-2.0.shp ]; then
+    echo "Rebuilding derived 'constructed' polygons..."
+    python3 scripts/sources/constructed/build.py
+    echo
+  fi
 
-if [ -f data/geodata/gadm-4.1/gadm41_adm0.gpkg ]; then
-  echo "Rebuilding derived 'reporting-areas' polygons..."
-  python3 scripts/sources/reporting-areas/build.py
-  echo
+  if [ -f data/geodata/gadm-4.1/gadm41_adm0.gpkg ]; then
+    echo "Rebuilding derived 'reporting-areas' polygons..."
+    python3 scripts/sources/reporting-areas/build.py
+    echo
+  fi
 fi
 
 # Step 1: master DB (CSV + GeoPackage).
-python3 scripts/build_database.py "$@"
+python3 scripts/build_database.py ${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"}
 
 # Step 2: offline publishers (all read committed wiki/state/DB only).
 echo
@@ -76,15 +143,25 @@ done
 # Optional geodata-dependent publisher: only regenerate polygon_feature_index.csv
 # when every source declared in scripts/sources.yaml is fetched locally, so a
 # partial checkout never truncates unfetched sources from the index.
-if python3 -c '
+sources_check_rc=0
+python3 -c '
 import os, sys, yaml
-cfg = yaml.safe_load(open("scripts/sources.yaml", encoding="utf-8")).get("sources", {})
+with open("scripts/sources.yaml", encoding="utf-8") as fh:
+    doc = yaml.safe_load(fh)
+if not isinstance(doc, dict):
+    sys.exit(2)
+cfg = doc.get("sources") or {}
+if not isinstance(cfg, dict) or not cfg:
+    sys.exit(10)
 missing = [k for k, v in cfg.items() if not os.path.exists(v["file"])]
-sys.exit(0 if not missing else 1)
-' 2>/dev/null; then
+sys.exit(0 if not missing else 10)
+' || sources_check_rc=$?
+if [ "$sources_check_rc" -eq 0 ]; then
   python3 scripts/write_feature_index.py
-else
+elif [ "$sources_check_rc" -eq 10 ]; then
   echo "Skipping scripts/write_feature_index.py (not all sources in scripts/sources.yaml are fetched under data/geodata/)."
+else
+  exit "$sources_check_rc"
 fi
 
 # Step 3: wiki index coverage table and status tokens.
@@ -106,13 +183,15 @@ bash site/build_wiki.sh
 if command -v Rscript > /dev/null 2>&1 && [ -f data/external/before_1961.csv ]; then
   echo
   echo "Running pre-1961 agricultural crosslink (pipelines/pre1961-matching/match.R)..."
-  Rscript pipelines/pre1961-matching/match.R > /dev/null 2>&1 \
-    && echo "  pre-1961 crosslink done." \
-    || { echo "  WARN: match.R failed; site/pre1961/ may be stale." >&2; }
-  # Re-run build_wiki.sh to propagate the refreshed data/compiled/pre1961/
-  # files into site/pre1961/.
-  bash site/build_wiki.sh > /dev/null 2>&1
-  echo "  site/pre1961/ refreshed from data/compiled/pre1961/."
+  if Rscript pipelines/pre1961-matching/match.R > /dev/null 2>&1; then
+    echo "  pre-1961 crosslink done."
+    # Re-run build_wiki.sh to propagate the refreshed data/compiled/pre1961/
+    # files into site/pre1961/.
+    bash site/build_wiki.sh > /dev/null 2>&1
+    echo "  site/pre1961/ refreshed from data/compiled/pre1961/."
+  else
+    echo "  WARN: match.R failed; site/pre1961/ may be stale." >&2
+  fi
 else
   echo
   echo "Skipping pre-1961 crosslink (need Rscript + data/external/before_1961.csv)."
