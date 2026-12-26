@@ -802,13 +802,18 @@ def test_atomic_writes_check_d_catches_module_level_and_fake_unlink_mkstemp(
     # (iii) Function mentioning "mkstemp" only as a string literal must NOT be flagged
     d3 = tmp_path / "literal_only"
     s3 = _setup_atomic_repo(d3)
+    p_base = _run_script(s3)
+    assert p_base.returncode == 0, p_base.stdout + p_base.stderr
+    base_line = next(
+        line for line in p_base.stdout.splitlines() if line.startswith("D. mkstemp writers:")
+    )
     _write(
         d3 / "pipelines/doc_mkstemp.py",
         'def inspect():\n    return "mkstemp"\n',
     )
     p3 = _run_script(s3)
     assert p3.returncode == 0, p3.stdout + p3.stderr
-    assert "D. mkstemp writers: 0 scanned" in p3.stdout
+    assert base_line in p3.stdout
 
 
 # ---------------------------------------------------------------------------
@@ -1052,6 +1057,38 @@ def test_tb_guard_accepts_annotated_volatile_and_sys_exit_nonzero(
     )
     proc = _run_script(script)
     assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_tb_guard_rejects_opt_in_splice_or_nested_conditional_exit(
+    tmp_path: Path,
+) -> None:
+    for case_name, guard_block in (
+        (
+            "opt_in_splice_block",
+            'if "--splice" in sys.argv and _missing:\n    sys.exit(1)\n',
+        ),
+        (
+            "nested_conditional_exit",
+            "if _missing:\n    if bad:\n        sys.exit(1)\n",
+        ),
+    ):
+        case_dir = tmp_path / case_name
+        script = _copy_script(case_dir, "validate_territory_basis_write_guard.py")
+        _write(
+            case_dir / "pipelines/polity-autoimprove/04_territory_basis.py",
+            "import os, sys\n"
+            '_DEST = "territory_basis.csv"\n'
+            "_VOLATILE = {\n"
+            '    "layerb_data_rows": "matched_rows.parquet",\n'
+            '    "priority_review": "territorial_flagged.json",\n'
+            "}\n"
+            "_missing = []\n"
+            f"{guard_block}"
+            "out.to_csv(_DEST, index=False)\n",
+        )
+        proc = _run_script(script)
+        assert proc.returncode != 0, f"{case_name} passed silently:\n{proc.stdout}"
+        assert "no module-level guard" in proc.stdout
 
 
 # ---------------------------------------------------------------------------
