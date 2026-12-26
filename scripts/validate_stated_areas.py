@@ -67,6 +67,7 @@ from __future__ import annotations
 
 import collections
 import csv
+import math
 import os
 import re
 import sys
@@ -707,7 +708,7 @@ def normalise_label(raw: str) -> str:
     return re.sub(r"\s+", " ", text).strip(" :")
 
 
-def load_lexicon() -> dict:
+def load_lexicon(errors: list | None = None) -> dict:
     """Map each normalised source label to the English label(s) the matcher can route.
 
     YEAR-AWARE SINCE ISSUE 581. A form maps to a LIST of (year_start, year_end, english_label),
@@ -726,12 +727,36 @@ def load_lexicon() -> dict:
         return {}
     out: dict[str, list] = {}
     with open(LEXICON_PATH, encoding="utf-8") as fh:
-        for r in csv.DictReader(fh):
+        for lineno, r in enumerate(csv.DictReader(fh), start=2):
             form, label = r.get("normalised_form"), r.get("english_label")
             if not form or not label:
                 continue
-            y0 = int(r["year_start"]) if (r.get("year_start") or "").strip() else None
-            y1 = int(r["year_end"]) if (r.get("year_end") or "").strip() else None
+            raw0 = (r.get("year_start") or "").strip()
+            raw1 = (r.get("year_end") or "").strip()
+            try:
+                y0 = int(raw0) if raw0 else None
+                y1 = int(raw1) if raw1 else None
+            except ValueError:
+                if errors is not None:
+                    errors.append(
+                        f"source_label_lexicon.csv row {lineno} ({form}): non-integer year bound "
+                        f"({raw0!r}, {raw1!r})"
+                    )
+                continue
+            if (y0 is None) != (y1 is None):
+                if errors is not None:
+                    errors.append(
+                        f"source_label_lexicon.csv row {lineno} ({form}): half-bounded year range "
+                        f"({y0!r}, {y1!r}) — specify both year_start and year_end, or leave both blank"
+                    )
+                continue
+            if y0 is not None and y1 is not None and y0 > y1:
+                if errors is not None:
+                    errors.append(
+                        f"source_label_lexicon.csv row {lineno} ({form}): inverted year range "
+                        f"{y0}-{y1}"
+                    )
+                continue
             out.setdefault(form, []).append((y0, y1, label))
     return out
 
@@ -795,7 +820,8 @@ def analyse():
         verbose=False,
     )
 
-    lexicon = load_lexicon()
+    lexicon_errors: list[str] = []
+    lexicon = load_lexicon(lexicon_errors)
     lex_tried, lex_live = {}, set()
     # Raises if the table is missing: silently skipping it would move a statement back onto the
     # territory the matcher took its row away from, with every count still plausible.
@@ -923,7 +949,7 @@ def analyse():
             lex_tried.setdefault(target, set()).add((row["source"], year))
             if code:
                 lex_live.add(target)
-        if not code or code not in ours or stated <= 0:
+        if not code or code not in ours or not math.isfinite(stated) or stated <= 0:
             continue
         pairs[(code, row["source"], year)] = ours[code] / stated
         allstated.setdefault(code, []).append((stated, row["source"], row["edition"], row["label"]))
@@ -982,6 +1008,7 @@ def analyse():
         "names": names,
         "statements": statements,
         "lexicon": lexicon,
+        "lexicon_errors": lexicon_errors,
         "lex_inert": sorted(t for t in lex_tried if t not in lex_live),
         "pairs": pairs,
         "allstated": allstated,
@@ -1001,7 +1028,7 @@ def main() -> int:
     lex_inert = result["lex_inert"]
     allstated, suspect, diverged = result["allstated"], result["suspect"], result["diverged"]
 
-    problems = []
+    problems = list(result.get("lexicon_errors") or [])
     baselined = {k[0] for k in BASELINE}
     for key in sorted(diverged):
         if key[0] in baselined:
@@ -1014,7 +1041,12 @@ def main() -> int:
         )
     seen = {k[0] for k in diverged}
     for key in sorted(BASELINE):
-        if key[0] in ours and key[0] not in seen:
+        if key[0] not in ours:
+            problems.append(
+                f"{key[0]} / {key[1]} is baselined as diverging but {key[0]} has no geometry "
+                f"in polities_database.gpkg -- remove its stale entry"
+            )
+        elif key[0] not in seen:
             problems.append(
                 f"{key[0]} / {key[1]} is baselined as diverging but is now within "
                 f"{TOLERANCE:.0%} -- remove its entry"
@@ -1049,9 +1081,12 @@ def main() -> int:
         if not (row.get("stated_area_km2") or "").strip():
             continue
         try:
-            dup[normalise_label(row["label"])][row["label"].strip()].add(float(row["stated_area_km2"]))
+            val = float(row["stated_area_km2"])
         except ValueError:
             continue
+        if not math.isfinite(val) or val <= 0:
+            continue
+        dup[normalise_label(row["label"])][row["label"].strip()].add(val)
     colliding = sorted(
         form for form, labels in dup.items()
         if len(labels) >= 2 and form in lexicon

@@ -180,32 +180,74 @@ ALIAS_EXPECTED = True
 
 
 def _py_constant(path: str, CONSTANT: str = CONSTANT):
-    """value of CONSTANT in a Python file, plus how many times the name appears."""
+    """value of CONSTANT in a Python file, plus declaration + executable reads."""
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
+    tree = ast.parse(text, filename=path)
     value = None
-    for node in ast.walk(ast.parse(text, filename=path)):
-        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+    declared = False
+    reads = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id == CONSTANT and isinstance(node.ctx, ast.Load):
+            reads += 1
+        elif (
+            isinstance(node, ast.Attribute)
+            and node.attr == CONSTANT
+            and isinstance(node.ctx, ast.Load)
+        ):
+            reads += 1
+        if isinstance(node, ast.Assign):
+            targets, val_node = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, val_node = [node.target], node.value
+        else:
             continue
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
         for t in targets:
             if isinstance(t, ast.Name) and t.id == CONSTANT:
+                declared = True
                 try:
-                    value = ast.literal_eval(node.value)
+                    value = ast.literal_eval(val_node)
                 except ValueError:
                     value = "(not a literal)"
-    return value, len(re.findall(rf"\b{CONSTANT}\b", text))
+    return value, (1 if declared else 0) + reads
+
+
+def _strip_r_comments(text: str) -> str:
+    """Remove R `# ...` comments outside single- and double-quoted strings."""
+    cleaned = []
+    for line in text.splitlines():
+        in_sq = in_dq = esc = False
+        chars = []
+        for ch in line:
+            if esc:
+                chars.append(ch)
+                esc = False
+                continue
+            if ch == "\\" and (in_sq or in_dq):
+                chars.append(ch)
+                esc = True
+                continue
+            if ch == "'" and not in_dq:
+                in_sq = not in_sq
+            elif ch == '"' and not in_sq:
+                in_dq = not in_dq
+            elif ch == "#" and not in_sq and not in_dq:
+                break
+            chars.append(ch)
+        cleaned.append("".join(chars))
+    return "\n".join(cleaned)
 
 
 def _r_constant(path: str, CONSTANT: str = CONSTANT):
-    """value of CONSTANT in an R file, plus how many times the name appears."""
+    """value of CONSTANT in an R file, plus how many non-comment mentions appear."""
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
+    code = _strip_r_comments(text)
     value = None
-    m = re.search(rf"^{CONSTANT}\s*(?:<-|=)\s*(TRUE|FALSE)\b", text, re.M)
+    m = re.search(rf"^{CONSTANT}\s*(?:<-|=)\s*(TRUE|FALSE)\b", code, re.M)
     if m:
         value = m.group(1) == "TRUE"
-    return value, len(re.findall(rf"\b{CONSTANT}\b", text))
+    return value, len(re.findall(rf"\b{CONSTANT}\b", code))
 
 
 def check_declarations(DECLARERS=DECLARERS, CONSTANT=CONSTANT, EXPECTED=EXPECTED) -> list:
@@ -309,8 +351,14 @@ def check_alias_behaviour() -> tuple:
     reachable = 0
     for ru in m.override_rules:
         rec = m.code_row.get(ru["code"])
-        if rec is None or rec[3] != rec[3] or rec[4] != rec[4]:
-            continue                                   # NaN years: schema-contract's job
+        if (
+            rec is None
+            or rec[3] is None
+            or rec[4] is None
+            or rec[3] != rec[3]
+            or rec[4] != rec[4]
+        ):
+            continue                                   # missing/NaN years: schema-contract's job
         end = int(rec[4])
         if not matchlib.alias_covers(ru["y0"], ru["y1"], end):
             continue                                   # the rule cannot be asked about it
@@ -347,6 +395,8 @@ def check_behaviour() -> tuple:
 
     if matchlib.END_YEAR_EXCLUSIVE is not EXPECTED:
         return ([], frozenset())      # already reported by check_declarations
+    if not os.path.exists(POLITIES):
+        return ([f"{POLITIES}: missing"], frozenset())
 
     m = matchlib.Matcher(POLITIES, applied_aliases_csv=ALIASES, verbose=False)
     with open(POLITIES, encoding="utf-8") as fh:

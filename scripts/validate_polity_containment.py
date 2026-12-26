@@ -31,9 +31,12 @@ Six checks:
 """
 from __future__ import annotations
 
+import collections
 import csv
 import os
 import sys
+
+from _common import DEAD_STATUS
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EDGES = os.path.join(REPO, "data/final/polity_containment.csv")
@@ -69,10 +72,51 @@ EXEMPT: dict[str, str] = {
 }
 
 
+def _detect_temporal_cycles(timed_edges: list[tuple[str, str, int, int]]) -> list[tuple[tuple[str, ...], int, int]]:
+    """Find directed cycles among edges active over overlapping [start, end) years."""
+    if not timed_edges:
+        return []
+    points = sorted({s for _, _, s, _ in timed_edges} | {t for _, _, _, t in timed_edges})
+    reported: dict[tuple[str, ...], tuple[int, int]] = {}
+    for y0, y1 in zip(points, points[1:]):
+        adj: dict[str, list[str]] = collections.defaultdict(list)
+        for m, c, s, t in timed_edges:
+            if s <= y0 and y1 <= t:
+                adj[m].append(c)
+        colour: dict[str, int] = collections.defaultdict(int)
+
+        def dfs(u: str, stack: list[str]) -> None:
+            colour[u] = 1
+            stack.append(u)
+            for v in adj.get(u, ()):
+                if colour[v] == 1:
+                    cyc = stack[stack.index(v):]
+                    rot_idx = min(range(len(cyc)), key=lambda i: cyc[i])
+                    canon = tuple(cyc[rot_idx:] + cyc[:rot_idx])
+                    if canon in reported:
+                        prev_lo, prev_hi = reported[canon]
+                        reported[canon] = (min(prev_lo, y0), max(prev_hi, y1))
+                    else:
+                        reported[canon] = (y0, y1)
+                elif colour[v] == 0:
+                    dfs(v, stack)
+            stack.pop()
+            colour[u] = 2
+
+        for node in list(adj):
+            if colour[node] == 0:
+                dfs(node, [])
+    return [(cyc, lo, hi) for cyc, (lo, hi) in sorted(reported.items())]
+
+
 def main() -> int:
     if not os.path.exists(EDGES):
         print(f"FAIL: {os.path.relpath(EDGES, REPO)} missing; run "
               f"scripts/write_polity_containment.py")
+        return 1
+    if not os.path.exists(DB):
+        print(f"FAIL: {os.path.relpath(DB, REPO)} missing; run "
+              f"scripts/build_database.py")
         return 1
     with open(EDGES, newline="", encoding="utf-8") as fh:
         edges = list(csv.DictReader(fh))
@@ -96,7 +140,7 @@ def main() -> int:
             "F: the edge set is EMPTY, so checks A-E have nothing to iterate. That is reported rather "
             "than passed: an empty containment table means no polity states what contains it.")
 
-    pairs = set()
+    timed_edges: list[tuple[str, str, int, int]] = []
     for e in edges:
         m, c = e["member_code"].strip(), e["container_code"].strip()
         try:
@@ -105,40 +149,78 @@ def main() -> int:
             problems.append(f"A: {m} -> {c} has non-integer years")
             continue
 
-        # --- A: real codes ---
+        # --- A: real live codes ---
+        missing_or_dead = False
         for role, code in (("member", m), ("container", c)):
             if code not in db:
                 problems.append(f"A: {m} -> {c}: the {role} code {code!r} is not in "
                                 f"polities_database.csv. A containment edge naming a code that "
                                 f"does not exist is invisible to every traversal that reads it.")
-        if m not in db or c not in db:
+                missing_or_dead = True
+            else:
+                status = (db[code].get("wiki_status") or "").strip()
+                if status in DEAD_STATUS:
+                    problems.append(
+                        f"A: {m} -> {c}: the {role} code {code!r} is {status} in "
+                        f"polities_database.csv; containment edges must name live polities only."
+                    )
+                    missing_or_dead = True
+        if missing_or_dead:
             continue
 
-        # --- D: self / mutual ---
+        if s >= t:
+            problems.append(
+                f"B: {m} -> {c} has empty or inverted exclusive interval [{s}, {t}); "
+                f"start_year must be strictly less than end_year."
+            )
+            continue
+
+        # --- D: self / temporal cycles ---
         if m == c:
             problems.append(f"D: {m} contains itself")
-        if (c, m) in pairs:
-            problems.append(f"D: {m} and {c} each declare the other as container over overlapping "
-                            f"years; containment is not symmetric")
-        pairs.add((m, c))
+        else:
+            timed_edges.append((m, c, s, t))
 
         # --- B: inside the member's own span ---
-        ms, mt = span(m)
-        if not (ms <= s and t <= mt):
-            problems.append(f"B: {m} -> {c} covers {s}-{t} but the member's own span is {ms}-{mt}. "
-                            f"An edge outside the member's life asserts containment for a polity "
-                            f"that did not exist in those years.")
+        m_span = span(m)
+        if m_span is None:
+            problems.append(f"B: {m} -> {c}: member {m} has non-integer start_year/end_year in "
+                            f"polities_database.csv.")
+        else:
+            ms, mt = m_span
+            if not (ms <= s and t <= mt):
+                problems.append(f"B: {m} -> {c} covers {s}-{t} but the member's own span is "
+                                f"{ms}-{mt}. An edge outside the member's life asserts "
+                                f"containment for a polity that did not exist in those years.")
 
         # --- C: inside the container's span ---
-        cs, ct = span(c)
-        if not (cs <= s and t <= ct):
-            problems.append(f"C: {m} -> {c} covers {s}-{t} but the container's span is {cs}-{ct}. "
-                            f"Either the interval is wrong or the container is -- this is the check "
-                            f"that catches a member attached to the wrong era of its parent.")
+        c_span = span(c)
+        if c_span is None:
+            problems.append(f"C: {m} -> {c}: container {c} has non-integer start_year/end_year in "
+                            f"polities_database.csv.")
+        else:
+            cs, ct = c_span
+            if not (cs <= s and t <= ct):
+                problems.append(f"C: {m} -> {c} covers {s}-{t} but the container's span is "
+                                f"{cs}-{ct}. Either the interval is wrong or the container is -- "
+                                f"this is the check that catches a member attached to the wrong "
+                                f"era of its parent.")
+
+    for cyc, lo, hi in _detect_temporal_cycles(timed_edges):
+        chain = " -> ".join([*cyc, cyc[0]])
+        problems.append(
+            f"D: containment cycle {chain} over overlapping years {lo}-{hi}; "
+            f"polity_containment.csv must remain a directed acyclic graph"
+        )
 
     # --- E: coverage ---
     declared = {e["member_code"].strip() for e in edges}
-    subnational = {code for code, r in db.items() if r.get("polity_type") == "subnational"}
+    subnational = {
+        code
+        for code, r in db.items()
+        if r.get("polity_type") == "subnational"
+        and (r.get("wiki_status") or "").strip() not in DEAD_STATUS
+    }
     uncovered = sorted(subnational - declared - set(EXEMPT))
     for code in uncovered:
         problems.append(
