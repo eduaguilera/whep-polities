@@ -29,13 +29,53 @@ the evidence changed, the verification RULES did, or the only ledger cover is a
 pre-assertion-era bare-label row with no hash — see the legacy branch below) for
 the verification workflow.
 """
-import pandas as pd, numpy as np, json, csv, os, sys, argparse, hashlib, re
+import pandas as pd, numpy as np, json, csv, os, sys, argparse, hashlib, re, tempfile
 from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from matchlib import Matcher, norm, label_key, eff_year
+from matchlib import Matcher, norm, label_key, eff_year, period_span
 from protocol import protocol_version, ledger_protocol_version
 import extdata
+
+
+def _as_bool_mask(series):
+    """Parse an aggregate-flag column across bool, nullable boolean, numeric, and CSV strings."""
+    if pd.api.types.is_bool_dtype(series):
+        return series.fillna(False).astype(bool)
+    if pd.api.types.is_numeric_dtype(series):
+        return series.fillna(0).astype(float).ne(0.0)
+    def _one(v):
+        if pd.isna(v):
+            return False
+        if isinstance(v, (bool, np.bool_)):
+            return bool(v)
+        return str(v).strip().lower() in ("true", "1", "yes", "t")
+    return series.map(_one).astype(bool)
+
+
+def _safe_mode(series, default=""):
+    """Deterministic mode over non-null values, falling back to `default` when empty."""
+    vals = series.dropna()
+    if not len(vals):
+        return default
+    counts = Counter(vals.tolist())
+    max_n = max(counts.values())
+    return sorted((k for k, n in counts.items() if n == max_n), key=str)[0]
+
+
+def _write_json_atomic(path, obj):
+    """Write strict RFC-8259 JSON via same-directory temp file and atomic os.replace."""
+    parent = os.path.dirname(os.path.abspath(path))
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(obj, fh, indent=1, default=str, allow_nan=False)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT_DIR = os.path.join(REPO, "pipelines/polity-autoimprove/state")
@@ -69,10 +109,19 @@ if not A.source_col and not A.source_tag:
     ap.error("one of --source-col / --source-tag is required")
 
 # ---------- load ----------
-df = pd.read_parquet(A.input) if A.input.endswith(".parquet") else pd.read_csv(A.input)
+df = pd.read_parquet(A.input) if A.input.lower().endswith(".parquet") else pd.read_csv(A.input)
+_req_cols = [c for c in (A.label_col, A.year_col, A.iso_col, A.value_col, A.item_col,
+                         A.indicator_col, A.unit_col, A.period_col, A.aggregate_col,
+                         A.prior_code_col, A.source_col) if c]
+_missing_cols = [c for c in _req_cols if c not in df.columns]
+if _missing_cols:
+    raise SystemExit(
+        f"00_intake: missing column(s) {_missing_cols} in {A.input} "
+        f"(present: {list(df.columns)})"
+    )
 n_raw = len(df)
 if A.aggregate_col:
-    df = df[~df[A.aggregate_col].astype(bool)]
+    df = df[~_as_bool_mask(df[A.aggregate_col])]
 
 # REFUSE a period column that is present and unused (issue 434). matchlib.eff_year exists to read
 # "the END year of a period-average label like 1934-1938", and 5.12% of layer B carries its year ONLY
@@ -133,10 +182,16 @@ if A.prior_code_col:
 fam_cache = {}
 def _assign(row):
     y = eff_year(row.year, row.period)
-    return M.assign(row.label, row.iso, row.source, y, fam_cache) + (y,)
+    iso = row.iso if isinstance(row.iso, str) else None
+    if pd.isna(row.year) and period_span(row.period) is not None:
+        return M.assign_period(row.label, iso, row.source, row.period, fam_cache) + (y,)
+    return M.assign(row.label, iso, row.source, y, fam_cache) + (y,)
 
-res = w.apply(_assign, axis=1, result_type="expand")
-res.columns = ["code", "status", "how", "eff_year"]
+if len(w):
+    res = w.apply(_assign, axis=1, result_type="expand")
+    res.columns = ["code", "status", "how", "eff_year"]
+else:
+    res = pd.DataFrame(columns=["code", "status", "how", "eff_year"], index=w.index)
 w = pd.concat([w, res], axis=1)
 if prior is not None:
     trusted = prior.notna()
@@ -145,15 +200,17 @@ if prior is not None:
     # keep the resolver's 'how' when it agrees; label pure prior-trust distinctly
     w.loc[trusted & (res["code"] != prior), "how"] = "prior"
 matched = w.code.notna()
-print(f"deterministic pass: {matched.sum():,}/{len(w):,} rows routed ({100*matched.mean():.1f}%)")
+route_pct = round(100 * matched.mean(), 1) if len(w) else 0.0
+print(f"deterministic pass: {matched.sum():,}/{len(w):,} rows routed ({route_pct:.1f}%)")
 
 # ---------- ledger ----------
 LEDGER = os.path.join(OUT_DIR, "review_ledger.csv")
 banked = {}
 if os.path.exists(LEDGER):
-    for r in csv.DictReader(open(LEDGER)):
-        if (r.get("status") or "").strip() in ("correct", "fixed") and r.get("key"):
-            banked[r["key"].strip().lower()] = r
+    with open(LEDGER, newline="", encoding="utf-8") as _fh:
+        for r in csv.DictReader(_fh):
+            if (r.get("status") or "").strip() in ("correct", "fixed") and r.get("key"):
+                banked[r["key"].strip().lower()] = r
 
 def _hash(obj):
     return hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()[:16]
@@ -175,18 +232,21 @@ n_legacy_reopened = 0
 # verifier starts from what earlier verifiers established instead of
 # re-discovering it. Patterns are '*' (any) or a normalized substring.
 CONVENTIONS = os.path.join(OUT_DIR, "source_conventions.csv")
-conventions = list(csv.DictReader(open(CONVENTIONS))) if os.path.exists(CONVENTIONS) else []
+conventions = []
+if os.path.exists(CONVENTIONS):
+    with open(CONVENTIONS, newline="", encoding="utf-8") as _fh:
+        conventions = list(csv.DictReader(_fh))
 def conventions_for(label, source, items):
     out = []
     # The label side keeps its bracketed qualifiers (matchlib.label_key); items still use norm.
     ln, items_n = label_key(label), [norm(i) for i in items]
     for c in conventions:
-        if (c.get("source") or "*") not in ("*", str(source)): continue
+        if (c.get("source") or "*").strip() not in ("*", str(source)): continue
         lp = label_key(c.get("label_pattern") or "*")
         if lp not in ("", "*") and lp not in ln: continue
         ip = norm(c.get("item_pattern") or "*")
         if ip not in ("", "*") and not any(ip in i for i in items_n): continue
-        out.append({"convention": c["convention"], "evidence": c.get("evidence"),
+        out.append({"convention": c.get("convention"), "evidence": c.get("evidence"),
                     "verified": c.get("verified")})
     return out
 
@@ -198,7 +258,8 @@ def conventions_for(label, source, items):
 def page_stats(code):
     fp = os.path.join(REPO, "wiki/polities", f"{str(code).lower()}.md")
     if not os.path.exists(fp): return {"exists": False}
-    txt = open(fp).read()
+    with open(fp, encoding="utf-8") as _fh:
+        txt = _fh.read()
     return {"exists": True, "bytes": len(txt),
             "source_citations": len(re.findall(r"\]\(\.\./sources/", txt)),
             "has_todo_markers": ("(to be documented)" in txt)}
@@ -209,12 +270,14 @@ def staples(grp, k=5):
     """median magnitude for the group's top-k series (the data's own scale)."""
     if grp.series.isna().all() or grp.value.isna().all(): return {}
     out = {}
-    top = grp.series.value_counts().head(k).index
+    vc = grp.series.value_counts()
+    top = sorted(vc.index, key=lambda x: (-int(vc[x]), str(x)))[:k]
     for it in top:
-        v = grp[grp.series == it].value.dropna()
+        sub = grp[grp.series == it]
+        v = pd.to_numeric(sub.value, errors="coerce")
+        v = v[np.isfinite(v)]
         if not len(v): continue
-        u = grp[grp.series == it].unit.dropna()
-        u = str(u.mode().iloc[0]) if len(u) else ""
+        u = str(_safe_mode(sub.unit, default=""))
         out[str(it)] = f"median {v.median():,.0f} {u} (n={len(v)})".strip()
     return out
 
@@ -226,32 +289,42 @@ mm = w[matched].copy()
 # Keyed WITH its bracketed qualifiers (matchlib.label_key): `british india (excl burma)` is a
 # different territory from `british india`, so it is a different assertion, not a spelling variant.
 mm["label_n"] = mm["label"].map(label_key)
+mm["source_clean"] = mm["source"].fillna("").astype(str)
 assertions, by_label_src = [], defaultdict(list)
-for (label_n, src, code), grp in mm.groupby(["label_n", "source", "code"]):
-    yrs = grp.eff_year.dropna()
+base_key_counts = Counter()
+for (label_n, src, code), grp in mm.groupby(["label_n", "source_clean", "code"]):
+    yrs = pd.to_numeric(grp.eff_year, errors="coerce")
+    yrs = yrs[np.isfinite(yrs)]
     y0, y1 = (int(yrs.min()), int(yrs.max())) if len(yrs) else (None, None)
     by_label_src[(label_n, src)].append((code, y0, y1))
-for (label_n, src, code), grp in mm.groupby(["label_n", "source", "code"]):
-    label = grp["label"].mode().iloc[0]          # most common raw spelling
-    variants = sorted({str(x) for x in grp["label"].unique()})
-    yrs = grp.eff_year.dropna()
+    base_key_counts[f"{label_n}|{src}|{y0}-{y1}"] += 1
+_disambiguated = defaultdict(list)
+for (label_n, src, code), grp in mm.groupby(["label_n", "source_clean", "code"]):
+    label = _safe_mode(grp["label"], default="")          # most common raw spelling
+    variants = sorted({str(x) for x in grp["label"].dropna().unique()})
+    yrs = pd.to_numeric(grp.eff_year, errors="coerce")
+    yrs = yrs[np.isfinite(yrs)]
     y0, y1 = (int(yrs.min()), int(yrs.max())) if len(yrs) else (None, None)
-    # The GROUPING is (label_n, source, code) but the key omits `code`, so two candidates whose rows
-    # happen to span the same years collide. That is not hypothetical: `ethiopia|iia|None-None`
-    # shipped twice, once for ETH-1907-1936 and once for ETH-1936-1941, one row each -- both spans
-    # None-None because neither row carries a year. The comment above says a duplicate key "silently
-    # corrupts banking, since a key maps to one ledger row and one evidence bundle", and it does:
-    # 23_verdict_carryover.py builds `qstatus` as a dict keyed on `key`, so one of the two was simply
-    # dropped on every run. Disambiguated below, AFTER all entries are built, so that only the
-    # colliding keys change and the other 1,071 keep the names their banked verdicts are filed under
-    # -- renaming everything is exactly the orphaning disease of issue 308.
-    key = f"{label_n}|{src}|{y0}-{y1}"
+    # Disambiguate colliding base keys BEFORE ledger lookup so banked verdicts filed under the
+    # emitted `k|candidate` key are matched on subsequent runs (issue 308), while non-colliding
+    # keys keep their existing names untouched.
+    base_key = f"{label_n}|{src}|{y0}-{y1}"
+    if base_key_counts[base_key] > 1:
+        key = f"{base_key}|{code}"
+        _disambiguated[base_key].append(key)
+    else:
+        key = base_key
     pm = polmeta.get(code)
+    _area = None
+    if pm is not None and pd.notna(pm.get("polygon_area_km2")):
+        _af = float(pm.polygon_area_km2)
+        if np.isfinite(_af):
+            _area = _af
     ev = {
         "key": key, "label_raw": str(label), "source": str(src),
         **({"label_variants": variants} if len(variants) > 1 else {}),
         "candidate": code,
-        "route": sorted(grp.how.dropna().unique().tolist()),
+        "route": sorted(grp.how.dropna().astype(str).unique().tolist()),
         "rows": int(len(grp)), "years_observed": f"{y0}-{y1}",
         "n_distinct_years": int(yrs.nunique()),
         "iso_in_data": (sorted({str(i) for i in grp.iso.dropna().unique()}) or [None])[0],
@@ -261,7 +334,7 @@ for (label_n, src, code), grp in mm.groupby(["label_n", "source", "code"]):
         "candidate_meta": None if pm is None else {
             "polity_name": pm.polity_name, "period": f"{pm.start_year}-{pm.end_year}",
             "polity_type": pm.polity_type,
-            "area_km2": (None if pd.isna(pm.get("polygon_area_km2")) else float(pm.polygon_area_km2)),
+            "area_km2": _area,
             "polygon_status": pm.get("polygon_status"),
             # wiki_status is load-bearing for verification: 'draft' means the page
             # was written by an earlier (often autonomous) pass and NEVER
@@ -343,31 +416,23 @@ for (label_n, src, code), grp in mm.groupby(["label_n", "source", "code"]):
 # ---------- unresolved (findings-shaped, same as 01) ----------
 unresolved = []
 un = w[~matched]
-for (label, iso, how), grp in un.groupby([un.label, un.iso.fillna(""), un.status]):
-    yrs = grp.eff_year.dropna()
+for (label, iso, how), grp in un.groupby(
+    [un.label.fillna(""), un.iso.fillna(""), un.status.fillna("")]
+):
+    yrs = pd.to_numeric(grp.eff_year, errors="coerce")
+    yrs = yrs[np.isfinite(yrs)]
     unresolved.append({
-        "entity": str(label), "iso_in_data": iso or None, "reason": how,
+        "entity": str(label), "iso_in_data": iso or None, "reason": str(how),
         "rows": int(len(grp)),
         "years": (f"{int(yrs.min())}-{int(yrs.max())}" if len(yrs) else None),
-        "sources": sorted({str(s) for s in grp.source.unique()}),
+        "sources": sorted({str(s) for s in grp.source.dropna().unique()}),
     })
+unresolved.sort(key=lambda u: (-u["rows"], u["entity"], u["iso_in_data"] or "", u["reason"]))
 
 # ---------- key uniqueness ----------
-# A key maps to ONE ledger row and ONE evidence bundle, so a collision silently corrupts banking:
-# 23_verdict_carryover.py keys a dict on it and drops the loser. Disambiguate the colliding entries
-# ONLY, by appending the candidate code, so every non-colliding key keeps the name its banked verdict
-# is filed under. Sorted by candidate so the suffix a given entry receives is stable across runs --
-# an unstable suffix would orphan the verdict it was meant to protect on the very next intake.
-_by_key = defaultdict(list)
-for a in assertions:
-    _by_key[a["key"]].append(a)
-for k, group in sorted(_by_key.items()):
-    if len(group) < 2:
-        continue
-    for a in sorted(group, key=lambda a: str(a["candidate"])):
-        a["key"] = f"{k}|{a['candidate']}"
-    print(f"  disambiguated {len(group)} entries sharing key {k!r}: "
-          + ", ".join(a["key"] for a in sorted(group, key=lambda a: a["key"])))
+for k, keys in sorted(_disambiguated.items()):
+    print(f"  disambiguated {len(keys)} entries sharing key {k!r}: "
+          + ", ".join(sorted(keys)))
 
 # Hard invariant, not a warning. assertions.json is gitignored, so no CI gate can ever read it --
 # this is the only place the guarantee can live, and a silent pass here is what issue 308 documents.
@@ -378,12 +443,12 @@ if _dupes:
         f"{_dupes[:5]}. A key maps to one ledger row and one evidence bundle, so banking would "
         f"silently drop one of each pair (issue 308)")
 
-assertions.sort(key=lambda a: -a["rows"])
+assertions.sort(key=lambda a: (-a["rows"], a["key"]))
 counts = pd.Series([a["status"] for a in assertions]).value_counts().to_dict() if assertions else {}
 out = {
     "summary": {
         "input": A.input, "rows": int(len(w)), "rows_routed": int(matched.sum()),
-        "route_pct": round(100 * matched.mean(), 1),
+        "route_pct": route_pct,
         "assertions": len(assertions), "by_status": counts,
         "protocol_version": PROTOCOL,
         "unresolved_labels": len(unresolved),
@@ -391,7 +456,7 @@ out = {
     "assertions": assertions,
     "unresolved": unresolved,
 }
-json.dump(out, open(A.out, "w"), indent=1, default=str)
+_write_json_atomic(A.out, out)
 print(f"assertions: {len(assertions)} ({counts}); unresolved labels: {len(unresolved)}")
 print(f"verification protocol: v{PROTOCOL}" +
       (f"; REOPENED {n_proto_reopened} banked assertions verified under an older protocol"
