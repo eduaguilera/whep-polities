@@ -12,7 +12,10 @@ repo_root <- normalizePath(file.path(script_dir, "..", ".."), mustWork = FALSE)
 nextcloud_dir <- path.expand(Sys.getenv("WHEP_NEXTCLOUD_DIR", unset = "~/Nextcloud"))
 whep_repo <- path.expand(Sys.getenv("WHEP_REPO", unset = "~/WHEP"))
 
-layer_b_env <- Sys.getenv("WHEP_LAYER_B", unset = Sys.getenv("WHEP_LAYERB", unset = ""))
+layer_b_env <- Sys.getenv("WHEP_LAYER_B", unset = "")
+if (!nzchar(layer_b_env)) {
+  layer_b_env <- Sys.getenv("WHEP_LAYERB", unset = "")
+}
 layer_b_path <- if (length(args) >= 1L) {
   path.expand(args[[1]])
 } else if (nzchar(layer_b_env)) {
@@ -46,9 +49,49 @@ if (!requireNamespace("whep", quietly = TRUE)) {
 
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
+DEAD_WIKI_STATUS <- c("retired", "superseded")
+
 normalise_item_code <- function(x) {
-  out <- suppressWarnings(as.integer(as.numeric(x)))
-  dplyr::if_else(is.na(out), NA_character_, as.character(out))
+  num <- suppressWarnings(as.numeric(x))
+  is_int <- is.finite(num) & num == trunc(num) & abs(num) <= .Machine$integer.max
+  out <- rep(NA_character_, length(num))
+  out[is_int] <- as.character(as.integer(num[is_int]))
+  out
+}
+
+parse_integer_year <- function(x) {
+  num <- suppressWarnings(as.numeric(x))
+  is_int <- is.finite(num) & num == trunc(num) & abs(num) <= .Machine$integer.max
+  out <- rep(NA_integer_, length(num))
+  out[is_int] <- as.integer(num[is_int])
+  out
+}
+
+rescale_by_divisor <- function(x, mult, divisor) {
+  x <- as.numeric(x)
+  divisor <- as.numeric(divisor)
+  inv <- 1 / divisor
+  exact_int_inv <- divisor < 1 & is.finite(inv) & abs(inv - round(inv)) <= 1e-9
+  dplyr::if_else(
+    exact_int_inv,
+    x * mult * round(inv),
+    x * mult / divisor
+  )
+}
+
+write_csv_atomic <- function(df, path, na = "") {
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  tmp <- tempfile(
+    pattern = paste0(".", basename(path), "."),
+    tmpdir = dirname(path),
+    fileext = ".tmp"
+  )
+  on.exit(if (file.exists(tmp)) unlink(tmp), add = TRUE)
+  readr::write_csv(df, tmp, na = na)
+  if (!file.rename(tmp, path)) {
+    stop("Failed to atomically rename ", tmp, " to ", path)
+  }
+  invisible(path)
 }
 
 normalise_item_name <- function(x) {
@@ -83,8 +126,10 @@ same_or_both_na <- function(x, y) {
 same_or_both_na_num <- function(x, y, tolerance = sqrt(.Machine$double.eps)) {
   x <- as.numeric(x)
   y <- as.numeric(y)
-  (is.na(x) & is.na(y)) |
-    (!is.na(x) & !is.na(y) & abs(x - y) <= tolerance)
+  both_na <- is.na(x) & is.na(y)
+  both_same_inf <- is.infinite(x) & is.infinite(y) & (x == y)
+  both_finite_close <- is.finite(x) & is.finite(y) & abs(x - y) <= tolerance
+  both_na | both_same_inf | both_finite_close
 }
 
 require_cols <- function(df, cols, label) {
@@ -95,6 +140,12 @@ require_cols <- function(df, cols, label) {
 }
 
 validate_alignment <- function(layer_b, matches) {
+  if (nrow(layer_b) != nrow(matches)) {
+    stop(
+      "Layer B rows (", nrow(layer_b),
+      ") and WHEP match rows (", nrow(matches), ") differ in length."
+    )
+  }
   # `country` in matched_rows is the label a row was ROUTED under, after the OCR
   # spelling corrections (issue 552) and the item-scoped label corrections
   # (issue 675) rewrite it; layer B's own label travels as `source_label_raw`.
@@ -331,11 +382,18 @@ stock_lookup <- function() {
 # `area_code` NA rather than dropped: WHEP's `.prepare_historical_production()` skips such rows
 # itself, and every other reader keys on `polity_code`.
 polity_lookup <- function(repo_root) {
-  polities <- readr::read_csv(
+  polities_raw <- readr::read_csv(
     file.path(repo_root, "data", "final", "polities_database.csv"),
     col_types = readr::cols(.default = readr::col_character()),
     na = ""
-  ) |>
+  )
+  if ("wiki_status" %in% names(polities_raw)) {
+    polities_raw <- dplyr::filter(
+      polities_raw,
+      is.na(.data$wiki_status) | !.data$wiki_status %in% DEAD_WIKI_STATUS
+    )
+  }
+  polities <- polities_raw |>
     dplyr::transmute(
       polity_code = .data$polity_code,
       polity_name = .data$polity_name,
@@ -448,13 +506,16 @@ prepare_products <- function(base, lookup) {
     dplyr::left_join(code_lookup, by = "item_code", suffix = c("", "_code")) |>
     dplyr::left_join(alias_lookup, by = "item_alias", suffix = c("", "_alias")) |>
     dplyr::mutate(
-      item_prod = dplyr::coalesce(.data$item_prod, .data$item_prod_alias),
-      item_prod_code = dplyr::coalesce(.data$item_prod_code, .data$item_prod_code_alias),
-      item_cbs = dplyr::coalesce(.data$item_cbs, .data$item_cbs_alias),
-      item_cbs_code = dplyr::coalesce(.data$item_cbs_code, .data$item_cbs_code_alias),
-      group = dplyr::coalesce(.data$group, .data$group_alias),
-      live_anim = dplyr::coalesce(.data$live_anim, .data$live_anim_alias),
-      live_anim_code = as.character(dplyr::coalesce(.data$live_anim_code, .data$live_anim_code_alias))
+      .has_code = !is.na(.data$item_prod_code),
+      item_prod = dplyr::if_else(.data$.has_code, .data$item_prod, .data$item_prod_alias),
+      item_prod_code = dplyr::if_else(.data$.has_code, .data$item_prod_code, .data$item_prod_code_alias),
+      item_cbs = dplyr::if_else(.data$.has_code, .data$item_cbs, .data$item_cbs_alias),
+      item_cbs_code = dplyr::if_else(.data$.has_code, .data$item_cbs_code, .data$item_cbs_code_alias),
+      group = dplyr::if_else(.data$.has_code, .data$group, .data$group_alias),
+      live_anim = dplyr::if_else(.data$.has_code, .data$live_anim, .data$live_anim_alias),
+      live_anim_code = as.character(
+        dplyr::if_else(.data$.has_code, .data$live_anim_code, .data$live_anim_code_alias)
+      )
     ) |>
     dplyr::filter(
       !is.na(.data$item_prod_code),
@@ -486,10 +547,11 @@ prepare_stocks <- function(base, lookup) {
     dplyr::left_join(code_lookup, by = "item_code", suffix = c("", "_code")) |>
     dplyr::left_join(alias_lookup, by = "item_alias", suffix = c("", "_alias")) |>
     dplyr::mutate(
-      item_prod = dplyr::coalesce(.data$item_prod, .data$item_prod_alias),
-      item_prod_code = dplyr::coalesce(.data$item_prod_code, .data$item_prod_code_alias),
-      item_cbs = dplyr::coalesce(.data$item_cbs, .data$item_cbs_alias),
-      item_cbs_code = dplyr::coalesce(.data$item_cbs_code, .data$item_cbs_code_alias)
+      .has_code = !is.na(.data$item_prod_code),
+      item_prod = dplyr::if_else(.data$.has_code, .data$item_prod, .data$item_prod_alias),
+      item_prod_code = dplyr::if_else(.data$.has_code, .data$item_prod_code, .data$item_prod_code_alias),
+      item_cbs = dplyr::if_else(.data$.has_code, .data$item_cbs, .data$item_cbs_alias),
+      item_cbs_code = dplyr::if_else(.data$.has_code, .data$item_cbs_code, .data$item_cbs_code_alias)
     ) |>
     dplyr::filter(!is.na(.data$item_prod_code), !is.na(.data$item_cbs_code)) |>
     dplyr::mutate(
@@ -601,14 +663,29 @@ if (!"item_withheld" %in% names(matches)) {
   )
 }
 
+divisor_num <- suppressWarnings(as.numeric(matches$value_divisor))
+if (any(!is.finite(divisor_num) | divisor_num <= 0)) {
+  stop("matched rows contain non-finite, NA, or non-positive `value_divisor` values")
+}
+if (!is.logical(matches$value_is_null) || anyNA(matches$value_is_null)) {
+  stop("matched rows contain non-logical or NA `value_is_null` values")
+}
+if (!is.logical(matches$item_withheld) || anyNA(matches$item_withheld)) {
+  stop("matched rows contain non-logical or NA `item_withheld` values")
+}
+
 base <- dplyr::bind_cols(
   layer_b |>
-    dplyr::rename(
-      raw_source = "source",
-      raw_country = "country",
-      raw_item = "item",
-      raw_item_code = "item_code",
-      raw_unit = "unit"
+    dplyr::transmute(
+      raw_source = .data$source,
+      source_detail = .data$source_detail,
+      raw_country = .data$country,
+      iso3c = .data$iso3c,
+      raw_item = .data$item,
+      raw_item_code = .data$item_code,
+      year = .data$year,
+      value = .data$value,
+      raw_unit = .data$unit
     ),
   matches |>
     dplyr::select(
@@ -616,36 +693,37 @@ base <- dplyr::bind_cols(
       "value_is_null",
       dplyr::any_of("match_method")
     )
-) |>
+)
+if (!"match_method" %in% names(base)) {
+  base$match_method <- NA_character_
+}
+
+base <- base |>
   dplyr::mutate(
     item_code = normalise_item_code(.data$raw_item_code),
     item_alias = normalise_item_name(.data$raw_item),
     unit_in = stringr::str_squish(tolower(.data$raw_unit)),
     unit_multiplier = unit_multiplier(.data$unit_in),
-    year = as.integer(.data$year),
+    year = parse_integer_year(.data$year),
     unit = output_unit(.data$unit_in),
     # A divisor below 1 (issue 424: single cells printed 10x too small) multiplies by its exact
-    # inverse; dividing by 0.1 would carry 0.1's binary rounding into the published value.
-    # `value_is_null` (issue 414) withholds a printed-no-figure zero: NA, dropped by the filter below.
-    value = dplyr::case_when(
-      .data$value_is_null ~ NA_real_,
-      .data$value_divisor < 1 ~
-        as.numeric(.data$value) * .data$unit_multiplier * round(1 / .data$value_divisor),
-      .default = as.numeric(.data$value) * .data$unit_multiplier / .data$value_divisor
+    # inverse when 1/divisor is an integer; dividing by 0.1 would carry 0.1's binary rounding into
+    # the published value. `value_is_null` (issue 414) withholds a printed-no-figure zero: NA,
+    # dropped by the filter below.
+    value = dplyr::if_else(
+      .data$value_is_null,
+      NA_real_,
+      rescale_by_divisor(.data$value, .data$unit_multiplier, .data$value_divisor)
     ),
     # The grid is a step in the PRINTED unit, so it rescales exactly as the value does: a
     # `1000 tonnes` row on a 0.1 grid is a 100 t step, a /100 value-scale correction divides the
     # step by 100 as well, and a x10 cell correction (divisor 0.1) multiplies it by 10.
-    value_grid = dplyr::if_else(
-      .data$value_divisor < 1,
-      as.numeric(.data$value_grid) * .data$unit_multiplier * round(1 / .data$value_divisor),
-      as.numeric(.data$value_grid) * .data$unit_multiplier / .data$value_divisor
-    )
+    value_grid = rescale_by_divisor(.data$value_grid, .data$unit_multiplier, .data$value_divisor)
   ) |>
   dplyr::filter(
     !is.na(.data$unit),
     !is.na(.data$whep_code),
-    !is.na(.data$value),
+    is.finite(.data$value),
     !.data$item_withheld,
     # PERIOD AVERAGES ARE EXCLUDED HERE, and this is the largest single exclusion
     # the build makes: 9,865 valued layer-B rows (5.12%) carry a period label
@@ -663,11 +741,13 @@ base <- dplyr::bind_cols(
     # `year %in% years` (NA %in% years is FALSE in R).
     !is.na(.data$year)
   )
+if (any(is.na(base$raw_source) | !nzchar(as.character(base$raw_source)))) {
+  stop("Retained historical rows contain missing or empty `source` values")
+}
 
 products <- prepare_products(base, product_lookup())
 stocks <- prepare_stocks(base, stock_lookup())
 
-repo_root <- dirname(dirname(script_dir))
 polities <- polity_lookup(repo_root)
 item_rows <- dplyr::bind_rows(products, stocks)
 # NO ROW LEAVES FOR LACKING A POLITY. Every row reaching here is matched, valued, dated, not
@@ -767,10 +847,7 @@ if (nrow(dup_keys) > 0L) {
 # Written only for the default inputs: a run over a test panel must not overwrite the record.
 resolutions_path <- file.path(script_dir, "state", "collapse_resolutions.csv")
 if (write_tracked_state) {
-  dir.create(dirname(resolutions_path), showWarnings = FALSE)
-  tmp <- paste0(resolutions_path, ".tmp")
-  readr::write_csv(resolved$resolutions, tmp, na = "")
-  file.rename(tmp, resolutions_path)
+  write_csv_atomic(resolved$resolutions, resolutions_path, na = "")
   message("Wrote: ", resolutions_path)
 }
 message(
