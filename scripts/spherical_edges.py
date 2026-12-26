@@ -104,6 +104,25 @@ DEFAULT_TOLERANCE_DEG = 0.001
 # and counted rather than silently mangled.
 ANTIMERIDIAN_DLON_DEG = 180.0
 
+# Minimum |a x b| norm treated as defining a unique great circle. Below this
+# (~6e-11 deg from coincident or antipodal), the cross product is floating-point
+# residue and normalising it yields arbitrary directions.
+_DEGENERATE_CROSS_NORM = 1e-12
+
+
+def _validate_tolerance(tolerance_deg: float) -> float:
+    tol = float(tolerance_deg)
+    if not math.isfinite(tol) or tol <= 0.0:
+        raise ValueError(
+            f"tolerance_deg must be positive and finite, got {tolerance_deg!r}"
+        )
+    return tol
+
+
+def _validate_endpoints(lon1: float, lat1: float, lon2: float, lat2: float) -> None:
+    if not all(math.isfinite(float(v)) for v in (lon1, lat1, lon2, lat2)):
+        raise ValueError("edge endpoints must be finite")
+
 
 def unit_vectors(lon: np.ndarray, lat: np.ndarray) -> np.ndarray:
     """Unit vectors on the sphere for arrays of degrees, shape (n, 3)."""
@@ -147,7 +166,17 @@ def path_deviations_deg(
     deviation to the edge's own angular length, which no honest deviation can
     exceed.
     """
+    if samples < 2:
+        raise ValueError(f"samples must be >= 2, got {samples!r}")
+    if chunk < 1:
+        raise ValueError(f"chunk must be >= 1, got {chunk!r}")
     coords = np.asarray(coords, dtype=float)
+    if coords.size == 0:
+        return np.zeros(0)
+    if coords.ndim != 2 or coords.shape[1] < 2:
+        raise ValueError(f"coords must have shape (n, >=2), got {coords.shape}")
+    if not np.all(np.isfinite(coords[:, :2])):
+        raise ValueError("coordinates must be finite")
     if len(coords) < 2:
         return np.zeros(0)
     lon1, lat1 = coords[:-1, 0], coords[:-1, 1]
@@ -161,7 +190,9 @@ def path_deviations_deg(
         b = unit_vectors(lon2[s], lat2[s])
         normal = np.cross(a, b)
         norm = np.linalg.norm(normal, axis=1, keepdims=True)
-        normal = np.divide(normal, norm, out=np.zeros_like(normal), where=norm > 0)
+        normal = np.divide(
+            normal, norm, out=np.zeros_like(normal), where=norm > _DEGENERATE_CROSS_NORM
+        )
         lon = lon1[s, None] + (lon2[s] - lon1[s])[:, None] * t
         lat = lat1[s, None] + (lat2[s] - lat1[s])[:, None] * t
         pts = unit_vectors(lon, lat)
@@ -185,6 +216,11 @@ def edge_displaced_area_m2(
     that renders it, on the s2 sphere. This is the quantity a per-country total
     is wrong by: it is not lost, it is booked to the neighbour.
     """
+    if samples < 2:
+        raise ValueError(f"samples must be >= 2, got {samples!r}")
+    _validate_endpoints(lon1, lat1, lon2, lat2)
+    if abs(lon2 - lon1) >= ANTIMERIDIAN_DLON_DEG:
+        return 0.0
     t = np.linspace(0.0, 1.0, samples)
     lon = lon1 + (lon2 - lon1) * t
     lat = lat1 + (lat2 - lat1) * t
@@ -199,10 +235,15 @@ def rendered_latitudes(
     This is what the consumer sees, as opposed to the latitudes the planar line
     passes through. For a two-vertex 49th-parallel border it reaches 49.83.
     """
+    if samples < 1:
+        raise ValueError(f"samples must be >= 1, got {samples!r}")
+    _validate_endpoints(lon1, lat1, lon2, lat2)
     a, b = unit_vectors([lon1, lon2], [lat1, lat2])
     theta = math.atan2(float(np.linalg.norm(np.cross(a, b))), float(np.dot(a, b)))
-    if theta == 0.0:
-        return np.array([lat1])
+    if theta <= _DEGENERATE_CROSS_NORM:
+        return np.full(samples, float(lat1), dtype=float)
+    if abs(math.pi - theta) <= _DEGENERATE_CROSS_NORM:
+        raise ValueError("antipodal endpoints have no unique great circle")
     f = np.linspace(0.0, 1.0, samples)[:, None]
     pts = a * np.sin((1.0 - f) * theta) + b * np.sin(f * theta)
     pts = pts / np.linalg.norm(pts, axis=1, keepdims=True)
@@ -217,6 +258,8 @@ def _spherical_polygon_area_m2(lon: np.ndarray, lat: np.ndarray) -> float:
     the sliver shapes a lune is.
     """
     v = unit_vectors(lon, lat)
+    if len(v) < 3:
+        return 0.0
     total = 0.0
     origin = v[0]
     for i in range(1, len(v) - 1):
@@ -244,23 +287,24 @@ def densify_edge(
     every densely digitised coastline — so this is a no-op on the overwhelming
     majority of the database and only touches deliberately straight borders.
     """
+    tol = _validate_tolerance(tolerance_deg)
+    _validate_endpoints(lon1, lat1, lon2, lat2)
     if abs(lon2 - lon1) >= ANTIMERIDIAN_DLON_DEG:
         return []
     deviation = edge_deviation_deg(lon1, lat1, lon2, lat2)
-    if deviation <= tolerance_deg:
+    if deviation <= tol:
         return []
     # Deviation falls off as the square of the sub-segment length, so k pieces
-    # cut it by ~k^2. Start from that estimate and refine until it actually
-    # holds, rather than trusting the asymptotic form near a pole.
-    pieces = max(2, math.ceil(math.sqrt(deviation / tolerance_deg)))
+    # cut it by ~k^2. Start from that estimate and verify EVERY sub-segment
+    # (not just the first, which can sit near the equator while the far end sits
+    # at high latitude) until the maximum across all pieces holds.
+    pieces = max(2, math.ceil(math.sqrt(deviation / tol)))
     for _ in range(24):
-        step_dev = edge_deviation_deg(
-            lon1,
-            lat1,
-            lon1 + (lon2 - lon1) / pieces,
-            lat1 + (lat2 - lat1) / pieces,
+        t_all = np.linspace(0.0, 1.0, pieces + 1)
+        sub = np.column_stack(
+            [lon1 + (lon2 - lon1) * t_all, lat1 + (lat2 - lat1) * t_all]
         )
-        if step_dev <= tolerance_deg:
+        if float(path_deviations_deg(sub, samples=65).max()) <= tol:
             break
         pieces *= 2
     t = np.linspace(0.0, 1.0, pieces + 1)[1:-1]
@@ -280,19 +324,25 @@ def densify_ring(
     numpy round-trip for each of the database's ~773,000 vertices, which is minutes
     of wall clock for the ~500 edges that actually need work.
     """
-    arr = np.asarray(coords, dtype=float)[:, :2]
+    tol = _validate_tolerance(tolerance_deg)
+    raw = np.asarray(coords, dtype=float)
+    if raw.size == 0:
+        return []
+    if raw.ndim != 2 or raw.shape[1] < 2:
+        raise ValueError(f"coords must have shape (n, >=2), got {raw.shape}")
+    arr = raw[:, :2]
     if len(arr) < 2:
+        if not np.all(np.isfinite(arr)):
+            raise ValueError("coordinates must be finite")
         return [(float(x), float(y)) for x, y in arr]
-    over = set(np.where(path_deviations_deg(arr) > tolerance_deg)[0].tolist())
+    over = set(np.where(path_deviations_deg(arr) > tol)[0].tolist())
     if not over:
         return [(float(x), float(y)) for x, y in arr]
     out: list[tuple[float, float]] = [(float(arr[0, 0]), float(arr[0, 1]))]
     for i in range(len(arr) - 1):
         if i in over:
             out.extend(
-                densify_edge(
-                    arr[i, 0], arr[i, 1], arr[i + 1, 0], arr[i + 1, 1], tolerance_deg
-                )
+                densify_edge(arr[i, 0], arr[i, 1], arr[i + 1, 0], arr[i + 1, 1], tol)
             )
         out.append((float(arr[i + 1, 0]), float(arr[i + 1, 1])))
     return out

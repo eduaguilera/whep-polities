@@ -29,15 +29,22 @@ size is controlled by the simplification step (--simplify-tolerance).
 from __future__ import annotations
 import argparse
 import datetime
+import io
+import math
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
 import yaml
 from osgeo import ogr, osr
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from _common import atomic_write_text  # noqa: E402  (needs the path above)
 import spherical_edges  # noqa: E402  (needs the path above)
 
 ogr.UseExceptions()
@@ -52,19 +59,33 @@ OUT_DIR = REPO_ROOT / "data" / "final"
 # Frontmatter parsing
 # ---------------------------------------------------------------------------
 
+_FM_OPEN_RE = re.compile(r"^---[ \t]*\n")
+_FM_CLOSE_RE = re.compile(r"^---[ \t]*(?:\n|$)", re.MULTILINE)
+
+
 def parse_frontmatter(md_path: Path) -> dict[str, Any] | None:
-    text = md_path.read_text(encoding="utf-8")
-    if not text.startswith("---\n"):
+    text = md_path.read_text(encoding="utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    m_open = _FM_OPEN_RE.match(text)
+    if not m_open:
         return None
-    end = text.find("\n---\n", 4)
-    if end == -1:
+    m_close = _FM_CLOSE_RE.search(text, m_open.end())
+    if not m_close:
         return None
-    fm_text = text[4:end]
+    fm_text = text[m_open.end():m_close.start()]
     try:
-        return yaml.safe_load(fm_text) or {}
+        parsed = yaml.safe_load(fm_text)
     except yaml.YAMLError as e:
         print(f"  ! YAML error in {md_path.name}: {e}", file=sys.stderr)
         return None
+    if parsed is None:
+        return {}
+    if not isinstance(parsed, dict):
+        print(
+            f"  ! Non-mapping YAML frontmatter in {md_path.name}: {type(parsed).__name__}",
+            file=sys.stderr,
+        )
+        return None
+    return parsed
 
 
 # ---------------------------------------------------------------------------
@@ -72,12 +93,31 @@ def parse_frontmatter(md_path: Path) -> dict[str, Any] | None:
 # ---------------------------------------------------------------------------
 
 def load_sources_config() -> dict[str, dict[str, Any]]:
-    with open(SOURCES_YAML) as f:
+    with open(SOURCES_YAML, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("sources"), dict):
+        raise ValueError(f"{SOURCES_YAML} must define a top-level 'sources' mapping")
     return cfg["sources"]
 
 
-_DATE_RE = re.compile(r"^\s*(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})")
+_DATE_RE = re.compile(r"^\s*(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:$|[T\s].*)")
+_YEAR_RE = re.compile(r"^\s*(-?\d+)(?:$|[.\s/-].*)")
+
+
+def _parse_year(value: Any) -> int | None:
+    """Parse an integer year from an int, finite float, date, or year/date string."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (datetime.datetime, datetime.date)):
+        return value.year
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value) if math.isfinite(value) else None
+    m = _YEAR_RE.match(str(value))
+    if not m:
+        return None
+    return int(m.group(1))
 
 
 def _date_key(value: Any) -> tuple[int, int, int] | None:
@@ -98,7 +138,12 @@ def _date_key(value: Any) -> tuple[int, int, int] | None:
     m = _DATE_RE.match(str(value))
     if not m:
         return None
-    return (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    try:
+        datetime.date(y, mo, d)
+    except ValueError:
+        return None
+    return (y, mo, d)
 
 
 class SourceReader:
@@ -140,18 +185,36 @@ class SourceReader:
         if lyr is None:
             return None
 
+        if feature_id is None:
+            return None
         id_col = entry["id_column"]
         id_type = entry.get("id_type", "str")
         temporal = entry.get("temporal")
 
         # Cast wiki value to the column type.
         if id_type == "int":
+            if isinstance(feature_id, bool):
+                return None
             try:
                 fid_val = int(feature_id)
             except (TypeError, ValueError):
                 return None
         else:
             fid_val = str(feature_id)
+
+        query_year: int | None = None
+        if feature_year is not None:
+            query_year = _parse_year(feature_year)
+            if query_year is None:
+                return None
+
+        match_policy = None
+        if temporal is not None and query_year is not None:
+            match_policy = temporal.get("match_year", "within")
+            if match_policy not in ("within", "exact_start"):
+                raise ValueError(
+                    f"unknown match_year policy {match_policy!r} for source {slug!r}"
+                )
 
         # Collect all features that match the id (and temporal window),
         # then break ties by preferring the feature whose start-year equals
@@ -182,6 +245,8 @@ class SourceReader:
             if v is None:
                 continue
             if id_type == "int":
+                if isinstance(v, bool):
+                    continue
                 try:
                     if int(v) != fid_val:
                         continue
@@ -192,19 +257,18 @@ class SourceReader:
                     continue
 
             s_year = e_year = None
-            if temporal is not None and feature_year is not None:
+            if temporal is not None and query_year is not None:
                 s = feat.GetField(temporal["start_column"])
                 e = feat.GetField(temporal["end_column"])
-                if s is None or e is None:
+                s_year = _parse_year(s)
+                e_year = _parse_year(e)
+                if s_year is None or e_year is None:
                     continue
-                s_year = int(str(s)[:4])
-                e_year = int(str(e)[:4])
-                match = temporal.get("match_year", "within")
-                if match == "within":
-                    if not (s_year <= feature_year <= e_year):
+                if match_policy == "within":
+                    if not (s_year <= query_year <= e_year):
                         continue
-                elif match == "exact_start":
-                    if s_year != feature_year:
+                elif match_policy == "exact_start":
+                    if s_year != query_year:
                         continue
             d_span = None
             if date_cols is not None:
@@ -226,8 +290,8 @@ class SourceReader:
             if len(on_date) == 1:
                 return on_date[0][0]
         # Prefer features where start_year == queried year.
-        if feature_year is not None:
-            exact = [f for f, s, _d in candidates if s == feature_year]
+        if query_year is not None:
+            exact = [f for f, s, _d in candidates if s == query_year]
             if exact:
                 return exact[0]
         return candidates[0][0]
@@ -356,16 +420,22 @@ def existing_geometry_count(path: Path) -> int | None:
     """How many non-empty geometries the GeoPackage at `path` already holds."""
     if not path.exists():
         return None
+    ds = None
     try:
         ds = ogr.Open(str(path))
-        if ds is None:
+        if ds is None or ds.GetLayerCount() == 0:
             return None
-        lyr = ds.GetLayer()
+        lyr = ds.GetLayer(0)
+        if lyr is None:
+            return None
         n = sum(1 for f in lyr
                 if (g := f.GetGeometryRef()) is not None and not g.IsEmpty())
+        lyr = None
         return n
     except Exception:
         return None
+    finally:
+        ds = None
 
 
 
@@ -436,10 +506,17 @@ def gpkg_geodesic_areas(gpkg_path: Path) -> dict[str, float]:
     """Compute `{polity_code: geodesic_area_km2}` for every polygonal feature in `gpkg_path`."""
     if not gpkg_path.exists():
         return {}
-    ds = ogr.Open(str(gpkg_path))
-    if ds is None:
+    try:
+        ds = ogr.Open(str(gpkg_path))
+    except RuntimeError:
+        return {}
+    if ds is None or ds.GetLayerCount() == 0:
+        ds = None
         return {}
     lyr = ds.GetLayer(0)
+    if lyr is None:
+        ds = None
+        return {}
     out: dict[str, float] = {}
     lyr.ResetReading()
     for feat in lyr:
@@ -480,26 +557,43 @@ def gpkg_attribute_mismatches(
     """Non-geometry fields where the GeoPackage disagrees with the wiki/computed rows.
 
     Returns (polity_code, field, in_gpkg, expected). Empty when the file is
-    absent or unreadable — a missing GeoPackage is a different problem, and
-    reporting it as attribute drift would be misleading.
+    absent — a missing GeoPackage is checked separately by the caller.
     """
     if not gpkg_path.exists():
         return []
-    ds = ogr.Open(str(gpkg_path))
-    if ds is None:
-        return []
+    try:
+        ds = ogr.Open(str(gpkg_path))
+    except RuntimeError as exc:
+        return [("<gpkg>", "<layer>", f"unreadable ({exc})", "valid GeoPackage")]
+    if ds is None or ds.GetLayerCount() == 0:
+        ds = None
+        return [("<gpkg>", "<layer>", "missing layer 0", "polities layer")]
     lyr = ds.GetLayer(0)
+    if lyr is None:
+        ds = None
+        return [("<gpkg>", "<layer>", "missing layer 0", "polities layer")]
     by_code = {r["polity_code"]: r for r in rows}
     fields = [lyr.GetLayerDefn().GetFieldDefn(i).GetName()
               for i in range(lyr.GetLayerDefn().GetFieldCount())]
     out: list[tuple[str, str, Any, Any]] = []
+    expected_fields = list(CSV_COLUMNS) + (
+        [COMPUTED_AREA_FIELD] if geom_areas is not None else []
+    )
+    for missing_col in expected_fields:
+        if missing_col not in fields:
+            out.append(("<schema>", missing_col, "missing from gpkg", "required column"))
+    seen_in_gpkg: set[str] = set()
     lyr.ResetReading()
     for feat in lyr:
-        code = feat.GetField("polity_code")
+        code = feat.GetField("polity_code") if "polity_code" in fields else None
         row = by_code.get(code)
         if row is None:
             out.append((code, "<row>", "present in gpkg", "absent from the wiki"))
             continue
+        if code in seen_in_gpkg:
+            out.append((code, "<row>", "duplicate in gpkg", "unique in the wiki"))
+            continue
+        seen_in_gpkg.add(code)
         if geom_areas is not None and COMPUTED_AREA_FIELD in fields:
             want_a = geom_areas.get(code)
             have_a = feat.GetField(COMPUTED_AREA_FIELD)
@@ -512,7 +606,15 @@ def gpkg_attribute_mismatches(
                 continue
             have, want = feat.GetField(f), row.get(f, "")
             if f in ("start_year", "end_year"):
-                want_v = int(want) if str(want).strip() else None
+                want_s = str(want).strip()
+                if not want_s:
+                    want_v = None
+                else:
+                    try:
+                        want_v = int(want_s)
+                    except ValueError:
+                        out.append((code, f, have, want))
+                        continue
                 if have != want_v:
                     out.append((code, f, have, want_v))
                 continue
@@ -520,7 +622,45 @@ def gpkg_attribute_mismatches(
             want_s = "" if want is None else str(want)
             if have_s != want_s:
                 out.append((code, f, have_s, want_s))
+    for missing_code in sorted(set(by_code) - seen_in_gpkg):
+        out.append((missing_code, "<row>", "absent from gpkg", "present in the wiki"))
+    lyr = None
+    ds = None
     return out
+
+
+def _gpkg_polity_codes_match(
+    rows: list[dict[str, Any]], out_path: Path
+) -> tuple[bool, str]:
+    """Verify `out_path` opens cleanly and has the exact unique polity set of `rows`."""
+    if not out_path.exists():
+        return False, "  (no GeoPackage to sync)"
+    try:
+        ds = ogr.Open(str(out_path), update=0)
+    except RuntimeError as exc:
+        return False, f"  (GeoPackage could not be opened for attribute sync: {exc})"
+    if ds is None or ds.GetLayerCount() == 0:
+        ds = None
+        return False, "  (GeoPackage could not be opened for attribute sync)"
+    lyr = ds.GetLayer(0)
+    if lyr is None:
+        ds = None
+        return False, "  (GeoPackage has no readable layer 0)"
+    codes_list: list[Any] = []
+    lyr.ResetReading()
+    for feat in lyr:
+        codes_list.append(feat.GetField("polity_code"))
+    lyr = None
+    ds = None
+    codes_in_file = set(codes_list)
+    expected_codes = {r["polity_code"] for r in rows}
+    if len(codes_list) != len(codes_in_file) or codes_in_file != expected_codes:
+        return (
+            False,
+            "  ATTRIBUTES NOT SYNCED: the GeoPackage holds a different set of "
+            "polities than the wiki, so a full rebuild is required.",
+        )
+    return True, ""
 
 
 def sync_gpkg_attributes(
@@ -536,15 +676,20 @@ def sync_gpkg_attributes(
 
     Returns a one-line summary for the caller's message.
     """
-    if not out_path.exists():
-        return "  (no GeoPackage to sync)"
+    ok, reason = _gpkg_polity_codes_match(rows, out_path)
+    if not ok:
+        return reason
     from osgeo import gdal
     gdal.SetConfigOption("OGR_CURRENT_DATE", GPKG_FIXED_TIMESTAMP)
 
     # Schema first, on a handle that has read nothing: adding columns to a layer that has already
     # been iterated aborts GDAL when the dataset closes (issue 600).
-    ds = ogr.Open(str(out_path), update=1)
-    if ds is None:
+    try:
+        ds = ogr.Open(str(out_path), update=1)
+    except RuntimeError:
+        return "  (GeoPackage could not be opened for attribute sync)"
+    if ds is None or ds.GetLayerCount() == 0:
+        ds = None
         return "  (GeoPackage could not be opened for attribute sync)"
     lyr = ds.GetLayer(0)
     have_fields = [lyr.GetLayerDefn().GetFieldDefn(i).GetName()
@@ -565,15 +710,6 @@ def sync_gpkg_attributes(
         lyr = ds.GetLayer(0)
 
     by_code = {r["polity_code"]: r for r in rows}
-
-    codes_in_file = set()
-    lyr.ResetReading()
-    for feat in lyr:
-        codes_in_file.add(feat.GetField("polity_code"))
-    if codes_in_file != set(by_code):
-        ds = None
-        return ("  ATTRIBUTES NOT SYNCED: the GeoPackage holds a different set of "
-                "polities than the wiki, so a full rebuild is required.")
 
     fields = [lyr.GetLayerDefn().GetFieldDefn(i).GetName()
               for i in range(lyr.GetLayerDefn().GetFieldCount())]
@@ -632,10 +768,12 @@ def sync_gpkg_attributes(
     if changed:
         # An in-place rewrite of most rows leaves the old pages on the freelist; reclaim them.
         import sqlite3
-        with sqlite3.connect(str(out_path)) as con:
+        con = sqlite3.connect(str(out_path))
+        try:
             con.isolation_level = None
             con.execute("VACUUM")
-        con.close()
+        finally:
+            con.close()
     if changed == 0:
         return "  Attributes already matched the wiki; geometries untouched."
     return (f"  SYNCED {changed} row(s)' attributes in place (geometries "
@@ -653,7 +791,8 @@ def load_s2_repair():
     validate_s2_polygons.py is the backstop that fails in CI if an unrepaired polygon
     reaches the committed GeoPackage.
     """
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    if _SCRIPTS_DIR not in sys.path:
+        sys.path.insert(0, _SCRIPTS_DIR)
     try:
         import shapely  # noqa: F401 - repair_wkb imports these lazily, so probe here
         import spherely  # noqa: F401
@@ -677,7 +816,8 @@ def load_s2_check():
     geometry the repair below can still rescue. Unavailable dependencies degrade to "yes"
     -- same tolerance as load_s2_repair, same backstop.
     """
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    if _SCRIPTS_DIR not in sys.path:
+        sys.path.insert(0, _SCRIPTS_DIR)
     try:
         import shapely
         import spherely  # noqa: F401
@@ -693,6 +833,8 @@ def load_s2_check():
         return s2_failure(repair_geometry(geom)) is None
 
     return ok
+
+
 def densify_planar_edges(geom: ogr.Geometry, tolerance_deg: float) -> ogr.Geometry:
     """Insert vertices so each edge's GREAT CIRCLE tracks the line it was drawn as.
 
@@ -718,7 +860,9 @@ def densify_planar_edges(geom: ogr.Geometry, tolerance_deg: float) -> ogr.Geomet
     gain a self-intersection. Verified on the published database: planar area delta
     0.0, and the planar-invalid count unchanged.
     """
-    if tolerance_deg <= 0:
+    if not math.isfinite(tolerance_deg):
+        raise ValueError(f"tolerance_deg must be finite, got {tolerance_deg!r}")
+    if geom is None or geom.IsEmpty() or tolerance_deg <= 0:
         return geom
     flat = ogr.GT_Flatten(geom.GetGeometryType())
     if flat == ogr.wkbPolygon:
@@ -783,12 +927,10 @@ def write_gpkg(
             f"  If the reduction is intended (rows superseded), re-run with "
             f"--allow-fewer-geometries.\n"
             f"{synced}")
-    # Resolve the simplifier BEFORE the old file is deleted: it can refuse (issue 660), and a
+    # Resolve the simplifier BEFORE touching any file: it can refuse (issue 660), and a
     # refusal must leave the committed GeoPackage intact rather than half-written.
     if simplify_tolerance > 0:
         load_topology_simplifier()
-    if out_path.exists():
-        out_path.unlink()
     # The GeoPackage driver stamps gpkg_contents.last_change with the wall clock, which was the
     # ONLY byte that differed between identical rebuilds once the simplifier was deterministic
     # (issue 660). Nothing reads it; a fixed value makes a rebuild from unchanged inputs
@@ -796,90 +938,116 @@ def write_gpkg(
     from osgeo import gdal
     gdal.SetConfigOption("OGR_CURRENT_DATE", GPKG_FIXED_TIMESTAMP)
     drv = ogr.GetDriverByName("GPKG")
-    ds = drv.CreateDataSource(str(out_path))
 
-    srs = osr.SpatialReference()
-    srs.ImportFromEPSG(4326)
-    srs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    # Build into a same-directory temp GeoPackage and swap atomically via os.replace,
+    # so any mid-write exception leaves the existing committed GeoPackage untouched.
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_gpkg = tempfile.mkstemp(
+        dir=str(out_path.parent),
+        prefix=f".{out_path.stem}.",
+        suffix=".tmp.gpkg",
+    )
+    os.close(fd)
+    os.unlink(tmp_gpkg)
+    ds = None
+    lyr = None
+    try:
+        ds = drv.CreateDataSource(tmp_gpkg)
 
-    lyr = ds.CreateLayer("polities", srs, ogr.wkbMultiPolygon)
-    for col in CSV_COLUMNS:
-        ftype = ogr.OFTInteger if col in ("start_year", "end_year") else ogr.OFTString
-        lyr.CreateField(ogr.FieldDefn(col, ftype))
-    lyr.CreateField(ogr.FieldDefn(COMPUTED_AREA_FIELD, ogr.OFTReal))
+        srs = osr.SpatialReference()
+        srs.ImportFromEPSG(4326)
+        srs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
 
-    repair_wkb = load_s2_repair()
-    s2_check = load_s2_check()
-    s2_repaired: list[str] = []
-
-    defn = lyr.GetLayerDefn()
-    repairs = {"repaired": [], "skipped": [], "failed": []}
-    simplifies = {"done": 0, "kept": [], "reduced": [], "s2_refined": [],
-                  "s2_unresolved": [], "s2_unsimplified": []}
-    final_areas: dict[str, float] = {}
-    for row in rows:
-        geom = geometries.get(row["polity_code"])
-        area: float | None = None
-        g: ogr.Geometry | None = None
-        if geom is not None:
-            g = geom.Clone()
-            if simplify_tolerance > 0:
-                g = _simplify_if_cheap(
-                    g, simplify_tolerance, row["polity_code"], simplifies, s2_check
-                )
-            # After simplification, never before: see densify_planar_edges.
-            g = densify_planar_edges(g, densify_tolerance)
-            if g.GetGeometryType() != ogr.wkbMultiPolygon:
-                g = ogr.ForceToMultiPolygon(g)
-            # TWO REPAIRS, DIFFERENT AXES, IN THIS ORDER.
-            #
-            # s2 first. It is area-PRESERVING and fixes the thing that makes a geometry unloadable
-            # by s2geometry -- which is what R's sf uses by default, so it is the failure a consumer
-            # actually hits: sf::st_area() and st_intersection() ABORT rather than returning
-            # something distorted. Repaired after simplification because simplification is part of
-            # what it has to clean up: a Douglas-Peucker pass can leave two non-adjacent edges of a
-            # ring touching to within one ULP, which GEOS reads as no intersection and s2 -- which
-            # rounds lon/lat onto unit vectors first -- reads as a crossing. Two of the ten
-            # unloadable polygons were GEOS-VALID, so no planar check here could have seen them.
-            #
-            # GEOS second, and only when it costs almost nothing. s2-loadable is not the same as
-            # GEOS-valid, and _repair_if_free() closes that gap under an area budget so a rebuild
-            # never silently takes the 12,845 km2 IRN-1800-1828 decision. Running it second means it
-            # judges the geometry a consumer will actually receive.
-            fixed = repair_wkb(bytes(g.ExportToWkb()))
-            if fixed is not None:
-                g = ogr.CreateGeometryFromWkb(fixed)
-                s2_repaired.append(row["polity_code"])
-            g = _repair_if_free(g, row["polity_code"], repairs)
-            area = computed_area_km2(g)
-            if area is not None:
-                final_areas[row["polity_code"]] = area
-
-        # Populate polygon_area_km2 and polygon_area_source deterministically from final geometry.
-        if area is not None:
-            row["polygon_area_km2"] = format_geodesic_area(area)
-            row["polygon_area_source"] = PUBLISHED_POLYGON_AREA_SOURCE
-        else:
-            row["polygon_area_km2"] = ""
-            row["polygon_area_source"] = ""
-
-        f = ogr.Feature(defn)
+        lyr = ds.CreateLayer("polities", srs, ogr.wkbMultiPolygon)
         for col in CSV_COLUMNS:
-            val = row[col]
-            if val == "" or val is None:
-                continue
-            if col in ("start_year", "end_year"):
-                try:
-                    f.SetField(col, int(val))
-                except (ValueError, TypeError):
-                    pass
-            else:
-                f.SetField(col, str(val))
-        if g is not None:
-            f.SetGeometry(g)
+            ftype = ogr.OFTInteger if col in ("start_year", "end_year") else ogr.OFTString
+            lyr.CreateField(ogr.FieldDefn(col, ftype))
+        lyr.CreateField(ogr.FieldDefn(COMPUTED_AREA_FIELD, ogr.OFTReal))
+
+        repair_wkb = load_s2_repair()
+        s2_check = load_s2_check()
+        s2_repaired: list[str] = []
+
+        defn = lyr.GetLayerDefn()
+        repairs = {"repaired": [], "skipped": [], "failed": []}
+        simplifies = {"done": 0, "kept": [], "reduced": [], "s2_refined": [],
+                      "s2_unresolved": [], "s2_unsimplified": []}
+        final_areas: dict[str, float] = {}
+        for row in rows:
+            geom = geometries.get(row["polity_code"])
+            area: float | None = None
+            g: ogr.Geometry | None = None
+            if geom is not None:
+                g = geom.Clone()
+                if simplify_tolerance > 0:
+                    g = _simplify_if_cheap(
+                        g, simplify_tolerance, row["polity_code"], simplifies, s2_check
+                    )
+                # After simplification, never before: see densify_planar_edges.
+                g = densify_planar_edges(g, densify_tolerance)
+                if g.GetGeometryType() != ogr.wkbMultiPolygon:
+                    g = ogr.ForceToMultiPolygon(g)
+                # TWO REPAIRS, DIFFERENT AXES, IN THIS ORDER.
+                #
+                # s2 first. It is area-PRESERVING and fixes the thing that makes a geometry unloadable
+                # by s2geometry -- which is what R's sf uses by default, so it is the failure a consumer
+                # actually hits: sf::st_area() and st_intersection() ABORT rather than returning
+                # something distorted. Repaired after simplification because simplification is part of
+                # what it has to clean up: a Douglas-Peucker pass can leave two non-adjacent edges of a
+                # ring touching to within one ULP, which GEOS reads as no intersection and s2 -- which
+                # rounds lon/lat onto unit vectors first -- reads as a crossing. Two of the ten
+                # unloadable polygons were GEOS-VALID, so no planar check here could have seen them.
+                #
+                # GEOS second, and only when it costs almost nothing. s2-loadable is not the same as
+                # GEOS-valid, and _repair_if_free() closes that gap under an area budget so a rebuild
+                # never silently takes the 12,845 km2 IRN-1800-1828 decision. Running it second means it
+                # judges the geometry a consumer will actually receive.
+                fixed = repair_wkb(bytes(g.ExportToWkb()))
+                if fixed is not None:
+                    g = ogr.CreateGeometryFromWkb(fixed)
+                    s2_repaired.append(row["polity_code"])
+                g = _repair_if_free(g, row["polity_code"], repairs)
+                area = computed_area_km2(g)
+                if area is not None:
+                    final_areas[row["polity_code"]] = area
+
+            # Populate polygon_area_km2 and polygon_area_source deterministically from final geometry.
             if area is not None:
-                f.SetField(COMPUTED_AREA_FIELD, area)
-        lyr.CreateFeature(f)
+                row["polygon_area_km2"] = format_geodesic_area(area)
+                row["polygon_area_source"] = PUBLISHED_POLYGON_AREA_SOURCE
+            else:
+                row["polygon_area_km2"] = ""
+                row["polygon_area_source"] = ""
+
+            f = ogr.Feature(defn)
+            for col in CSV_COLUMNS:
+                val = row[col]
+                if val == "" or val is None:
+                    continue
+                if col in ("start_year", "end_year"):
+                    try:
+                        f.SetField(col, int(val))
+                    except (ValueError, TypeError):
+                        pass
+                else:
+                    f.SetField(col, str(val))
+            if g is not None:
+                f.SetGeometry(g)
+                if area is not None:
+                    f.SetField(COMPUTED_AREA_FIELD, area)
+            lyr.CreateFeature(f)
+
+        lyr = None
+        ds = None
+        os.replace(tmp_gpkg, out_path)
+    except BaseException:
+        lyr = None
+        ds = None
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            candidate = tmp_gpkg + suffix
+            if os.path.exists(candidate):
+                os.unlink(candidate)
+        raise
 
     if simplifies["reduced"]:
         print(f"  simplified {len(simplifies['reduced'])} geometry(ies) at a FINER tolerance: "
@@ -901,7 +1069,6 @@ def write_gpkg(
     for code in repairs["failed"]:
         print(f"  LEFT INVALID {code}: MakeValid produced nothing usable")
 
-    ds = None
     if s2_repaired:
         print(
             f"  s2-repaired {len(s2_repaired)} geometry(ies) on write: "
@@ -1222,6 +1389,8 @@ def _polygonal_only(geom):
     stack = [geom]
     while stack:
         g = stack.pop()
+        if g is None or g.IsEmpty():
+            continue
         t = ogr.GT_Flatten(g.GetGeometryType())
         if t == ogr.wkbPolygon:
             out.AddGeometry(g)
@@ -1233,18 +1402,62 @@ def _polygonal_only(geom):
 
 def write_csv(rows: list[dict[str, Any]], out_path: Path) -> None:
     import csv
-    with open(out_path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=CSV_COLUMNS, lineterminator="\n")
-        w.writeheader()
-        for r in rows:
-            w.writerow(r)
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=CSV_COLUMNS, lineterminator="\n")
+    w.writeheader()
+    for r in rows:
+        w.writerow(r)
+    atomic_write_text(out_path, buf.getvalue())
+
+
+def _report_skipped_pages(skipped_pages: list[tuple[str, str]]) -> int:
+    """Print diagnostics for unreadable/missing-code/duplicate wiki pages and return 1."""
+    print(f"Pages skipped:          {len(skipped_pages)}")
+    for name, reason in skipped_pages:
+        print(f"  - {name}: {reason}", file=sys.stderr)
+    dupes = [n for n, r in skipped_pages if "duplicate" in r.lower()]
+    if dupes:
+        # Two pages declaring one polity_code means one TERRITORY silently leaves the table: the row
+        # count still matches the code count, so nothing downstream can see the hole.
+        # esp-ibz-1833-2025.md (Eivissa y Formentera) declared ESP-07-1833-2025, Illes Balears'
+        # code, and Eivissa vanished -- found only because an alias could not resolve to it.
+        print()
+        print(f"FAIL: {len(dupes)} page(s) declare a polity_code another page already declared, so "
+              f"their territory is ABSENT from the table:")
+        for name in dupes:
+            print(f"  - {name}")
+        print("Give each territory its own code. A page's filename is not the authority — the "
+              "`polity_code` in its frontmatter is.")
+    unreadable = [n for n, r in skipped_pages if r == "unreadable frontmatter"]
+    if unreadable:
+        # This used to print a warning to stderr and exit 0, so the polity simply vanished from the
+        # table. It is a silent whole-row loss with no gate able to see it: the CSV is
+        # self-consistent afterwards, just missing an entry. Three pages lost their containment
+        # blocks that way in one session, each time because a generated `basis` contained a
+        # colon-space and broke the unquoted YAML scalar -- and each time the only symptom was a
+        # containment gate complaining that a polity declared no container.
+        print()
+        print(f"FAIL: {len(unreadable)} page(s) have frontmatter that does not parse, so their "
+              f"polities are ABSENT from the table rather than wrong in it:")
+        for name in unreadable:
+            print(f"  - {name}")
+        print("A common cause is an unquoted value containing ': ' — YAML reads that as a nested "
+              "mapping. Quote the value or replace the colon.")
+    missing_code = [n for n, r in skipped_pages if r == "no polity_code in frontmatter"]
+    if missing_code:
+        print()
+        print(f"FAIL: {len(missing_code)} page(s) have no polity_code in frontmatter, so their "
+              f"polities are ABSENT from the table:")
+        for name in missing_code:
+            print(f"  - {name}")
+    return 1
 
 
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
         "--simplify-tolerance",
@@ -1287,10 +1500,15 @@ def main() -> int:
              "geodesic polygon_area_km2 from existing GeoPackage geometries) without touching "
              "any geometry bytes. Needs no raw polygon sources under data/geodata.",
     )
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+    if not math.isfinite(args.simplify_tolerance) or args.simplify_tolerance < 0:
+        ap.error("--simplify-tolerance must be a finite number >= 0")
+    if not math.isfinite(args.densify_tolerance) or args.densify_tolerance < 0:
+        ap.error("--densify-tolerance must be a finite number >= 0")
 
     sources_cfg = load_sources_config()
-    reader = SourceReader(sources_cfg)
+    attach_geometries = not (args.check or args.sync_attributes)
+    reader = SourceReader(sources_cfg) if attach_geometries else None
 
     pages = sorted(p for p in WIKI_DIR.glob("*.md")
                    if not p.name.startswith("_"))
@@ -1331,6 +1549,9 @@ def main() -> int:
 
         rows.append(flatten_row(fm))
 
+        if not attach_geometries:
+            continue
+
         src = fm.get("polygon_source")
         fid = fm.get("polygon_feature_id")
         fyear = fm.get("polygon_feature_year")
@@ -1355,11 +1576,14 @@ def main() -> int:
             continue
 
         geom = feat.GetGeometryRef()
-        if geom is None:
+        if geom is None or geom.IsEmpty():
             n_feature_not_found += 1
             continue
         geometries[pc] = geom.Clone()
         n_assigned += 1
+
+    if skipped_pages:
+        return _report_skipped_pages(skipped_pages)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     csv_path = OUT_DIR / "polities_database.csv"
@@ -1442,6 +1666,26 @@ def main() -> int:
                   "  matcher, so a value nothing else uses is a value no ranking rule reaches.")
             return 1
 
+        # Exclusive [start_year, end_year): both must be integers and start_year < end_year.
+        bad_years = []
+        for r in rows:
+            sy, ey = r.get("start_year", ""), r.get("end_year", "")
+            try:
+                sy_i = int(str(sy).strip())
+                ey_i = int(str(ey).strip())
+            except ValueError:
+                bad_years.append((r["polity_code"], sy, ey, "non-integer year"))
+                continue
+            if sy_i >= ey_i:
+                bad_years.append(
+                    (r["polity_code"], sy_i, ey_i, "start_year must be < exclusive end_year")
+                )
+        if bad_years:
+            print("--check: FAIL — invalid [start_year, end_year) polity year span(s)")
+            for code, sy, ey, why in bad_years[:10]:
+                print(f"  {code}: start_year={sy!r}, end_year={ey!r} ({why})")
+            return 1
+
         # No published column may carry the literal string "NA". It means
         # missing, and a second spelling of missing is how a consumer ends up
         # treating 79 absent ISO3 codes as present.
@@ -1518,6 +1762,10 @@ def main() -> int:
             print(f"FAIL: {gpkg_path.relative_to(REPO_ROOT)} is missing; "
                   "cannot sync attributes without existing geometries.")
             return 1
+        ok, reason = _gpkg_polity_codes_match(rows, gpkg_path)
+        if not ok:
+            print(f"FAIL:{reason}")
+            return 1
         geom_areas = gpkg_geodesic_areas(gpkg_path)
         apply_geodesic_polygon_areas(rows, geom_areas)
         print(f"Writing CSV ({len(rows)} rows, {len(geom_areas)} geodesic areas)...")
@@ -1542,40 +1790,6 @@ def main() -> int:
     print(f"Wiki pages scanned:     {len(pages)}")
     print(f"Rows written:           {len(rows)}"
           + ("  ✓" if len(rows) == len(pages) else "  ✗ ROW COUNT MISMATCH"))
-    if skipped_pages:
-        print(f"Pages skipped:          {len(skipped_pages)}")
-        for name, reason in skipped_pages:
-            print(f"  - {name}: {reason}", file=sys.stderr)
-    dupes = [n for n, r in skipped_pages if "duplicate" in r.lower()]
-    if dupes:
-        # Two pages declaring one polity_code means one TERRITORY silently leaves the table: the row
-        # count still matches the code count, so nothing downstream can see the hole.
-        # esp-ibz-1833-2025.md (Eivissa y Formentera) declared ESP-07-1833-2025, Illes Balears'
-        # code, and Eivissa vanished -- found only because an alias could not resolve to it.
-        print()
-        print(f"FAIL: {len(dupes)} page(s) declare a polity_code another page already declared, so "
-              f"their territory is ABSENT from the table:")
-        for name in dupes:
-            print(f"  - {name}")
-        print("Give each territory its own code. A page's filename is not the authority — the "
-              "`polity_code` in its frontmatter is.")
-        return 1
-    unreadable = [n for n, r in skipped_pages if r == "unreadable frontmatter"]
-    if unreadable:
-        # This used to print a warning to stderr and exit 0, so the polity simply vanished from the
-        # table. It is a silent whole-row loss with no gate able to see it: the CSV is
-        # self-consistent afterwards, just missing an entry. Three pages lost their containment
-        # blocks that way in one session, each time because a generated `basis` contained a
-        # colon-space and broke the unquoted YAML scalar -- and each time the only symptom was a
-        # containment gate complaining that a polity declared no container.
-        print()
-        print(f"FAIL: {len(unreadable)} page(s) have frontmatter that does not parse, so their "
-              f"polities are ABSENT from the table rather than wrong in it:")
-        for name in unreadable:
-            print(f"  - {name}")
-        print("A common cause is an unquoted value containing ': ' — YAML reads that as a nested "
-              "mapping. Quote the value or replace the colon.")
-        return 1
     print(f"Geometries attached:    {n_assigned}")
     print(f"  source not fetched:   {n_source_not_fetched}"
           f"  (run scripts/sources/<slug>/fetch.*)")
