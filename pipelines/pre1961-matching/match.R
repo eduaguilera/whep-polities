@@ -33,6 +33,10 @@
 # `site/data/pre1961/` so the UI can fetch per-item files on demand.
 # ==============================================================================
 
+# Rscript --vanilla starts in the C locale; country/polity names are UTF-8
+# (Türkiye, Côte d'Ivoire), so string handling needs a UTF-8 locale.
+invisible(suppressWarnings(Sys.setlocale("LC_CTYPE", "C.UTF-8")))
+
 suppressPackageStartupMessages({
   library(readr)
   library(dplyr)
@@ -56,10 +60,11 @@ END_YEAR_EXCLUSIVE <- TRUE
 
 # Does the period contain `year`? The single place this file decides that.
 covers <- function(start_year, end_year, year) {
+  ok <- !is.na(start_year) & !is.na(end_year) & !is.na(year)
   if (END_YEAR_EXCLUSIVE) {
-    start_year <= year & year < end_year
+    ok & start_year <= year & year < end_year
   } else {
-    start_year <= year & year <= end_year
+    ok & start_year <= year & year <= end_year
   }
 }
 
@@ -74,10 +79,10 @@ covers <- function(start_year, end_year, year) {
 # Same rule, same guards, as matchlib.Matcher.pick_by_year.
 drop_expired_periods <- function(hits, year) {
   if (nrow(hits) < 2L) return(hits)
-  rk <- ifelse(hits$polity_type == "national", 0L, 1L)
+  rk <- ifelse(!is.na(hits$polity_type) & hits$polity_type == "national", 0L, 1L)
   expired <- !covers(hits$start_year, hits$end_year, year) &
-    hits$start_year != year
-  starters <- hits$start_year == year &
+    !is.na(hits$start_year) & hits$start_year != year
+  starters <- !is.na(hits$start_year) & hits$start_year == year &
     covers(hits$start_year, hits$end_year, year)
   if (any(starters)) {          # uniqueness is judged at the BEST rank present
     starters <- starters & rk == min(rk[starters])
@@ -108,21 +113,9 @@ stopifnot(file.exists(whep_path))
 # ---- load --------------------------------------------------------------------
 cat("[load] WHEP polities...\n")
 whep_all <- read_csv(whep_path, show_col_types = FALSE) |>
-  filter(!is.na(start_year), !is.na(end_year)) |>
-  # Retired/superseded rows stay in the database for provenance but must never receive
-  # data -- the same filter pipelines/faostat-era-matching/match.R applies, and this
-  # matcher was missing it (issue 17). Re-measured 2026-08-17 on the committed database,
-  # joining before_1961.csv's raw `iso3c` to the 35 retired/superseded polities typed
-  # `national`: 18 ISO3 codes, carrying 31,702 data rows, had such a polity in range for
-  # year-containment plus the `national` preference below to pick -- CAN-1886-1948
-  # (superseded by CAN-1886-1949) against 2,539 Canadian rows is the clearest. That is a
-  # LOWER bound: resolve_iso() below remaps some inputs (CSK, RUS, TAN, FRG/DDR) before
-  # the lookup, and those remappings were not modelled in the count. Without this filter
-  # matched.csv can name a code no consumer can resolve, and the orphan guard at the
-  # write would (correctly) refuse to emit the file at all.
-  filter(!wiki_status %in% c("retired", "superseded")) |>
-  mutate(start_year = as.integer(start_year),
-         end_year   = as.integer(end_year))
+  mutate(start_year = suppressWarnings(as.integer(start_year)),
+         end_year   = suppressWarnings(as.integer(end_year))) |>
+  filter(!is.na(start_year), !is.na(end_year))
 
 # Retired/superseded rows stay in the DB for provenance but must NEVER receive
 # data. `retired` means the row was withdrawn; `superseded` means it was split
@@ -136,7 +129,8 @@ whep_all <- read_csv(whep_path, show_col_types = FALSE) |>
 # was 13.2 points LOWER (83.0% against 96.2%) because a collapsed dead row also
 # makes its own family ambiguous.
 DEAD_STATUS <- c("retired", "superseded")
-whep <- whep_all |> filter(!wiki_status %in% DEAD_STATUS)
+whep <- whep_all |>
+  filter(!tolower(trimws(coalesce(as.character(wiki_status), ""))) %in% DEAD_STATUS)
 cat(sprintf("[load] %d polities matchable, %d excluded as %s\n",
             nrow(whep), nrow(whep_all) - nrow(whep),
             paste(DEAD_STATUS, collapse = "/")))
@@ -144,7 +138,7 @@ cat(sprintf("[load] %d polities matchable, %d excluded as %s\n",
 cat(sprintf("[load] pre-1961 input (%.1f MB)...\n",
             file.size(input_path) / 1024^2))
 pre <- read_csv(input_path, show_col_types = FALSE) |>
-  mutate(year = as.integer(year))
+  mutate(year = suppressWarnings(as.integer(year)))
 
 # ---- fao1952 aggregate-row stoplist -----------------------------------------
 # FAO 1952 yearbook used 'Western', 'Eastern', 'Total', and 'World' as internal
@@ -154,15 +148,15 @@ pre <- read_csv(input_path, show_col_types = FALSE) |>
 FAO1952_AGGREGATE_LABELS <- c("western", "eastern", "total", "world")
 pre <- pre |>
   mutate(
-    is_fao_aggregate = tolower(trimws(country)) %in% FAO1952_AGGREGATE_LABELS &
+    is_fao_aggregate = !is.na(country) &
+                       !is.na(Source) &
+                       tolower(trimws(country)) %in% FAO1952_AGGREGATE_LABELS &
                        # the input column is `Source`, capitalised; `source` is a
                        # base R function, so the lowercase spelling this line
                        # shipped with made trimws() raise "cannot coerce type
                        # 'closure'" and the pipeline could not run at all.
                        tolower(trimws(Source)) == "fao1952"
   )
-pre_matchable <- pre |> filter(!is_fao_aggregate)
-# (use pre_matchable in place of pre for iso_lookup resolution and matching below)
 
 # ---- iso3c normalisation -----------------------------------------------------
 # WHEP uses some non-ISO-3166 codes for composite / historical entities.
@@ -170,7 +164,9 @@ pre_matchable <- pre |> filter(!is_fao_aggregate)
 # appropriate imperial/colonial WHEP chain. Edit this table when new
 # mismatches surface.
 normalise_iso <- function(iso, year, polity_name = NA_character_) {
-  if (is.na(iso) || iso == "NA") return(NA_character_)
+  if (is.na(iso)) return(NA_character_)
+  iso <- trimws(as.character(iso))
+  if (!nzchar(iso) || iso == "NA") return(NA_character_)
   y <- if (!is.na(year)) year else NA_integer_
 
   # --- Europe: pre-independence / composite entities -------------------------
@@ -287,7 +283,7 @@ name_override <- c(
 
 resolve_iso <- function(iso3c, polity_name, year, country = NA_character_) {
   iso <- normalise_iso(iso3c, year, polity_name)
-  if (is.na(iso) || iso == "NA") {
+  if (is.na(iso) || !nzchar(iso) || iso == "NA") {
     # Case-insensitive name_override lookup: lowercase both input and keys
     pn_lower  <- tolower(polity_name)
     cty_lower <- tolower(country)
@@ -299,20 +295,19 @@ resolve_iso <- function(iso3c, polity_name, year, country = NA_character_) {
     }
   }
   # Post-resolution time-dependent adjustments for name_override results
-  if (!is.na(iso) && iso != "NA") {
+  if (!is.na(iso) && nzchar(iso) && iso != "NA") {
     # Natal → South Africa after Union (1910) -- EXCEPT the bare "Natal" label, which is
     # left unrouted after 1910 (2026-09-24, world alias collisions). Its post-Union rows
     # are not a Natal-province series: the 1945-1957 horses continue South Africa's own
     # national series (687k-487k against Natal's 40-67k before Union), and the 1957 pig
     # figure sat beside South Africa's own on ZAF-1910-2025, where a mean() averaged them.
-    # Mirrors the removed `natal` alias in state/applied_aliases.csv. "NA" is this
-    # function's own no-answer sentinel (see the top of resolve_iso).
+    # Mirrors the removed `natal` alias in state/applied_aliases.csv.
     if (iso == "NAT" && !is.na(year) && year > 1910) {
-      lab <- tolower(c(polity_name, country))
-      iso <- if (any(!is.na(lab) & lab == "natal")) "NA" else "ZAF"
+      lab <- tolower(trimws(c(polity_name, country)))
+      iso <- if (any(!is.na(lab) & lab == "natal")) NA_character_ else "ZAF"
     }
     # Cape Colony → South Africa after Union (1910)
-    if (iso == "CAP" && !is.na(year) && year > 1910) iso <- "ZAF"
+    if (!is.na(iso) && iso == "CAP" && !is.na(year) && year > 1910) iso <- "ZAF"
     # Manchuria: the MAN family 1921-1954 -- the Manchuria region row MAN-1921-1932, then
     # Manchukuo (MAN-1932-1945), then the region rows MAN-1945-1950 and MAN-1950-1955 --
     # otherwise China (CHN).
@@ -320,15 +315,15 @@ resolve_iso <- function(iso3c, polity_name, year, country = NA_character_) {
     # with the alias registry, which now routes the region's 1945-1954 rows to MAN; and
     # again the same day from 1932 to 1921 (layer-B territory findings), when MAN-1921-1932
     # was created for the 1928-1931 rows that sat on the whole of China (7.0x the region).
-    if (iso == "MAN" && !is.na(year) && (year < 1921 || year > 1954)) iso <- "CHN"
+    if (!is.na(iso) && iso == "MAN" && !is.na(year) && (year < 1921 || year > 1954)) iso <- "CHN"
     # China polity split at 1932: CHN iso3c routes to CHN-1921-1932 (1921-1931)
     # or CHN-1932-1945 (1932-1945) automatically via year-span lookup in the
     # polities DB. Labels "china" / "china, mainland" in years 1921-1945 are
     # handled by this split; no explicit override needed beyond the DB rows.
     # Palestine → Israel after May 1948
-    if (iso == "PAL" && !is.na(year) && year >= 1948) iso <- "ISR"
+    if (!is.na(iso) && iso == "PAL" && !is.na(year) && year >= 1948) iso <- "ISR"
     # French Indochina pre-federation: FID + year < 1887 → FCC (French Cochinchina)
-    if (iso == "FID" && !is.na(year) && year < 1887) iso <- "FCC"
+    if (!is.na(iso) && iso == "FID" && !is.na(year) && year < 1887) iso <- "FCC"
   }
   iso
 }
@@ -346,10 +341,14 @@ cat(sprintf("[match] %d rows against %d WHEP polities...\n",
 # Subnational rows recoded to ISO 3166-2 (e.g. `IDN-BA-1800-1949`) intentionally leave
 # `iso3_code` blank so they do not enter their parent country's ISO pool; skip the
 # prefix fallback for `subnational` rows so Bali cannot outspan colonial Dutch East Indies.
-whep$lookup_key <- ifelse(
-  is.na(whep$iso3_code) | whep$iso3_code == "",
-  ifelse(whep$polity_type == "subnational", NA_character_, sub("-.*", "", whep$polity_code)),
-  whep$iso3_code
+whep$lookup_key <- dplyr::if_else(
+  is.na(whep$iso3_code) | !nzchar(trimws(as.character(whep$iso3_code))),
+  dplyr::if_else(
+    !is.na(whep$polity_type) & whep$polity_type == "subnational",
+    NA_character_,
+    sub("-.*", "", whep$polity_code)
+  ),
+  trimws(as.character(whep$iso3_code))
 )
 whep_by_iso <- split(whep, whep$lookup_key)
 
@@ -433,27 +432,37 @@ known_equivalent <- function(iso, whep_name) {
 }
 
 match_one <- function(iso_lookup, year, input_country = NA_character_) {
-  if (is.na(iso_lookup) || is.na(year)) return(list(code = NA, status = "none"))
+  if (is.na(iso_lookup) || is.na(year)) return(list(code = NA_character_, status = "none"))
+  iso_lookup <- trimws(as.character(iso_lookup))
+  if (!nzchar(iso_lookup) || iso_lookup == "NA") {
+    return(list(code = NA_character_, status = "none"))
+  }
   pool <- whep_by_iso[[iso_lookup]]
-  if (is.null(pool) || nrow(pool) == 0) return(list(code = NA, status = "none"))
-  hits <- pool[pool$start_year <= year & pool$end_year >= year, ]
-  if (nrow(hits) == 0) return(list(code = NA, status = "none"))
+  if (is.null(pool) || nrow(pool) == 0) return(list(code = NA_character_, status = "none"))
+  hits <- pool[
+    !is.na(pool$start_year) & !is.na(pool$end_year) &
+      pool$start_year <= year & pool$end_year >= year,
+    ,
+    drop = FALSE
+  ]
+  if (nrow(hits) == 0) return(list(code = NA_character_, status = "none"))
   # end_year is EXCLUSIVE: a period ending in `year` does not cover it, and the
   # widest-span tie-breaks below would otherwise prefer exactly that row.
   hits <- drop_expired_periods(hits, year)
-  nat <- hits[hits$polity_type == "national", ]
+  nat <- hits[!is.na(hits$polity_type) & hits$polity_type == "national", , drop = FALSE]
   if (nrow(nat) == 1) {
     # Single national candidate: reject if its name has no token overlap
     # with the input country and it's not a known historical equivalent.
     # Avoids matching NGA 1889-1897 to NUP-1800-1897 (Nupe Kingdom) just
     # because Nupe happens to carry iso3_code=NGA.
-    if (!is.na(input_country) && nchar(input_country) > 0) {
+    if (!is.na(input_country) && nzchar(trimws(input_country))) {
       tokens_in <- tolower(strsplit(gsub("[^A-Za-z ]", " ", input_country), "\\s+")[[1]])
       tokens_in <- tokens_in[nchar(tokens_in) >= 4]
       wn <- tolower(nat$polity_name[[1]])
-      overlap <- any(vapply(tokens_in, function(t) grepl(t, wn, fixed = TRUE), logical(1)))
+      overlap <- !is.na(wn) &&
+        any(vapply(tokens_in, function(t) grepl(t, wn, fixed = TRUE), logical(1)))
       if (!overlap && !known_equivalent(iso_lookup, nat$polity_name[[1]])) {
-        return(list(code = NA, status = "none"))
+        return(list(code = NA_character_, status = "none"))
       }
     }
     return(list(code = nat$polity_code[[1]], status = "unique"))
@@ -462,15 +471,16 @@ match_one <- function(iso_lookup, year, input_country = NA_character_) {
   # token-overlaps the input country name (avoids, e.g., NGA rows hitting
   # the Nupe Kingdom row just because Nupe's iso3_code is also NGA).
   if (nrow(nat) > 1) {
-    if (!is.na(input_country) && nchar(input_country) > 0) {
+    if (!is.na(input_country) && nzchar(trimws(input_country))) {
       tokens_in <- tolower(strsplit(gsub("[^A-Za-z ]", " ", input_country), "\\s+")[[1]])
       tokens_in <- tokens_in[nchar(tokens_in) >= 4]
       name_matches <- vapply(seq_len(nrow(nat)), function(k) {
         wn <- tolower(nat$polity_name[[k]])
-        any(vapply(tokens_in, function(t) grepl(t, wn, fixed = TRUE), logical(1)))
+        !is.na(wn) &&
+          any(vapply(tokens_in, function(t) grepl(t, wn, fixed = TRUE), logical(1)))
       }, logical(1))
       if (any(name_matches)) {
-        sub <- nat[name_matches, ]
+        sub <- nat[name_matches, , drop = FALSE]
         top <- sub[which.max(sub$end_year - sub$start_year), ]
         return(list(code = top$polity_code[[1]], status = "name-preferred"))
       }
@@ -483,13 +493,28 @@ match_one <- function(iso_lookup, year, input_country = NA_character_) {
   list(code = top$polity_code[[1]], status = "subnational")
 }
 
-pre <- pre |>
-  mutate(iso_lookup = mapply(resolve_iso, iso3c, polity_name, year, country,
-                             USE.NAMES = FALSE))
+iso_lookup <- if (nrow(pre) == 0L) {
+  character(0)
+} else {
+  vapply(seq_len(nrow(pre)), function(i) {
+    if (isTRUE(pre$is_fao_aggregate[i])) {
+      NA_character_
+    } else {
+      as.character(resolve_iso(
+        pre$iso3c[i], pre$polity_name[i], pre$year[i], pre$country[i]
+      ))
+    }
+  }, character(1))
+}
+pre$iso_lookup <- iso_lookup
 
 results <- vector("list", nrow(pre))
 for (i in seq_len(nrow(pre))) {
-  results[[i]] <- match_one(pre$iso_lookup[i], pre$year[i], pre$country[i])
+  if (isTRUE(pre$is_fao_aggregate[i])) {
+    results[[i]] <- list(code = NA_character_, status = "none")
+  } else {
+    results[[i]] <- match_one(pre$iso_lookup[i], pre$year[i], pre$country[i])
+  }
 }
 pre$whep_polity_code <- vapply(results, function(r) {
   if (is.null(r$code) || (length(r$code) == 1 && is.na(r$code))) NA_character_
@@ -529,6 +554,10 @@ token_match <- function(input_str, whep_name) {
 # know the mapping is correct).
 trusted_rewrite <- function(input_iso, input_name, year, whep_code, whep_iso) {
   if (is.na(whep_code)) return(FALSE)
+  if (!is.na(input_iso)) {
+    input_iso <- trimws(as.character(input_iso))
+    if (!nzchar(input_iso) || input_iso == "NA") input_iso <- NA_character_
+  }
   y <- if (!is.na(year)) year else NA_integer_
 
   # --- ISO-based rewrites (input_iso not NA) ---
@@ -557,7 +586,6 @@ trusted_rewrite <- function(input_iso, input_name, year, whep_code, whep_iso) {
   if (input_iso == "ZWE" && !is.na(y) && y >= 1953 && y < 1964 && grepl("^SRH", whep_code)) return(TRUE)
   if (input_iso == "LBY" && !is.na(y) && y < 1912 && grepl("^OTT", whep_code)) return(TRUE)
   if (input_iso == "RWA" && !is.na(y) && y < 1962 && grepl("^RWB", whep_code)) return(TRUE)
-  if (input_iso == "CSK" && !is.na(y) && y < 1918 && grepl("^AUH", whep_code)) return(TRUE)
 
   # --- Asia ---
   if (input_iso == "MYS" && !is.na(y) && y < 1946 && grepl("^BMA", whep_code)) return(TRUE)
@@ -597,10 +625,25 @@ cat("[audit] scoring match confidence...\n")
 whep_name_of <- whep_name_by_code[pre$whep_polity_code]
 whep_iso_of  <- whep_iso_by_code[pre$whep_polity_code]
 
+.safe_min_int <- function(x) {
+  x <- x[!is.na(x)]
+  if (length(x) == 0L) NA_integer_ else as.integer(min(x))
+}
+
+.safe_max_int <- function(x) {
+  x <- x[!is.na(x)]
+  if (length(x) == 0L) NA_integer_ else as.integer(max(x))
+}
+
+.fmt_year_span <- function(mn, mx) {
+  ifelse(is.na(mn) | is.na(mx), "NA", sprintf("%d-%d", as.integer(mn), as.integer(mx)))
+}
+
 confidence <- rep("suspect", nrow(pre))
 confidence[is.na(pre$whep_polity_code)] <- "none"
 # Trust by iso equality + name overlap
 iso_equal <- !is.na(pre$whep_polity_code) &
+             !is.na(pre$iso3c) &
              !is.na(whep_iso_of) & whep_iso_of != "NA" &
              pre$iso3c == whep_iso_of
 for (i in which(iso_equal)) {
@@ -636,18 +679,19 @@ print(conf_tbl)
 # assigned polity_code, WHEP polity name) so reviewers can triage.
 suspects <- pre |>
   filter(match_confidence %in% c("suspect", "iso-equal-name-mismatch")) |>
-  mutate(whep_name = whep_name_of[match(whep_polity_code, names(whep_name_of))]) |>
+  mutate(whep_name = unname(whep_name_by_code[whep_polity_code])) |>
   group_by(iso3c, country, polity_name, whep_polity_code, whep_name, match_confidence) |>
   summarise(rows = n(),
-            year_min = min(year, na.rm = TRUE),
-            year_max = max(year, na.rm = TRUE),
+            year_min = .safe_min_int(year),
+            year_max = .safe_max_int(year),
             .groups = "drop") |>
   arrange(desc(rows))
 
 n_total <- nrow(pre)
-n_match <- sum(pre$match_status %in% c("unique", "national", "subnational"))
+n_match <- sum(!is.na(pre$whep_polity_code))
+pct_match <- if (n_total > 0L) 100 * n_match / n_total else 0
 cat(sprintf("[match] %d/%d matched (%.1f%%)\n",
-            n_match, n_total, 100 * n_match / n_total))
+            n_match, n_total, pct_match))
 print(pre |> count(match_status, sort = TRUE))
 
 # ---- output: matched CSV -----------------------------------------------------
@@ -662,8 +706,35 @@ refuse_orphan_codes(
               "re-check normalise_iso/name_override above and re-run."),
   polities_csv = whep_path
 )
+
+.write_csv_atomic <- function(df, path) {
+  tmp <- tempfile(
+    pattern = paste0(".", basename(path), "."),
+    tmpdir = dirname(path),
+    fileext = ".tmp"
+  )
+  on.exit(if (file.exists(tmp)) unlink(tmp), add = TRUE)
+  write_csv(df, tmp)
+  if (!file.rename(tmp, path)) {
+    stop("could not move ", tmp, " into place: ", path, call. = FALSE)
+  }
+}
+
+.write_lines_atomic <- function(lines, path) {
+  tmp <- tempfile(
+    pattern = paste0(".", basename(path), "."),
+    tmpdir = dirname(path),
+    fileext = ".tmp"
+  )
+  on.exit(if (file.exists(tmp)) unlink(tmp), add = TRUE)
+  writeLines(lines, tmp, useBytes = FALSE)
+  if (!file.rename(tmp, path)) {
+    stop("could not move ", tmp, " into place: ", path, call. = FALSE)
+  }
+}
+
 matched_path <- file.path(out_dir, "matched.csv")
-write_csv(pre |> select(-iso_lookup), matched_path)
+.write_csv_atomic(pre |> select(-iso_lookup), matched_path)
 cat("[out] ", matched_path, "\n")
 
 # ---- output: suspects summary (per-bucket, for quick review) ---------------
@@ -679,7 +750,10 @@ suspects_obj <- lapply(seq_len(nrow(suspects)), function(i) list(
   year_min  = suspects$year_min[[i]],
   year_max  = suspects$year_max[[i]]
 ))
-write(toJSON(suspects_obj, auto_unbox = TRUE, pretty = FALSE), suspects_path)
+.write_lines_atomic(
+  as.character(toJSON(suspects_obj, auto_unbox = TRUE, pretty = FALSE)),
+  suspects_path
+)
 cat("[out] ", suspects_path, "\n")
 
 # ---- output: per-polity summary JSON -----------------------------------------
@@ -688,8 +762,8 @@ by_polity <- pre |>
   group_by(whep_polity_code) |>
   summarise(
     rows     = n(),
-    year_min = min(year, na.rm = TRUE),
-    year_max = max(year, na.rm = TRUE),
+    year_min = .safe_min_int(year),
+    year_max = .safe_max_int(year),
     items    = list(sort(unique(item))),
     sources  = list(sort(unique(Source))),
     .groups  = "drop"
@@ -707,7 +781,10 @@ summary_list <- setNames(
 )
 
 summary_path <- file.path(out_dir, "summary_by_polity.json")
-write(toJSON(summary_list, auto_unbox = TRUE, pretty = FALSE), summary_path)
+.write_lines_atomic(
+  as.character(toJSON(summary_list, auto_unbox = TRUE, pretty = FALSE)),
+  summary_path
+)
 cat("[out] ", summary_path, "\n")
 
 # ---- output: per-item JSON (for the map-with-data UI) ------------------------
@@ -720,11 +797,12 @@ slugify <- function(s) {
 
 matched_only <- pre |> filter(!is.na(whep_polity_code))
 items <- matched_only |>
+  filter(!is.na(item)) |>
   group_by(item) |>
   summarise(
     unit     = paste(sort(unique(unit)), collapse = ", "),
-    year_min = min(year, na.rm = TRUE),
-    year_max = max(year, na.rm = TRUE),
+    year_min = .safe_min_int(year),
+    year_max = .safe_max_int(year),
     polities = n_distinct(whep_polity_code),
     rows     = n(),
     .groups  = "drop"
@@ -756,11 +834,11 @@ if (length(no_poly_codes) > 0 && length(has_polygon) > 0) {
     filter(whep_polity_code %in% no_poly_codes) |>
     group_by(whep_polity_code) |>
     summarise(rows = n(),
-              year_min = min(year, na.rm = TRUE),
-              year_max = max(year, na.rm = TRUE),
+              year_min = .safe_min_int(year),
+              year_max = .safe_max_int(year),
               items = n_distinct(item),
               .groups = "drop") |>
-    mutate(whep_name = whep_name_by_code[whep_polity_code]) |>
+    mutate(whep_name = unname(whep_name_by_code[whep_polity_code])) |>
     arrange(desc(rows))
   np_obj <- lapply(seq_len(nrow(np_summary)), function(i) list(
     whep_polity_code = np_summary$whep_polity_code[[i]],
@@ -771,11 +849,14 @@ if (length(no_poly_codes) > 0 && length(has_polygon) > 0) {
     items = np_summary$items[[i]]
   ))
   np_path <- file.path(out_dir, "no_polygon.json")
-  write(toJSON(np_obj, auto_unbox = TRUE, pretty = FALSE), np_path)
+  .write_lines_atomic(
+    as.character(toJSON(np_obj, auto_unbox = TRUE, pretty = FALSE)),
+    np_path
+  )
   cat("[out] ", np_path, "\n")
 } else {
   np_path <- file.path(out_dir, "no_polygon.json")
-  write("[]", np_path)
+  .write_lines_atomic("[]", np_path)
 }
 
 cat(sprintf("[out] writing %d per-item JSON files...\n", nrow(items)))
@@ -851,8 +932,10 @@ for (i in seq_len(nrow(items))) {
     unmatched_by_year = um_by_year_obj,
     no_polygon_by_year = np_by_year_obj
   )
-  write(toJSON(obj, auto_unbox = TRUE, pretty = FALSE),
-        file.path(by_item_dir, paste0(items$slug[[i]], ".json")))
+  .write_lines_atomic(
+    as.character(toJSON(obj, auto_unbox = TRUE, pretty = FALSE)),
+    file.path(by_item_dir, paste0(items$slug[[i]], ".json"))
+  )
 }
 
 # Per-item index.
@@ -866,7 +949,10 @@ index_obj <- list(items = lapply(seq_len(nrow(items)), function(i) list(
   rows     = items$rows[[i]]
 )))
 index_path <- file.path(out_dir, "by_item_index.json")
-write(toJSON(index_obj, auto_unbox = TRUE, pretty = FALSE), index_path)
+.write_lines_atomic(
+  as.character(toJSON(index_obj, auto_unbox = TRUE, pretty = FALSE)),
+  index_path
+)
 cat("[out] ", index_path, "\n")
 
 # ---- output: markdown report --------------------------------------------------
@@ -878,8 +964,8 @@ unmatched <- pre |>
 unmatched_yrs <- pre |>
   filter(match_status == "none") |>
   group_by(iso3c, country, polity_name) |>
-  summarise(mn = min(year, na.rm = TRUE),
-            mx = max(year, na.rm = TRUE),
+  summarise(mn = .safe_min_int(year),
+            mx = .safe_max_int(year),
             .groups = "drop")
 
 unmatched <- unmatched |> left_join(unmatched_yrs,
@@ -892,8 +978,8 @@ report_lines <- c(
   "",
   sprintf("- Source: `data/external/before_1961.csv` (%.1f MB, %d rows)",
           file.size(input_path) / 1024^2, n_total),
-  sprintf("- Years %d-%d, %d distinct items",
-          min(pre$year, na.rm = TRUE), max(pre$year, na.rm = TRUE),
+  sprintf("- Years %s, %d distinct items",
+          .fmt_year_span(.safe_min_int(pre$year), .safe_max_int(pre$year)),
           length(unique(pre$item))),
   "- Pipeline: `pipelines/pre1961-matching/match.R`",
   "- Regenerate: `Rscript pipelines/pre1961-matching/match.R`",
@@ -902,6 +988,7 @@ report_lines <- c(
   "",
   "| status | rows | % |",
   "|--------|-----:|----:|",
+  if (nrow(status_tbl) == 0L) "| (none) | 0 | 0.0% |" else
   paste(sprintf("| %s | %s | %.1f%% |",
                 status_tbl$match_status,
                 format(status_tbl$n, big.mark = ","),
@@ -911,7 +998,7 @@ report_lines <- c(
   sprintf("**Matched total:** %s / %s (%.1f%%)",
           format(n_match, big.mark = ","),
           format(n_total, big.mark = ","),
-          100 * n_match / n_total),
+          pct_match),
   "",
   "Preference rule: when multiple WHEP polities cover the input year under the same iso3c, pick the `polity_type == 'national'` one (this collapses the subnational ES01-ES52 / US-state / BR-state rows). The `normalise_iso()` helper rewrites ~30 modern ISO3 codes to their historical WHEP equivalents: YUG\u2192F248, CSK\u2192F51, AUT/HUN<1918\u2192AUH, DEU 1949-1990\u2192F78, TZA<1964\u2192TAN, BWA<1966\u2192BEC, etc. The `name_override` table resolves entries with missing ISO codes (Korea, Natal, Cape, Indochina, Manchuria, Rwanda-Burundi). Extend these rules in `pipelines/pre1961-matching/match.R` when new mismatches surface.",
   "",
@@ -919,9 +1006,10 @@ report_lines <- c(
   "",
   "| iso3c | country | polity_name | years | rows |",
   "|-------|---------|-------------|-------|-----:|",
-  paste(sprintf("| `%s` | %s | %s | %d-%d | %s |",
+  if (nrow(unmatched) == 0L) "| (none) | | | | |" else
+  paste(sprintf("| `%s` | %s | %s | %s | %s |",
                 unmatched$iso3c, unmatched$country, unmatched$polity_name,
-                unmatched$mn, unmatched$mx,
+                .fmt_year_span(unmatched$mn, unmatched$mx),
                 format(unmatched$n, big.mark = ",")),
         collapse = "\n"),
   "",
@@ -939,6 +1027,7 @@ report_lines <- c(
   "",
   "| confidence | rows | % |",
   "|-----------|-----:|----:|",
+  if (nrow(conf_tbl) == 0L) "| (none) | 0 | 0.0% |" else
   paste(sprintf("| %s | %s | %.1f%% |",
                 conf_tbl$match_confidence,
                 format(conf_tbl$n, big.mark = ","),
@@ -951,14 +1040,13 @@ report_lines <- c(
   "| kind | iso3c | input country | assigned polity_code | WHEP polity_name | years | rows |",
   "|------|-------|---------------|----------------------|------------------|-------|-----:|",
   if (nrow(suspects) == 0) "| (none) | | | | | | |" else
-  paste(sprintf("| %s | `%s` | %s | `%s` | %s | %d-%d | %s |",
+  paste(sprintf("| %s | `%s` | %s | `%s` | %s | %s | %s |",
                 head(suspects$match_confidence, 30),
                 head(suspects$iso3c, 30),
                 head(suspects$country, 30),
                 head(suspects$whep_polity_code, 30),
                 head(suspects$whep_name, 30),
-                head(suspects$year_min, 30),
-                head(suspects$year_max, 30),
+                .fmt_year_span(head(suspects$year_min, 30), head(suspects$year_max, 30)),
                 format(head(suspects$rows, 30), big.mark = ",")),
         collapse = "\n"),
   "",
@@ -981,6 +1069,6 @@ report_lines <- c(
 )
 
 report_path <- file.path(out_dir, "report.md")
-writeLines(report_lines, report_path)
+.write_lines_atomic(report_lines, report_path)
 cat("[out] ", report_path, "\n")
 cat("[done]\n")

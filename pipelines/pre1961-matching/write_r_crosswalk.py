@@ -33,6 +33,7 @@ gate's own "matchlib cannot resolve" arm covers the opposite direction.
 import csv
 import os
 import sys
+import tempfile
 from collections import defaultdict
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -42,6 +43,7 @@ OUT = os.path.join(REPO, "pipelines/pre1961-matching/state/r_crosswalk.csv")
 # The identity the R matcher resolves on: raw iso3c plus the two label columns it falls
 # back to (`resolve_iso` tries polity_name, then country, against its name_override table).
 KEY = ("iso3c", "polity_name", "country")
+REQUIRED_FIELDS = (*KEY, "year", "whep_polity_code")
 FIELDS = (*KEY, "year_start", "year_end", "polity_code", "rows")
 
 
@@ -57,13 +59,36 @@ def main() -> int:
     answers = defaultdict(dict)   # entity -> {year: code}
     counts = defaultdict(int)     # (entity, year) -> data rows
     conflicts = []
-    with open(MATCHED, encoding="utf-8") as fh:
-        for r in csv.DictReader(fh):
-            code = (r.get("whep_polity_code") or "").strip()
+    with open(MATCHED, encoding="utf-8-sig", newline="") as fh:
+        reader = csv.DictReader(fh)
+        fieldnames = list(reader.fieldnames or [])
+        missing = [c for c in REQUIRED_FIELDS if c not in fieldnames]
+        if missing:
+            print(
+                f"FAIL: {os.path.relpath(MATCHED, REPO)} is missing required "
+                f"column(s): {', '.join(missing)}"
+            )
+            return 1
+        for row_num, r in enumerate(reader, start=2):
+            if None in r or any(r.get(c) is None for c in REQUIRED_FIELDS):
+                print(
+                    f"FAIL: {os.path.relpath(MATCHED, REPO)} line {row_num} is "
+                    f"malformed (unexpected column count)"
+                )
+                return 1
+            code = r["whep_polity_code"].strip()
             if code in ("", "NA"):
                 continue          # match_status == "none": no decision to record
             ent = tuple(r[k] for k in KEY)
-            year = int(r["year"])
+            year_raw = r["year"].strip()
+            try:
+                year = int(year_raw)
+            except ValueError:
+                print(
+                    f"FAIL: {os.path.relpath(MATCHED, REPO)} line {row_num} has "
+                    f"unparseable year {r['year']!r} for matched polity {code}"
+                )
+                return 1
             prev = answers[ent].get(year)
             if prev is not None and prev != code:
                 conflicts.append((ent, year, prev, code))
@@ -97,12 +122,36 @@ def main() -> int:
             prev_year = year
         runs.append((*ent, start, prev_year, code, rows))
 
+    if not runs:
+        print(
+            f"FAIL: {os.path.relpath(MATCHED, REPO)} contains 0 matched rows; "
+            f"refusing to write an empty crosswalk"
+        )
+        return 1
+
     runs.sort()
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w", newline="", encoding="utf-8") as fh:
-        w = csv.writer(fh, lineterminator="\n")
-        w.writerow(FIELDS)
-        w.writerows(runs)
+    out_dir = os.path.dirname(os.path.abspath(OUT))
+    os.makedirs(out_dir, exist_ok=True)
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w",
+            dir=out_dir,
+            prefix=f".{os.path.basename(OUT)}.",
+            suffix=".tmp",
+            delete=False,
+            newline="",
+            encoding="utf-8",
+        ) as fh:
+            tmp_path = fh.name
+            w = csv.writer(fh, lineterminator="\n")
+            w.writerow(FIELDS)
+            w.writerows(runs)
+        os.replace(tmp_path, OUT)
+    except Exception:
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        raise
 
     print(f"read   {os.path.relpath(MATCHED, REPO)}")
     print(f"  reporting entities            : {len(answers)}")

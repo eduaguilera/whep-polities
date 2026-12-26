@@ -97,6 +97,8 @@ col_candidates <- list(
   year = c("Year", "year")
 )
 
+`%||%` <- function(a, b) if (is.null(a)) b else a
+
 scan_pin <- function(alias) {
   message("Scanning pin ", alias)
   paths <- tryCatch(
@@ -128,14 +130,12 @@ scan_pin <- function(alias) {
     ) |>
     collect() |>
     mutate(
-      area_code = as.integer(area_code),
-      year = as.integer(year),
+      area_code = suppressWarnings(as.integer(area_code)),
+      year = suppressWarnings(as.integer(year)),
       pin = alias
     ) |>
     filter(!is.na(area_code), !is.na(year))
 }
-
-`%||%` <- function(a, b) if (is.null(a)) b else a
 
 # Some pin dumps carry latin1-encoded names (e.g. C\xf4te d'Ivoire); force
 # valid UTF-8 so names round-trip through the alias CSV.
@@ -148,7 +148,13 @@ scan_pin <- function(alias) {
 observed <- pins |>
   map(scan_pin) |>
   compact() |>
-  bind_rows() |>
+  bind_rows()
+
+if (nrow(observed) == 0L) {
+  stop("No FAOSTAT pins could be scanned (0 rows observed).", call. = FALSE)
+}
+
+observed <- observed |>
   mutate(area_name = .fix_utf8(area_name))
 
 inventory <- observed |>
@@ -159,8 +165,8 @@ inventory <- observed |>
     pins = paste(sort(unique(pin)), collapse = ";"),
     .by = c(area_code, area_name)
   ) |>
-  # One name per code: keep the name carrying the most rows (current label).
-  arrange(area_code, desc(n_rows)) |>
+  # One name per code: keep the non-NA name carrying the most rows (tie-break alphabetically).
+  arrange(area_code, is.na(area_name), desc(n_rows), area_name) |>
   mutate(
     n_rows = sum(n_rows),
     year_first = min(year_first),
@@ -245,13 +251,13 @@ if (nrow(malformed_polities) > 0L) {
     "Skipping polity rows with unparseable years (malformed CSV?): ",
     paste(malformed_polities$polity_code, collapse = ", ")
   )
-  polities <- polities |> anti_join(malformed_polities, by = "polity_code")
+  polities <- polities |> filter(!is.na(start_year), !is.na(end_year))
 }
 
 # Retired/superseded rows are kept in the DB for provenance but must never
 # receive data (e.g. DJI-1886-2025 is retired in favour of the FRS chain).
 polities <- polities |>
-  filter(!wiki_status %in% c("retired", "superseded"))
+  filter(!tolower(trimws(coalesce(as.character(wiki_status), ""))) %in% c("retired", "superseded"))
 
 # EXTEND routes: the manual prefix is added ON TOP of the ISO3 family, so
 # post-independence periods still match via iso3. Pre-independence colonial
@@ -342,6 +348,21 @@ match_area <- function(row) {
   span0 <- max(row$year_first, faostat_era_start)
   span1 <- row$year_last
 
+  if (is.na(span0) || is.na(span1) || span0 > span1) {
+    return(tibble(
+      area_code = row$area_code,
+      area_name = row$area_name,
+      iso3 = row$iso3,
+      year_start = as.integer(row$year_first),
+      year_end = as.integer(row$year_last),
+      target_polity_code = NA_character_,
+      common_name = NA_character_,
+      match_route = res$route,
+      match_status = "unmatched",
+      note = "no observations in FAOSTAT era (>= 1961)"
+    ))
+  }
+
   if (nrow(fam) == 0L) {
     return(tibble(
       area_code = row$area_code,
@@ -389,8 +410,23 @@ match_area <- function(row) {
     NA_character_
   }
 
-  pieces |>
-    filter(!is.na(target_polity_code)) |>
+  matched_pieces <- pieces |> filter(!is.na(target_polity_code))
+  if (nrow(matched_pieces) == 0L) {
+    return(tibble(
+      area_code = row$area_code,
+      area_name = row$area_name,
+      iso3 = row$iso3,
+      year_start = span0,
+      year_end = span1,
+      target_polity_code = NA_character_,
+      common_name = NA_character_,
+      match_route = res$route,
+      match_status = "unmatched",
+      note = coalesce(gap_note, "family exists but no period covers the observed span")
+    ))
+  }
+
+  matched_pieces |>
     transmute(
       area_code = row$area_code,
       area_name = row$area_name,
@@ -419,6 +455,7 @@ match_area <- function(row) {
     area_name = row$area_name,
     iso3 = row$iso3
   )
+  fam <- fam |> filter(!is.na(start_year), !is.na(end_year), start_year < end_year)
   if (nrow(fam) == 0L) {
     return(base |>
       mutate(
@@ -442,9 +479,9 @@ match_area <- function(row) {
   best_in_window <- vapply(seq_len(nrow(fam)), function(i) {
     overlapping <- fam$start_year < fam$end_year[i] &
       fam$end_year > fam$start_year[i]
-    fam_rank[i] == min(fam_rank[overlapping])
+    any(overlapping) && fam_rank[i] == min(fam_rank[overlapping])
   }, logical(1))
-  fam[best_in_window, ] |>
+  out <- fam[best_in_window, ] |>
     transmute(
       area_code = row$area_code,
       area_name = row$area_name,
@@ -467,6 +504,19 @@ match_area <- function(row) {
       note = NA_character_
     ) |>
     filter(year_start <= year_end)
+  if (nrow(out) == 0L) {
+    return(base |>
+      mutate(
+        year_start = 1850L,
+        year_end = 2025L,
+        target_polity_code = NA_character_,
+        common_name = NA_character_,
+        match_route = "registry",
+        match_status = "registry_unmapped",
+        note = "registry area family has no period intersecting 1850-2025"
+      ))
+  }
+  out
 }
 
 # Split [span0, span1] at every period boundary; per segment pick the
@@ -478,11 +528,24 @@ match_area <- function(row) {
 # 1961-1963): all are emitted as ambiguous, never silently picked.
 # Uncovered segments come back with NA target so the caller can flag them.
 .match_span <- function(fam, span0, span1) {
+  empty_pieces <- tibble(
+    year_start = integer(),
+    year_end = integer(),
+    target_polity_code = character(),
+    common_name = character(),
+    match_status = character()
+  )
+  if (is.na(span0) || is.na(span1) || span0 > span1 || nrow(fam) == 0L) {
+    return(empty_pieces)
+  }
+  span0 <- as.integer(span0)
+  span1 <- as.integer(span1)
   bounds <- sort(unique(c(
     span0,
     span1 + 1L,
-    pmax(fam$start_year, span0),
-    pmin(fam$end_year, span1) + 1L
+    pmax(as.integer(fam$start_year), span0),
+    pmax(pmin(as.integer(fam$end_year), span1 + 1L), span0),
+    pmin(as.integer(fam$end_year), span1) + 1L
   )))
   segments <- tibble(
     seg_start = bounds[-length(bounds)],
@@ -503,21 +566,14 @@ match_area <- function(row) {
           match_status = "uncovered"
         ))
       }
-      if (seg_start == seg_end && nrow(covering) > 1L) {
-        # Adjacent WHEP periods share their transition year (predecessor
-        # ends the year the successor starts). Mirror the pre-1961 rules
-        # ("SDN < 2011 -> SUD"): the shared boundary year routes to the
-        # successor, before any type or specificity preference. Only
-        # applies when every candidate either starts or ends exactly on
-        # this year — anything else is real ambiguity.
-        starters <- covering |> filter(start_year == seg_start)
-        enders <- covering |>
-          filter(end_year == seg_end, start_year < seg_start)
-        if (
-          nrow(starters) > 0L &&
-            nrow(starters) + nrow(enders) == nrow(covering)
-        ) {
-          covering <- starters
+      if (nrow(covering) > 1L) {
+        # end_year is EXCLUSIVE: drop any period that has already ended on
+        # this segment whenever at least one live period covers it. Keeping
+        # the inclusive fallback when nrow(active) == 0L preserves final
+        # boundary years of dissolved entities with no successor (e.g. SUD 2011).
+        active <- covering |> filter(seg_end <= last_covered_year(end_year))
+        if (nrow(active) > 0L) {
+          covering <- active
         }
       }
       best <- covering |>
@@ -533,8 +589,8 @@ match_area <- function(row) {
       }
       best |>
         transmute(
-          year_start = seg_start,
-          year_end = seg_end,
+          year_start = as.integer(seg_start),
+          year_end = as.integer(seg_end),
           target_polity_code = polity_code,
           common_name = polity_name,
           match_status = if_else(
@@ -549,32 +605,39 @@ match_area <- function(row) {
   # Merge runs of adjacent segments resolved to the same polity (a blanket
   # period can win several consecutive segments). Ambiguous rows are kept
   # as-is: one row per candidate.
-  resolved <- pieces |>
-    filter(match_status != "ambiguous") |>
-    arrange(year_start) |>
-    mutate(
-      run_key = coalesce(target_polity_code, "<uncovered>"),
-      run = cumsum(coalesce(
-        run_key != lag(run_key) | year_start != lag(year_end) + 1L,
-        TRUE
-      ))
-    ) |>
-    summarise(
-      year_start = min(year_start),
-      year_end = max(year_end),
-      target_polity_code = target_polity_code[1L],
-      common_name = common_name[1L],
-      match_status = match_status[1L],
-      .by = run
-    ) |>
-    select(-run)
+  non_ambig <- pieces |> filter(match_status != "ambiguous")
+  resolved <- if (nrow(non_ambig) == 0L) {
+    empty_pieces
+  } else {
+    non_ambig |>
+      arrange(year_start) |>
+      mutate(
+        run_key = coalesce(target_polity_code, "<uncovered>"),
+        run = cumsum(coalesce(
+          run_key != lag(run_key) | year_start != lag(year_end) + 1L,
+          TRUE
+        ))
+      ) |>
+      summarise(
+        year_start = min(year_start),
+        year_end = max(year_end),
+        target_polity_code = target_polity_code[1L],
+        common_name = common_name[1L],
+        match_status = match_status[1L],
+        .by = run
+      ) |>
+      select(-run)
+  }
 
   bind_rows(resolved, filter(pieces, match_status == "ambiguous")) |>
     arrange(year_start)
 }
 
 .format_year_ranges <- function(years) {
-  years <- sort(years)
+  years <- sort(unique(years[!is.na(years)]))
+  if (length(years) == 0L) {
+    return("")
+  }
   breaks <- c(0L, which(diff(years) > 1L), length(years))
   ranges <- map_chr(seq_len(length(breaks) - 1L), function(i) {
     lo <- years[breaks[i] + 1L]
@@ -609,10 +672,37 @@ manual_span_routes <- tibble::tribble(
 .apply_span_routes <- function(matches, routes, polities) {
   for (i in seq_len(nrow(routes))) {
     r <- routes[i, ]
-    hit <- matches$area_code == r$area_code &
-      matches$match_status == "ambiguous" &
-      matches$year_start >= r$year_start &
-      matches$year_end <= r$year_end
+    if (is.na(r$year_start) || is.na(r$year_end) || r$year_start > r$year_end) {
+      stop(
+        "manual span route for area ", r$area_code, " has invalid year bounds (",
+        r$year_start, "-", r$year_end, ")",
+        call. = FALSE
+      )
+    }
+    target <- polities[
+      !is.na(polities$polity_code) & polities$polity_code == r$target_polity_code,
+    ]
+    if (nrow(target) != 1L) {
+      stop(
+        "manual span route for area ", r$area_code, " targets ",
+        r$target_polity_code, ", which is not a live polity",
+        call. = FALSE
+      )
+    }
+    if (
+      target$start_year > r$year_start ||
+        last_covered_year(target$end_year) < r$year_end
+    ) {
+      stop(
+        "manual span route for area ", r$area_code, " (", r$year_start,
+        "-", r$year_end, ") falls outside ", r$target_polity_code, "'s years",
+        call. = FALSE
+      )
+    }
+    hit <- !is.na(matches$area_code) & matches$area_code == r$area_code &
+      !is.na(matches$match_status) & matches$match_status == "ambiguous" &
+      !is.na(matches$year_start) & matches$year_start >= r$year_start &
+      !is.na(matches$year_end) & matches$year_end <= r$year_end
     if (!any(hit)) {
       next
     }
@@ -621,9 +711,7 @@ manual_span_routes <- tibble::tribble(
         year_start = r$year_start,
         year_end = r$year_end,
         target_polity_code = r$target_polity_code,
-        common_name = polities$polity_name[
-          polities$polity_code == r$target_polity_code
-        ][1L],
+        common_name = target$polity_name,
         match_route = "manual-span",
         match_status = "matched",
         note = r$route_basis
@@ -711,7 +799,16 @@ manual_territory_routes <- tibble::tribble(
   matches$.ord <- seq_len(nrow(matches))
   for (i in seq_len(nrow(routes))) {
     r <- routes[i, ]
-    target <- polities[polities$polity_code == r$target_polity_code, ]
+    if (is.na(r$year_start) || is.na(r$year_end) || r$year_start > r$year_end) {
+      stop(
+        "manual territory route for area ", r$area_code, " has invalid year bounds (",
+        r$year_start, "-", r$year_end, ")",
+        call. = FALSE
+      )
+    }
+    target <- polities[
+      !is.na(polities$polity_code) & polities$polity_code == r$target_polity_code,
+    ]
     if (nrow(target) != 1L) {
       stop(
         "manual territory route for area ", r$area_code, " targets ",
@@ -729,10 +826,10 @@ manual_territory_routes <- tibble::tribble(
         call. = FALSE
       )
     }
-    hit <- matches$area_code == r$area_code &
-      matches$match_status == "matched" &
-      matches$year_start <= r$year_end &
-      matches$year_end >= r$year_start
+    hit <- !is.na(matches$area_code) & matches$area_code == r$area_code &
+      !is.na(matches$match_status) & matches$match_status == "matched" &
+      !is.na(matches$year_start) & matches$year_start <= r$year_end &
+      !is.na(matches$year_end) & matches$year_end >= r$year_start
     if (!any(hit)) {
       stop(
         "manual territory route for area ", r$area_code, " (", r$year_start,
@@ -741,9 +838,11 @@ manual_territory_routes <- tibble::tribble(
       )
     }
     covered <- matches[hit, ]
+    covered_years <- unlist(Map(seq.int, covered$year_start, covered$year_end))
     if (
       min(covered$year_start) > r$year_start ||
-        max(covered$year_end) < r$year_end
+        max(covered$year_end) < r$year_end ||
+        !all(seq.int(r$year_start, r$year_end) %in% covered_years)
     ) {
       stop(
         "manual territory route for area ", r$area_code, " (", r$year_start,
@@ -752,7 +851,8 @@ manual_territory_routes <- tibble::tribble(
       )
     }
     # Rows straddling the route keep their years outside it; the years inside go to the
-    # route's target. `.ord` keeps every piece where the row it came from was.
+    # route's target. Re-indexing `.ord` after each route keeps every split piece in place
+    # even when multiple routes apply to the same area.
     before <- covered |>
       filter(year_start < r$year_start) |>
       mutate(year_end = r$year_start - 1L)
@@ -770,7 +870,9 @@ manual_territory_routes <- tibble::tribble(
         note = r$route_basis,
         .ord = .ord + 0.5
       )
-    matches <- bind_rows(matches[!hit, ], before, routed, after)
+    matches <- bind_rows(matches[!hit, ], before, routed, after) |>
+      arrange(.ord, year_start)
+    matches$.ord <- seq_len(nrow(matches))
   }
   matches |>
     arrange(.ord, year_start) |>
@@ -844,13 +946,20 @@ aliases <- alias_base |> filter(match_status == "matched")
   }
   prior <- read_csv(prior_path, col_types = cols(.default = "c"), progress = FALSE) |>
     transmute(
-      area_code = as.integer(area_code),
-      year_start = as.integer(year_start),
-      year_end = as.integer(year_end),
+      area_code = suppressWarnings(as.integer(area_code)),
+      year_start = suppressWarnings(as.integer(year_start)),
+      year_end = suppressWarnings(as.integer(year_end)),
       polity_code,
       prior_basis = basis
     ) |>
-    filter(!is.na(prior_basis)) |>
+    filter(
+      !is.na(area_code),
+      !is.na(year_start),
+      !is.na(year_end),
+      !is.na(polity_code),
+      !is.na(prior_basis),
+      nzchar(trimws(prior_basis))
+    ) |>
     distinct(area_code, year_start, year_end, polity_code, .keep_all = TRUE)
   aliases |>
     left_join(prior, by = c("area_code", "year_start", "year_end", "polity_code")) |>
@@ -890,19 +999,137 @@ refuse_orphan_codes(
 # through a write never leaves a truncated table behind. Defined after the orphan guard so
 # that no write path exists before it (validate_matcher_orphan_guard reads the source order).
 .write_csv_atomic <- function(df, path) {
-  tmp <- paste0(path, ".tmp")
+  tmp <- tempfile(
+    pattern = paste0(".", basename(path), "."),
+    tmpdir = dirname(path),
+    fileext = ".tmp"
+  )
+  on.exit(if (file.exists(tmp)) unlink(tmp), add = TRUE)
   write_csv(df, tmp)
   if (!file.rename(tmp, path)) {
     stop("could not move ", tmp, " into place", call. = FALSE)
   }
 }
+
+.write_lines_atomic <- function(lines, path) {
+  tmp <- tempfile(
+    pattern = paste0(".", basename(path), "."),
+    tmpdir = dirname(path),
+    fileext = ".tmp"
+  )
+  on.exit(if (file.exists(tmp)) unlink(tmp), add = TRUE)
+  writeLines(lines, tmp)
+  if (!file.rename(tmp, path)) {
+    stop("could not move ", tmp, " into place", call. = FALSE)
+  }
+}
+
+.write_bytes_atomic <- function(raw_bytes, path) {
+  tmp <- tempfile(
+    pattern = paste0(".", basename(path), "."),
+    tmpdir = dirname(path),
+    fileext = ".tmp"
+  )
+  on.exit(if (file.exists(tmp)) unlink(tmp), add = TRUE)
+  con <- file(tmp, open = "wb")
+  tryCatch(
+    writeBin(raw_bytes, con),
+    finally = close(con)
+  )
+  if (!file.rename(tmp, path)) {
+    stop("could not move ", tmp, " into place", call. = FALSE)
+  }
+}
+
+# Check whether CSV column 2 (`source`) of each raw line equals `target_source`,
+# respecting RFC-4180 quotes without re-serialising non-matching lines.
+.is_csv_source_line <- function(lines, target_source = "faostat") {
+  target <- tolower(target_source)
+  quote_byte <- as.raw(0x22)
+  comma_byte <- as.raw(0x2c)
+  out <- vapply(lines, function(line) {
+    b <- charToRaw(line)
+    n <- length(b)
+    if (n == 0L) {
+      return(FALSE)
+    }
+    pos <- 1L
+    # Field 1 (source_label)
+    if (b[1L] == quote_byte) {
+      pos <- 2L
+      closed <- FALSE
+      while (pos <= n) {
+        if (b[pos] == quote_byte) {
+          if (pos < n && b[pos + 1L] == quote_byte) {
+            pos <- pos + 2L
+          } else {
+            pos <- pos + 1L
+            closed <- TRUE
+            break
+          }
+        } else {
+          pos <- pos + 1L
+        }
+      }
+      if (!closed || pos > n || b[pos] != comma_byte) {
+        return(FALSE)
+      }
+      pos <- pos + 1L
+    } else {
+      commas <- which(b == comma_byte)
+      if (length(commas) == 0L) {
+        return(FALSE)
+      }
+      pos <- commas[1L] + 1L
+    }
+    if (pos > n) {
+      return(FALSE)
+    }
+    # Field 2 (source)
+    if (b[pos] == quote_byte) {
+      pos <- pos + 1L
+      start <- pos
+      closed <- FALSE
+      while (pos <= n) {
+        if (b[pos] == quote_byte) {
+          if (pos < n && b[pos + 1L] == quote_byte) {
+            pos <- pos + 2L
+          } else {
+            end <- pos - 1L
+            pos <- pos + 1L
+            closed <- TRUE
+            break
+          }
+        } else {
+          pos <- pos + 1L
+        }
+      }
+      if (!closed || (pos <= n && b[pos] != comma_byte)) {
+        return(FALSE)
+      }
+      val <- if (end >= start) rawToChar(b[start:end]) else ""
+      val <- gsub('""', '"', val, fixed = TRUE)
+    } else {
+      rest <- b[pos:n]
+      commas <- which(rest == comma_byte)
+      end <- if (length(commas) > 0L) pos + commas[1L] - 2L else n
+      val <- if (end >= pos) rawToChar(b[pos:end]) else ""
+    }
+    tolower(trimws(val)) == target
+  }, logical(1), USE.NAMES = FALSE)
+  if (length(out) >= 1L) {
+    out[1L] <- FALSE # Never drop the CSV header
+  }
+  out
+}
+
 # Carried over here, after the orphan guard: it changes only `basis`, never a polity code.
 aliases <- .carry_basis(aliases, file.path(state_dir, "faostat_aliases.csv"))
 .write_csv_atomic(select(aliases, -note), file.path(state_dir, "faostat_aliases.csv"))
 .write_csv_atomic(ambiguous, file.path(state_dir, "ambiguous.csv"))
 .write_csv_atomic(unmatched, file.path(state_dir, "unmatched.csv"))
 .write_csv_atomic(registry_unmapped, file.path(state_dir, "registry_unmapped.csv"))
-write_csv(
+.write_csv_atomic(
   aggregates |> rename(source_label = area_name, observed_rows = n_rows),
   file.path(state_dir, "aggregates.csv")
 )
@@ -956,7 +1183,7 @@ report <- c(
     "- %s (%d): %s", df$source_label, df$area_code, df$note
   ))
 )
-writeLines(report, file.path(state_dir, "report.md"))
+.write_lines_atomic(report, file.path(state_dir, "report.md"))
 message("Wrote state files under ", state_dir)
 
 # -- 6. Merge into applied_aliases.csv (idempotent) ----------------------------
@@ -968,10 +1195,12 @@ if (apply_aliases) {
   # (a few historical hand-appended rows are malformed and must never be
   # re-serialised through a CSV parser).
   existing_lines <- readLines(applied_path, encoding = "UTF-8", warn = FALSE)
-  kept <- existing_lines[
-    !grepl(",faostat,", existing_lines, fixed = TRUE, useBytes = TRUE)
-  ]
-  dropped <- length(existing_lines) - length(kept)
+  is_fao_line <- .is_csv_source_line(existing_lines, "faostat")
+  kept <- existing_lines[!is_fao_line]
+  dropped <- sum(is_fao_line)
+  while (length(kept) > 0L && !nzchar(kept[length(kept)])) {
+    kept <- kept[-length(kept)]
+  }
 
   canonical <- aliases |>
     select(
@@ -1000,7 +1229,7 @@ if (apply_aliases) {
     col_types = cols(.default = "c"),
     progress = FALSE
   )) |>
-    filter(source == "faostat")
+    filter(!is.na(source), tolower(trimws(source)) == "faostat")
   if (nrow(existing_fao) > 0 && !accept_diff) {
     new_chr <- canonical |>
       mutate(across(everything(), as.character)) |>
@@ -1013,7 +1242,7 @@ if (apply_aliases) {
       new_chr |> select(key, new_target = polity_code),
       by = "key"
     ) |>
-      filter(old_target != new_target)
+      filter(coalesce(old_target, "") != coalesce(new_target, ""))
     if (nrow(lost) > 0 || nrow(changed) > 0) {
       stop(paste(c(
         "REFUSING to rewrite faostat rows in applied_aliases.csv:",
@@ -1040,16 +1269,15 @@ if (apply_aliases) {
     }
   }
 
-  new_lines <- format_csv(canonical)
-  new_lines <- sub("^[^\n]*\n", "", new_lines, useBytes = TRUE) # drop header
+  formatted <- format_csv(canonical)
+  payload <- if (length(kept) == 0L) {
+    formatted
+  } else {
+    new_lines <- sub("^[^\n]*\n", "", formatted, useBytes = TRUE) # drop header
+    paste0(paste(kept, collapse = "\n"), "\n", new_lines)
+  }
 
-  con <- file(applied_path, open = "wb")
-  writeBin(charToRaw(enc2utf8(paste0(
-    paste(kept, collapse = "\n"),
-    "\n",
-    new_lines
-  ))), con)
-  close(con)
+  .write_bytes_atomic(charToRaw(enc2utf8(payload)), applied_path)
   message(
     "Replaced ", dropped, " faostat rows with ", nrow(canonical),
     " in ", applied_path
