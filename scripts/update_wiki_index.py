@@ -49,7 +49,7 @@ REQUIRED_COLUMNS = ("polity_code", "wiki_status", "continent")
 # The status may be followed by "." or by ", N open questions." — both forms exist, so
 # the pattern stops at a word boundary and leaves whatever follows untouched.
 ENTRY = re.compile(
-    r"(- \[[^\]]*\]\(polities/([a-z0-9][a-z0-9\-]*)\.md\) — `([A-Z0-9][A-Z0-9\-]*)`, )([a-z]+)\b"
+    r"(- \[[^\]]*\]\(polities/([a-z0-9][a-z0-9\-]*)\.md\)\s+—\s+`([A-Z0-9][A-Z0-9\-]*)`,\s+)([a-z]+)\b"
 )
 ANY_POLITY_LINK = re.compile(r"\(polities/([^/\s)]+)\.md\)")
 

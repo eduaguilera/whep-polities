@@ -43,7 +43,7 @@ are a **curated selection**, not a complete listing.
   `ITA-1947-2025`, draft, 2 open questions. Modern Italy from
   the Treaty of Paris (1947) to present.
 - [Italy (to 1919)](polities/ita-1861-1919.md) —
-  `ITA-1861-1919`, draft, 6 open questions. 59-year row from
+  `ITA-1861-1919`, superseded, 6 open questions. 59-year row from
   unification (1861-03-17) to Saint-Germain (1919-09-10). 6
   predecessor entities. No mid-row splits at 1866 (Venetia) or
   1870 (Rome) — both flagged.
@@ -59,7 +59,7 @@ are a **curated selection**, not a complete listing.
   Versailles (1919) to present. Stable borders. COW gap during
   Vichy 1942-44.
 - [France (to 1919)](polities/fra-1800-1919.md) —
-  `FRA-1800-1919`, draft, 5 open questions. 120-year row
+  `FRA-1800-1919`, superseded, 5 open questions. 120-year row
   covering Napoleonic France through Versailles. Since split at
   1871 (Alsace-Lorraine) and 1860 (Nice/Savoy) into the two
   rows below and FRA-1871-1919.
@@ -81,7 +81,7 @@ are a **curated selection**, not a complete listing.
   (Latin America 1810s–20s, Cuba/Philippines 1898) tracked as
   separate rows.
 - [Denmark](polities/dnk-1920-2025.md) —
-  `DNK-1920-2025`, draft, 1 open question. Modern Denmark from
+  `DNK-1920-2025`, reviewed, 1 open question. Modern Denmark from
   1920 Schleswig plebiscite. Chain complete: 1800→2025.
 - [Denmark (to 1920)](polities/dnk-1864-1920.md) —
   `DNK-1864-1920`, draft, 2 open questions. Post-Schleswig War
@@ -106,7 +106,7 @@ are a **curated selection**, not a complete listing.
   excludes Greenland — population below 250k threshold). No COW
   entry. Separate from DNK chain.
 - [Sweden (with Finland)](polities/swe-1800-1809.md) —
-  `SWE-1800-1809`, draft, 1 OQ. ~800K km². Finland lost 1809.
+  `SWE-1800-1809`, reviewed, 1 OQ. ~800K km². Finland lost 1809.
 - [Sweden (1809-1814)](polities/swe-1809-1814.md) —
   `SWE-1809-1814`, draft, 1 OQ. Transitional, ~443K km².
 - [Sweden-Norway (1814-1905)](polities/swe-1814-1905.md) —
@@ -141,7 +141,7 @@ are a **curated selection**, not a complete listing.
 - [Ottoman Empire (to 1886)](polities/ott-1800-1886.md) —
   `OTT-1800-1886`, draft, 4 open questions. Cliopatria polygon.
 - [Ottoman Empire (1886–1908)](polities/ott-1886-1908.md) —
-  `OTT-1886-1908`, draft, 0 unresolved open questions.
+  `OTT-1886-1908`, reviewed, 0 unresolved open questions.
 - [Ottoman Empire (1908–1912)](polities/ott-1908-1912.md) —
   `OTT-1908-1912`, draft, 3 open questions.
 - [Austrian Empire (to 1859)](polities/auh-1800-1859.md) —
@@ -166,7 +166,7 @@ are a **curated selection**, not a complete listing.
   Saint-Germain reduced area from 25.5 to 10.0 sq deg. COW gap
   1938-1955 (Anschluss).
 - [Hungary (1918-1920)](polities/hun-1918-1920.md) —
-  `HUN-1918-1919`, draft, 1 open question. Transitional row
+  `HUN-1918-1920`, draft, 1 open question. Transitional row
   post-AUH dissolution. Trianon devastation on successor row.
 - [Czechoslovakia (1918-1938)](polities/f51-1918-1938.md) —
   `F51-1918-1938`, draft, 2 open questions. First Republic,
@@ -204,21 +204,21 @@ are a **curated selection**, not a complete listing.
 - [East Germany](polities/f77-1949-1990.md) —
   `F77-1949-1990`, draft, 2 OQs. GDR 1949-1990. COW 265.
 - [Germany](polities/deu-1990-2025.md) —
-  `DEU-1990-2025`, draft, 2 open questions. Reunified Germany
+  `DEU-1990-2025`, reviewed, 2 open questions. Reunified Germany
   from 1990. FRG+GDR predecessor pages still missing.
 - [Germany (1938-1945)](polities/deu-1938-1945.md) —
   `DEU-1938-1945`, draft, 2 open questions. Nazi period,
   Anschluss to surrender. CSV successor=NA (chain gap).
 - [Greece](polities/grc-1919-2025.md) —
-  `GRC-1919-2025`, draft, 1 OQ. Modern Greece. Chain complete
+  `GRC-1919-2025`, superseded, 1 OQ. Modern Greece. Chain complete
   1830→2025.
 - [Türkiye](polities/tur-1920-2025.md) —
   `TUR-1920-2025`, draft, 1 OQ. Modern Turkey from Lausanne.
   Ottoman/Turkey chain complete: 1800→2025 (8 rows).
 - [Türkiye (1918-1920)](polities/tur-1918-1920.md) —
-  `TUR-1918-1920`, draft, 1 OQ. Mudros to Sèvres/independence war.
+  `TUR-1918-1920`, reviewed, 1 OQ. Mudros to Sèvres/independence war.
 - [Türkiye (1914-1918)](polities/tur-1914-1918.md) —
-  `TUR-1914-1918`, draft, 1 OQ. Ottoman Empire during WWI.
+  `TUR-1914-1918`, reviewed, 1 OQ. Ottoman Empire during WWI.
 - [Bulgaria (1918-1919)](polities/bgr-1918-1919.md) —
   `BGR-1918-1919`, draft, 1 OQ. Treaty of Neuilly.
 - [Romania (1918-1919)](polities/rou-1918-1919.md) —
@@ -241,7 +241,7 @@ are a **curated selection**, not a complete listing.
 - [Romania (1913-1918)](polities/rou-1913-1918.md) —
   `ROU-1913-1918`, draft, 1 OQ. Post-Balkan Wars through WWI.
 - [Montenegro (1913-1915)](polities/mne-1913-1915.md) —
-  `MNE-1913-1915`, draft, 1 OQ. Overrun 1916, absorbed into
+  `MNE-1913-1915`, retired, 1 OQ. Overrun 1916, absorbed into
   Yugoslavia 1918.
 - Hungary 1919-1920 has **no polity row**. The index used to link `HUN-1919-1920`,
   which does not exist and never did: [hun-1918-1920](polities/hun-1918-1920.md) ends
@@ -255,13 +255,13 @@ are a **curated selection**, not a complete listing.
 - [Greece (1913-1919)](polities/grc-1913-1919.md) —
   `GRC-1913-1919`, draft, 1 OQ. Post-Balkan Wars through WWI.
 - [Türkiye (1913-1914)](polities/tur-1913-1914.md) —
-  `TUR-1913-1914`, draft, 1 OQ. Ottoman/Turkey post-Balkan Wars.
+  `TUR-1913-1914`, reviewed, 1 OQ. Ottoman/Turkey post-Balkan Wars.
   TUR/OTT naming overlap.
 - [Montenegro (to 1913)](polities/mne-1878-1913.md) —
   `MNE-1878-1913`, draft, 2 OQs. Congress of Berlin to Balkan
   Wars. Ottoman predecessor gap.
 - [Greece (to 1913)](polities/grc-1830-1913.md) —
-  `GRC-1830-1913`, draft, 2 open questions. Independence to
+  `GRC-1830-1913`, superseded, 2 open questions. Independence to
   Balkan Wars. Ottoman predecessor gap.
 - [Romania (to 1913)](polities/rou-1859-1913.md) —
   `ROU-1859-1913`, draft, 2 open questions. Unification to
