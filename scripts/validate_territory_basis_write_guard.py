@@ -134,24 +134,42 @@ def _test_requires_missing(test: ast.AST) -> bool:
     return False
 
 
-def _walk_stmts_no_defs(stmts: list[ast.stmt]):
+def _is_sys_argv(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Attribute)
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "sys"
+        and node.attr == "argv"
+    )
+
+
+def _test_requires_opt_in_flag(test: ast.AST) -> bool:
+    """True when `test` requires an opt-in CLI flag such as `'--splice' in sys.argv`."""
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
+        return any(_test_requires_opt_in_flag(v) for v in test.values)
+    if isinstance(test, ast.Compare) and len(test.ops) == 1 and len(test.comparators) == 1:
+        if isinstance(test.ops[0], ast.In) and _is_sys_argv(test.comparators[0]):
+            return True
+    return False
+
+
+def _body_unconditional_exit_kind(stmts: list[ast.stmt]) -> str | None:
+    """Return 'zero' or 'nonzero' only when `stmts` unconditionally exits."""
     for stmt in stmts:
-        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            continue
-        yield stmt
-        for child in ast.iter_child_nodes(stmt):
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                continue
-            yield child
-            yield from _walk_expr_no_defs(child)
-
-
-def _walk_expr_no_defs(node: ast.AST):
-    for child in ast.iter_child_nodes(node):
-        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            continue
-        yield child
-        yield from _walk_expr_no_defs(child)
+        if isinstance(stmt, ast.Raise):
+            kind = _exit_status_kind(stmt)
+            if kind is not None:
+                return kind
+        elif isinstance(stmt, ast.Expr):
+            kind = _exit_status_kind(stmt.value)
+            if kind is not None:
+                return kind
+        elif isinstance(stmt, ast.If) and stmt.orelse:
+            left = _body_unconditional_exit_kind(stmt.body)
+            right = _body_unconditional_exit_kind(stmt.orelse)
+            if left is not None and right is not None:
+                return "zero" if "zero" in (left, right) else "nonzero"
+    return None
 
 
 def _exit_status_kind(node: ast.AST) -> str | None:
@@ -256,17 +274,16 @@ def main():
             continue
         if not _test_requires_missing(node.test):
             continue
-        for sub in _walk_stmts_no_defs(node.body):
-            kind = _exit_status_kind(sub)
-            if kind == "zero":
-                problems.append(
-                    f"C: the refusal at line {node.lineno} exits ZERO, so a caller cannot "
-                    f"tell it refused. A silent refusal and a silent overwrite are equally "
-                    f"invisible to a script that checks the exit status.")
-                break
-            if kind == "nonzero":
-                guards.append(node.lineno)
-                break
+        if _test_requires_opt_in_flag(node.test):
+            continue
+        kind = _body_unconditional_exit_kind(node.body)
+        if kind == "zero":
+            problems.append(
+                f"C: the refusal at line {node.lineno} exits ZERO, so a caller cannot "
+                f"tell it refused. A silent refusal and a silent overwrite are equally "
+                f"invisible to a script that checks the exit status.")
+        elif kind == "nonzero":
+            guards.append(node.lineno)
     if not guards:
         problems.append(
             f"C: no module-level guard found that tests `{MISSING_NAME}` and raises SystemExit. "
