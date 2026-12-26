@@ -32,6 +32,7 @@ copes with a renamed column is how the rename goes unnoticed; the point is to st
 from __future__ import annotations
 
 import csv
+import math
 import os
 
 # --------------------------------------------------------------------------------------
@@ -202,6 +203,39 @@ class ExternalDataError(RuntimeError):
     """An external dataset does not look the way this pipeline believes it does."""
 
 
+def _is_missing(v) -> bool:
+    if v is None:
+        return True
+    if type(v).__name__ in ("NAType", "NaTType"):
+        return True
+    if isinstance(v, (bool, str, bytes)):
+        return False
+    try:
+        return bool(math.isnan(v))
+    except TypeError:
+        return False
+
+
+def _normalize_columns_arg(columns, where: str) -> list[str]:
+    if isinstance(columns, (str, bytes)):
+        raise TypeError(f"{where}: `columns` must be a sequence of column names, not {type(columns).__name__}")
+    cols = list(columns)
+    if not cols:
+        raise ExternalDataError(f"{where}: `columns` must be non-empty when provided")
+    seen: set[str] = set()
+    dups = [c for c in cols if c in seen or seen.add(c)]
+    if dups:
+        raise ExternalDataError(f"{where}: duplicate column(s) requested: {dups}")
+    return cols
+
+
+def _decode_bytes(v: bytes) -> str:
+    try:
+        return v.decode("utf-8")
+    except UnicodeDecodeError:
+        return v.decode("latin-1")
+
+
 def require_columns(df, columns, where: str) -> None:
     """Raise unless every named column is present, naming what is missing AND what is there.
 
@@ -209,7 +243,10 @@ def require_columns(df, columns, where: str) -> None:
     is a near-miss spelling, and seeing `year_min` beside a request for `year_start` explains
     it instantly.
     """
-    missing = [c for c in columns if c not in df.columns]
+    if isinstance(columns, (str, bytes)):
+        raise TypeError(f"{where}: `columns` must be an iterable of column names, not {type(columns).__name__}")
+    cols = list(columns)
+    missing = [c for c in cols if c not in df.columns]
     if missing:
         raise ExternalDataError(
             f"{where}: missing column(s) {missing}.\n"
@@ -226,22 +263,26 @@ def require_any_value(df, column: str, expected, where: str, case_insensitive=Tr
     A filter matching zero rows is indistinguishable from a filter matching nothing real,
     and the difference is the whole answer.
     """
+    if isinstance(expected, (str, bytes)):
+        raise TypeError(f"{where}: `expected` must be an iterable of values, not {type(expected).__name__}")
     require_columns(df, [column], where)
     series = df[column].dropna().astype(str)
     if case_insensitive:
         series = series.str.lower()
-        expected = [str(e).lower() for e in expected]
+        exp = [str(e).lower() for e in expected]
+    else:
+        exp = [str(e) for e in expected]
     present = set(series.unique())
-    hit = [e for e in expected if e in present]
+    hit = [e for e in exp if e in present]
     if not hit:
         sample = sorted(present)[:12]
         raise ExternalDataError(
-            f"{where}: none of {list(expected)} occurs in column {column!r}.\n"
+            f"{where}: none of {exp} occurs in column {column!r}.\n"
             f"  actual values (up to 12): {sample}\n"
             f"  A filter on an absent value matches zero rows and reports a clean result."
         )
-    if len(hit) < len(expected):
-        missing = [e for e in expected if e not in present]
+    if len(hit) < len(exp):
+        missing = [e for e in exp if e not in present]
         print(f"  note: {where}: {missing} absent from {column!r}; proceeding with {hit}")
     return hit
 
@@ -253,6 +294,7 @@ def load_whep_crops(path: str | None = None, columns=None):
     column raises rather than being coped with. Pass `columns` to read a subset -- the full panel
     is 1.84M rows by 28 columns.
     """
+    want = _normalize_columns_arg(columns, "whep_crops") if columns is not None else None
     target = path or WHEP_CROPS
     if not os.path.exists(target):
         raise FileNotFoundError(
@@ -261,8 +303,8 @@ def load_whep_crops(path: str | None = None, columns=None):
         )
     import pandas as pd
 
-    frame = pd.read_parquet(target, columns=list(columns) if columns else None)
-    require_columns(frame, columns or WHEP_CROPS_COLUMNS, f"whep_crops ({target})")
+    frame = pd.read_parquet(target, columns=want)
+    require_columns(frame, want or WHEP_CROPS_COLUMNS, f"whep_crops ({target})")
     return frame
 
 
@@ -290,12 +332,19 @@ def polity_codes_from_database(path: str | None = None) -> set:
     target = path or POLITIES_CSV
     if not os.path.exists(target):
         return set()
-    with open(target, newline="", encoding="utf-8") as fh:
-        return {
-            row["polity_code"]
-            for row in _csv.DictReader(fh)
-            if row.get("polity_code")
-        }
+    with open(target, newline="", encoding="utf-8-sig") as fh:
+        reader = _csv.DictReader(fh)
+        if reader.fieldnames is not None and "polity_code" not in reader.fieldnames:
+            raise ExternalDataError(
+                f"polities database ({target}): missing column 'polity_code' "
+                f"(present: {list(reader.fieldnames)})"
+            )
+        codes = set()
+        for row in reader:
+            code = (row.get("polity_code") or "").strip()
+            if code:
+                codes.add(code)
+        return codes
 
 
 DEAD_WIKI_STATUS = ("retired", "superseded")
@@ -315,13 +364,20 @@ def live_polity_codes(path: str | None = None) -> set:
     target = path or POLITIES_CSV
     if not os.path.exists(target):
         return set()
-    with open(target, newline="", encoding="utf-8") as fh:
-        return {
-            row["polity_code"]
-            for row in _csv.DictReader(fh)
-            if row.get("polity_code")
-            and (row.get("wiki_status") or "").strip() not in DEAD_WIKI_STATUS
-        }
+    with open(target, newline="", encoding="utf-8-sig") as fh:
+        reader = _csv.DictReader(fh)
+        if reader.fieldnames is not None and "polity_code" not in reader.fieldnames:
+            raise ExternalDataError(
+                f"polities database ({target}): missing column 'polity_code' "
+                f"(present: {list(reader.fieldnames)})"
+            )
+        codes = set()
+        for row in reader:
+            code = (row.get("polity_code") or "").strip()
+            status = (row.get("wiki_status") or "").strip().lower()
+            if code and status not in DEAD_WIKI_STATUS:
+                codes.add(code)
+        return codes
 
 
 def refuse_orphan_codes(counts, what: str, fix: str, path: str | None = None) -> None:
@@ -355,21 +411,25 @@ def refuse_orphan_codes(counts, what: str, fix: str, path: str | None = None) ->
     if not isinstance(counts, dict):
         from collections import Counter
 
-        counts = Counter(c for c in counts if c)
+        counts = Counter(c for c in counts if not _is_missing(c) and c != "")
     live = live_polity_codes(path)
     if not live:
         print(f"WARNING: {what}: no polity database to check codes against; "
               f"orphan-code guard skipped")
         return
-    orphans = {c: n for c, n in counts.items() if c and c not in live}
+    orphans = {
+        c: n for c, n in counts.items()
+        if not _is_missing(c) and c != "" and c not in live
+    }
     if not orphans:
         return
+    all_codes = polity_codes_from_database(path)
     total = sum(orphans.values())
     print(f"FAIL: {what} names {len(orphans)} polity code(s) the database cannot route "
           f"data to, carrying {total:,} row(s). Every consumer looks these codes up and "
           f"finds nothing, silently:")
-    for code, n in sorted(orphans.items(), key=lambda t: (-t[1], t[0])):
-        why = "retired/superseded" if code in polity_codes_from_database(path) else "absent"
+    for code, n in sorted(orphans.items(), key=lambda t: (-t[1], str(t[0]))):
+        why = "retired/superseded" if code in all_codes else "absent"
         print(f"  {code}  {n:,} row(s)  [{why}]")
     print(f"  refusing to write. {fix}")
     raise SystemExit(1)
@@ -434,8 +494,27 @@ def load_ocr_corrections(path: str | None = None):
     if not os.path.exists(path):
         raise ExternalDataError(f"tracked OCR correction table missing: {path}")
     out = {}
-    with open(path, newline="", encoding="utf-8") as fh:
-        for row in csv.DictReader(fh):
+    required = ("source", "ocr_label", "correct_label")
+    with open(path, newline="", encoding="utf-8-sig") as fh:
+        reader = csv.DictReader(fh)
+        fieldnames = tuple(reader.fieldnames or ())
+        missing = [c for c in required if c not in fieldnames]
+        if missing:
+            raise ExternalDataError(
+                f"OCR correction table ({path}): missing column(s) {missing} "
+                f"(present: {list(fieldnames)})"
+            )
+        for lineno, row in enumerate(reader, start=2):
+            if None in row or any(v is None for v in row.values()):
+                raise ExternalDataError(
+                    f"OCR correction table ({path}:{lineno}): malformed CSV row "
+                    f"(column count mismatch)"
+                )
+            for col in required:
+                if not row[col].strip():
+                    raise ExternalDataError(
+                        f"OCR correction table ({path}:{lineno}): empty `{col}`"
+                    )
             key = (row["source"], row["ocr_label"])
             if key in out:
                 raise ExternalDataError(f"duplicate OCR correction key: {key}")
@@ -453,12 +532,17 @@ def rename_layer_b_misnamed(df, polity_codes=None, where: str = "layer B"):
     real polity codes, renaming them to `iso3_lower` would be the new silent wrong answer --
     so pass `polity_codes` and this raises instead of quietly mislabelling them.
     """
+    polity_set = set(polity_codes) if polity_codes is not None else set()
     for old, new in LAYER_B_MISNAMED.items():
         if old not in df.columns:
             continue
-        if polity_codes:
-            values = set(df[old].dropna().astype(str).unique())
-            hits = values & set(polity_codes)
+        if sum(1 for c in df.columns if c == old) > 1:
+            raise ExternalDataError(
+                f"{where}: duplicate column {old!r}; cannot rename safely."
+            )
+        if polity_set:
+            values = set(df[old].dropna().astype(str).str.strip().unique())
+            hits = values & polity_set
             if hits:
                 raise ExternalDataError(
                     f"{where}: column {old!r} now holds REAL polity codes "
@@ -510,14 +594,18 @@ def find_trade_bilateral(path: str | None = None) -> str:
     """
     import glob
 
-    target = path or TRADE_BILATERAL
+    target = path or TRADE_BILATERAL or os.environ.get("WHEP_TRADE_BILATERAL", "")
     if target:
         if not os.path.exists(target):
             raise FileNotFoundError(
                 f"bilateral trade pin not found at {target!r} (from WHEP_TRADE_BILATERAL)."
             )
         return target
-    hits = sorted(glob.glob(TRADE_BILATERAL_GLOB), key=os.path.getmtime, reverse=True)
+    hits = sorted(
+        glob.glob(TRADE_BILATERAL_GLOB),
+        key=lambda p: (os.path.getmtime(p), p),
+        reverse=True,
+    )
     if not hits:
         raise FileNotFoundError(
             f"bilateral trade pin not found. Looked for {TRADE_BILATERAL_GLOB!r}; set "
@@ -537,12 +625,12 @@ def decode_latin1_columns(table, columns):
     """
     import pyarrow as pa
 
-    named = [c for c in columns if c in table.column_names]
+    named = list(dict.fromkeys(c for c in columns if c in table.column_names))
     keep = [c for c in table.column_names if c not in named]
     frame = table.select(keep).to_pandas()
     for col in named:
         raw = table[col].combine_chunks().cast(pa.binary()).to_pylist()
-        frame[col] = [None if v is None else v.decode("latin-1") for v in raw]
+        frame[col] = [None if v is None else _decode_bytes(v) for v in raw]
     return frame[[c for c in table.column_names]]
 
 
@@ -558,7 +646,11 @@ def load_trade_bilateral(path: str | None = None, columns=None):
 
     # Schema check FIRST, before the file lookup: it is the half that can run without the
     # pin, and the pipeline's self-test has no pin.
-    want = list(columns) if columns else list(TRADE_BILATERAL_COLUMNS)
+    want = (
+        _normalize_columns_arg(columns, "bilateral trade pin")
+        if columns is not None
+        else list(TRADE_BILATERAL_COLUMNS)
+    )
     unknown = [c for c in want if c not in TRADE_BILATERAL_COLUMNS]
     if unknown:
         raise ExternalDataError(
@@ -590,6 +682,10 @@ def trade_bilateral_code_names(code_col: str, name_col: str, path: str | None = 
     import pyarrow as pa
     import pyarrow.parquet as pq
 
+    if code_col == name_col:
+        raise ExternalDataError(
+            f"bilateral trade pin: code_col and name_col must differ (both {code_col!r})."
+        )
     for col in (code_col, name_col):
         if col not in TRADE_BILATERAL_COLUMNS:
             raise ExternalDataError(
@@ -602,11 +698,15 @@ def trade_bilateral_code_names(code_col: str, name_col: str, path: str | None = 
             table[name_col].combine_chunks().cast(pa.binary()),
         )
     pairs = table.group_by([code_col, name_col]).aggregate([])
-    out = {}
+    decoded_pairs = []
     for code, name in zip(pairs[code_col].to_pylist(), pairs[name_col].to_pylist()):
         if code is None or name is None:
             continue
-        out.setdefault(code, name.decode("latin-1") if isinstance(name, bytes) else name)
+        decoded_pairs.append((code, _decode_bytes(name) if isinstance(name, bytes) else name))
+    decoded_pairs.sort(key=lambda t: (str(t[0]), t[1]))
+    out = {}
+    for code, name in decoded_pairs:
+        out.setdefault(code, name)
     if not out:
         raise ExternalDataError(
             f"bilateral trade pin: {code_col!r}/{name_col!r} yielded no pairs."
@@ -623,7 +723,29 @@ def require_trade_quantity_codes(element_names) -> None:
     are supposed to carry -- cheaply, via trade_bilateral_code_names, which does not load
     the 46.8M-row label column.
     """
-    keys = {float(k): str(v) for k, v in element_names.items()}
+    keys = {}
+    for k, v in element_names.items():
+        if isinstance(k, bool) or _is_missing(k):
+            raise ExternalDataError(
+                f"bilateral trade pin: non-numeric Element Code key {k!r}."
+            )
+        try:
+            fk = float(k)
+        except (TypeError, ValueError) as exc:
+            raise ExternalDataError(
+                f"bilateral trade pin: non-numeric Element Code key {k!r}."
+            ) from exc
+        if not math.isfinite(fk):
+            raise ExternalDataError(
+                f"bilateral trade pin: non-finite Element Code key {k!r}."
+            )
+        label = str(v)
+        if fk in keys and keys[fk] != label:
+            raise ExternalDataError(
+                f"bilateral trade pin: conflicting labels for Element Code {fk}: "
+                f"{keys[fk]!r} vs {label!r}."
+            )
+        keys[fk] = label
     for code, word in ((TRADE_EXPORT_QUANTITY_CODE, "export"),
                        (TRADE_IMPORT_QUANTITY_CODE, "import")):
         label = keys.get(float(code), "")
@@ -645,7 +767,7 @@ def find_faostat_production(path: str | None = None) -> str:
     """
     import glob
 
-    target = path or FAOSTAT_PRODUCTION
+    target = path or FAOSTAT_PRODUCTION or os.environ.get("WHEP_FAOSTAT_PRODUCTION", "")
     if target:
         if not os.path.exists(target):
             raise FileNotFoundError(
@@ -653,7 +775,11 @@ def find_faostat_production(path: str | None = None) -> str:
                 f"(from WHEP_FAOSTAT_PRODUCTION)."
             )
         return target
-    hits = sorted(glob.glob(FAOSTAT_PRODUCTION_GLOB), key=os.path.getmtime, reverse=True)
+    hits = sorted(
+        glob.glob(FAOSTAT_PRODUCTION_GLOB),
+        key=lambda p: (os.path.getmtime(p), p),
+        reverse=True,
+    )
     if not hits:
         raise FileNotFoundError(
             f"FAOSTAT production pin not found. Looked for {FAOSTAT_PRODUCTION_GLOB!r}; set "
@@ -675,7 +801,11 @@ def load_faostat_production(path: str | None = None, columns=None):
 
     # Schema check FIRST, before the file lookup, so the half that needs no pin still runs
     # in the self-test. Same ordering as load_trade_bilateral, and for the same reason.
-    want = list(columns) if columns else list(FAOSTAT_PRODUCTION_COLUMNS)
+    want = (
+        _normalize_columns_arg(columns, "FAOSTAT production pin")
+        if columns is not None
+        else list(FAOSTAT_PRODUCTION_COLUMNS)
+    )
     unknown = [c for c in want if c not in FAOSTAT_PRODUCTION_COLUMNS]
     if unknown:
         raise ExternalDataError(
@@ -714,7 +844,7 @@ def require_production_tonnes_code(frame) -> None:
             f"and reports zero production for every country."
         )
     labels = {str(v).lower() for v in sub["Element"].dropna().unique()}
-    if not any("production" in v for v in labels):
+    if not labels or not all("production" in v for v in labels):
         raise ExternalDataError(
             f"FAOSTAT production pin: Element Code {PRODUCTION_ELEMENT_CODE} with Unit "
             f"{PRODUCTION_TONNE_UNIT!r} is labelled {sorted(labels)}, not a production "

@@ -17,29 +17,58 @@ read the .js. And the value reaches the ledger BY SCRIPT, never by an agent
 echoing a string, for exactly the reason `evidence_hash` is script-stamped: an
 LLM transcribing an identifier is not a trustworthy record of what it did.
 """
-import os, re
+import math
+import numbers
+import os
+import re
 
 WORKFLOW = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                         "verify_assertions.workflow.js")
-_RE = re.compile(r"^\s*(?:export\s+)?const\s+PROTOCOL_VERSION\s*=\s*(\d+)", re.M)
+_RE = re.compile(
+    r"^\s*(?:export\s+)?const\s+PROTOCOL_VERSION\s*=\s*([0-9]+)\s*;?"
+    r"\s*(?://.*|/\*[^*]*(?:\*(?!/)[^*]*)*\*/\s*)?$",
+    re.M,
+)
 
 
 def protocol_version(path=WORKFLOW):
     """Current verification protocol version (int), from the workflow file."""
     try:
-        txt = open(path).read()
-    except OSError as e:
+        with open(path, encoding="utf-8") as fh:
+            txt = fh.read()
+    except (OSError, UnicodeDecodeError) as e:
         raise SystemExit(f"cannot read the verification workflow ({e}) — the "
                          "protocol version lives there and is not optional")
-    m = _RE.search(txt)
-    if not m:
+    matches = _RE.findall(txt)
+    if not matches:
         raise SystemExit(f"no `const PROTOCOL_VERSION = <int>` in {path} "
                          "— the ledger cannot tell which rules a verdict was "
                          "produced under without it")
-    return int(m.group(1))
+    if len(matches) > 1:
+        raise SystemExit(f"multiple `const PROTOCOL_VERSION` declarations in {path} "
+                         f"({matches}) — expected exactly one")
+    ver = int(matches[0])
+    if ver < 1:
+        raise SystemExit(f"invalid `PROTOCOL_VERSION = {ver}` in {path} "
+                         "— protocol version must be a positive integer (>= 1)")
+    return ver
 
 
 def ledger_protocol_version(row):
     """Protocol version a ledger row was banked under; 0 when unstamped."""
-    v = str((row or {}).get("protocol_version") or "").strip()
-    return int(v) if v.isdigit() else 0
+    if row is None:
+        return 0
+    raw = row.get("protocol_version")
+    if raw is None or isinstance(raw, bool) or type(raw).__name__ in ("NAType", "NaTType"):
+        return 0
+    if isinstance(raw, numbers.Integral):
+        n = int(raw)
+        return n if n > 0 else 0
+    if isinstance(raw, numbers.Real):
+        f = float(raw)
+        return int(f) if math.isfinite(f) and f.is_integer() and f > 0 else 0
+    v = str(raw).strip()
+    if v.isascii() and v.isdigit():
+        n = int(v)
+        return n if n > 0 else 0
+    return 0
