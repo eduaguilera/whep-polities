@@ -57,30 +57,30 @@ Usage:
 `--ratio` now only sets the boundary of the "probable component" band in the
 report. Exit 1 if any pair is not in BASELINE.
 """
-import geopandas as gpd, pandas as pd, argparse, os, sys, warnings
+import argparse
+import math
+import os
+import sys
+import warnings
+
+import geopandas as gpd
+import pandas as pd
+from shapely import make_valid
+
 warnings.filterwarnings("ignore")
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
-from _common import DEAD_STATUS as DEAD
-
-ap = argparse.ArgumentParser()
-ap.add_argument("--ratio", type=float, default=3.0,
-                help="minimum area ratio for the smaller polity to count as a probable component")
-A = ap.parse_args()
-
-g = gpd.read_file(GPKG)
-g = g[~g.wiki_status.astype(str).isin(DEAD)]                  # dead rows never match
-g = g[g.geometry.notna() & ~g.geometry.is_empty].copy()
-g["area_km2"] = g.to_crs("ESRI:54034").geometry.area / 1e6
-g["s"] = pd.to_numeric(g.start_year, errors="coerce")
-g["e"] = pd.to_numeric(g.end_year, errors="coerce")
-g["is_nat"] = g.polity_type.astype(str) == "national"
+try:
+    from _common import DEAD_STATUS as DEAD
+except ImportError:
+    from scripts._common import DEAD_STATUS as DEAD
 
 # The matcher indexes a family only for a real iso3 string. Note pandas reads
 # "NA" from the CSV as NaN, so those polities are NOT in any family — but the
 # GeoPackage returns the same value as the TEXT "NA", which would create one
 # bogus family containing every unrelated polity. Exclude the non-ISO values.
+NON_ISO = frozenset({"NA", "NAN", "NONE", ""})
 # Tied pairs judged and accepted, each with the reason. A pair here still has its winner
 # chosen by family order — the entry says that is harmless because the two are genuinely
 # different territories and no label should resolve between them by type alone.
@@ -298,94 +298,168 @@ PIN_TOLERANCE_OVERRIDE = {
     ("CYR-1943-1949", "FEZ-1943-1951"): 5.0,
 }
 
-by_code = {r.polity_code: r.geometry for r in g.itertuples()}
-pin_failures = []
-for (a, b), why in sorted(PINNED_DISJOINT.items()):
-    if a not in by_code or b not in by_code:
-        pin_failures.append(f"{a} / {b}: one side has no live geometry -- cannot verify ({why})")
-        continue
-    inter = by_code[a].intersection(by_code[b])
-    km2 = 0.0 if inter.is_empty else (
-        gpd.GeoSeries([inter], crs=g.crs).to_crs("ESRI:54034").iloc[0].area / 1e6)
-    tol = PIN_TOLERANCE_OVERRIDE.get((a, b), PIN_TOLERANCE_OVERRIDE.get((b, a),
-                                                                          PIN_TOLERANCE_KM2))
-    if km2 > tol:
-        pin_failures.append(f"{a} / {b}: intersect {km2:,.1f} km2, must be <= {tol} -- {why}")
-print(f"pinned-disjoint pairs: {len(PINNED_DISJOINT)} checked, {len(pin_failures)} failing")
-for f in pin_failures:
-    print(f"  FAIL  {f}")
-print()
 
-NON_ISO = frozenset({"NA", "NAN", "NONE", ""})
-flagged = []
-for iso, fam in g.groupby("iso3_code"):
-    if not isinstance(iso, str) or iso.strip().upper() in NON_ISO: continue
-    if len(fam) < 2: continue
-    rows = list(fam.itertuples())
-    for i, a in enumerate(rows):
-        for b in rows[i + 1:]:
-            lo, hi = max(a.s, b.s), min(a.e, b.e)
-            if pd.isna(lo) or pd.isna(hi) or hi - lo < 1: continue   # no real overlap
-            if a.is_nat != b.is_nat: continue                        # rank breaks the tie
-            # TWO SUBNATIONAL SIBLINGS ARE NOT SHADOWING EACH OTHER. This audit exists for the
-            # failure recorded in the structural-change checklist: the India split typed its new
-            # rows `colonial`, tying them with Hyderabad on rank, and Hyderabad took 36 rows. That
-            # is a contest between rows COMPETING FOR THE SAME LABELS, decided by family order.
-            #
-            # Two prefectures of a country compete for nothing. Measured on the 46 Japanese
-            # prefectures added under issue 400: the matcher moved ZERO rows (total 190,009 before
-            # and after, 0 polities changed count, 0 labels stopped resolving), because no label
-            # resolves to a prefecture at all -- they exist to receive subnational data the matcher
-            # does not yet route. What the audit was reporting is that Japan's prefectures are
-            # similar in SIZE (Ishikawa 4,230 km2 against Fukui 4,234), which is a fact about Japan.
-            #
-            # Left in the signal, 431 subnational units (whep#1000) produce thousands of such pairs
-            # -- Japan alone gave 1,081 -- and a real type-rank tie would be invisible among them.
-            # Same failure shape as the ISO-collision gate before it became containment-aware.
-            #
-            # Deliberately narrow: only pairs where BOTH rows are subnational are exempt. A
-            # subnational row tying with a NATIONAL one still flags, which is the Hyderabad case.
-            if a.polity_type == "subnational" and b.polity_type == "subnational": continue
-            big, small = (a, b) if a.area_km2 >= b.area_km2 else (b, a)
-            if small.area_km2 <= 0: continue
-            ratio = big.area_km2 / small.area_km2
-            # No ratio filter: every tied pair has its winner chosen by family order.
-            flagged.append((iso, ratio, small, big, int(lo), int(hi)))
+def _pair_key(a: str, b: str) -> tuple[str, str]:
+    a_s, b_s = a.strip(), b.strip()
+    return (a_s, b_s) if a_s <= b_s else (b_s, a_s)
 
-flagged.sort(key=lambda x: -x[1])
-unbaselined = [f for f in flagged
-               if f"{f[2].polity_code} / {f[3].polity_code}" not in BASELINE
-               and f"{f[3].polity_code} / {f[2].polity_code}" not in BASELINE]
-print(f"{len(g)} live polities with geometry; {len(flagged)} tied pair(s) "
-      f"(same iso3, >1y overlap, tied type rank), {len(unbaselined)} not baselined\n")
-for iso, ratio, small, big, lo, hi in flagged:
-    band = ("probable component in parent" if ratio >= A.ratio
-            else "comparable or identical territory" if ratio <= 1.1
-            else "neither reading clear")
-    mark = "" if f"{small.polity_code} / {big.polity_code}" in BASELINE or \
-                 f"{big.polity_code} / {small.polity_code}" in BASELINE else "  <-- NOT BASELINED"
-    print(f"  [{band}]{mark}")
-    # Label by BAND, not by size. Calling the smaller row "component?" is only a
-    # reasonable guess in the >=ratio band; on a 1.06x pair it asserts a containment
-    # that is usually false -- Sarawak is not a component of Malaya.
-    la, lb = (("component?", "parent?   ") if ratio >= A.ratio
-              else ("smaller:  ", "larger:   "))
-    print(f"  {ratio:7.2f}x  iso {iso}  {lo}-{hi}")
-    print(f"           {la} {small.polity_code:18s} {str(small.polity_name)[:34]:34s} "
-          f"{small.area_km2:>12,.0f} km2  type={small.polity_type}")
-    print(f"           {lb} {big.polity_code:18s} {str(big.polity_name)[:34]:34s} "
-          f"{big.area_km2:>12,.0f} km2  type={big.polity_type}")
 
-for pair in sorted(BASELINE):
-    a, b = [x.strip() for x in pair.split("/")]
-    live = {f"{f[2].polity_code} / {f[3].polity_code}" for f in flagged} | \
-           {f"{f[3].polity_code} / {f[2].polity_code}" for f in flagged}
-    if pair not in live:
-        unbaselined.append(("stale", 0.0, None, None, 0, 0))
-        print(f"\n  {pair} is baselined as a tied pair but no longer ties — remove it")
+def _safe_intersection(geom_a, geom_b):
+    try:
+        return geom_a.intersection(geom_b)
+    except Exception:
+        return make_valid(geom_a).intersection(make_valid(geom_b))
 
-bad = bool(unbaselined) or bool(pin_failures)
-print(f"\n{'FAIL' if bad else 'PASS'}: {len(flagged)} tied pair(s); "
-      f"{len(unbaselined)} outside the baseline; {len(pin_failures)} pinned-disjoint "
-      f"pair(s) overlapping. Family ordering, not polity_type, decides each of these.")
-sys.exit(1 if bad else 0)
+
+def run_audit(gpkg_path: str = GPKG, ratio_threshold: float = 3.0) -> int:
+    g = gpd.read_file(gpkg_path)
+    g = g[~g.wiki_status.astype(str).str.strip().str.lower().isin(DEAD)]  # dead rows never match
+    g = g[g.geometry.notna() & ~g.geometry.is_empty].copy()
+    if g.empty:
+        g["area_km2"] = pd.Series(dtype=float)
+    else:
+        g["area_km2"] = g.to_crs("ESRI:54034").geometry.area / 1e6
+    g["s"] = pd.to_numeric(g.start_year, errors="coerce")
+    g["e"] = pd.to_numeric(g.end_year, errors="coerce")
+    g["ptype_norm"] = g.polity_type.astype(str).str.strip().str.lower()
+    g["is_nat"] = g["ptype_norm"] == "national"
+    g["iso3_norm"] = (
+        g.iso3_code.where(g.iso3_code.notna(), "").astype(str).str.strip().str.upper()
+    )
+
+    code_counts = g["polity_code"].astype(str).value_counts()
+    dup_codes = sorted(code_counts[code_counts > 1].index.tolist())
+    by_code = {str(r.polity_code): r.geometry for r in g.itertuples()}
+
+    pin_failures = []
+    for code in dup_codes:
+        pin_failures.append(
+            f"{code}: duplicate live polity_code ({int(code_counts[code])} rows) "
+            f"-- cannot verify unique geometry"
+        )
+    for (a, b), why in sorted(PINNED_DISJOINT.items()):
+        if a not in by_code or b not in by_code:
+            pin_failures.append(f"{a} / {b}: one side has no live geometry -- cannot verify ({why})")
+            continue
+        inter = _safe_intersection(by_code[a], by_code[b])
+        km2 = 0.0 if inter.is_empty else (
+            gpd.GeoSeries([inter], crs=g.crs).to_crs("ESRI:54034").iloc[0].area / 1e6)
+        tol = PIN_TOLERANCE_OVERRIDE.get((a, b), PIN_TOLERANCE_OVERRIDE.get((b, a),
+                                                                              PIN_TOLERANCE_KM2))
+        if km2 > tol:
+            pin_failures.append(f"{a} / {b}: intersect {km2:,.1f} km2, must be <= {tol} -- {why}")
+    print(f"pinned-disjoint pairs: {len(PINNED_DISJOINT)} checked, {len(pin_failures)} failing")
+    for f in pin_failures:
+        print(f"  FAIL  {f}")
+    print()
+
+    flagged = []
+    for iso, fam in g.groupby("iso3_norm"):
+        if iso in NON_ISO:
+            continue
+        if len(fam) < 2:
+            continue
+        rows = list(fam.itertuples())
+        for i, a in enumerate(rows):
+            for b in rows[i + 1:]:
+                lo, hi = max(a.s, b.s), min(a.e, b.e)
+                if pd.isna(lo) or pd.isna(hi) or hi - lo < 1:
+                    continue  # no real overlap
+                if a.is_nat != b.is_nat:
+                    continue  # rank breaks the tie
+                # TWO SUBNATIONAL SIBLINGS ARE NOT SHADOWING EACH OTHER. This audit exists for the
+                # failure recorded in the structural-change checklist: the India split typed its new
+                # rows `colonial`, tying them with Hyderabad on rank, and Hyderabad took 36 rows. That
+                # is a contest between rows COMPETING FOR THE SAME LABELS, decided by family order.
+                #
+                # Two prefectures of a country compete for nothing. Measured on the 46 Japanese
+                # prefectures added under issue 400: the matcher moved ZERO rows (total 190,009 before
+                # and after, 0 polities changed count, 0 labels stopped resolving), because no label
+                # resolves to a prefecture at all -- they exist to receive subnational data the matcher
+                # does not yet route. What the audit was reporting is that Japan's prefectures are
+                # similar in SIZE (Ishikawa 4,230 km2 against Fukui 4,234), which is a fact about Japan.
+                #
+                # Left in the signal, 431 subnational units (whep#1000) produce thousands of such pairs
+                # -- Japan alone gave 1,081 -- and a real type-rank tie would be invisible among them.
+                # Same failure shape as the ISO-collision gate before it became containment-aware.
+                #
+                # Deliberately narrow: only pairs where BOTH rows are subnational are exempt. A
+                # subnational row tying with a NATIONAL one still flags, which is the Hyderabad case.
+                if a.ptype_norm == "subnational" and b.ptype_norm == "subnational":
+                    continue
+                big, small = (
+                    (a, b)
+                    if (a.area_km2, str(a.polity_code)) >= (b.area_km2, str(b.polity_code))
+                    else (b, a)
+                )
+                if small.area_km2 > 0:
+                    ratio = big.area_km2 / small.area_km2
+                else:
+                    ratio = math.inf if big.area_km2 > 0 else 1.0
+                # No ratio filter: every tied pair has its winner chosen by family order.
+                flagged.append((iso, ratio, small, big, int(lo), int(hi)))
+
+    flagged.sort(key=lambda x: (-x[1], x[0], str(x[2].polity_code), str(x[3].polity_code)))
+    baseline_keys = {
+        _pair_key(*pair.split("/", 1)): pair for pair in BASELINE
+    }
+    unbaselined = [
+        f for f in flagged
+        if _pair_key(str(f[2].polity_code), str(f[3].polity_code)) not in baseline_keys
+    ]
+    print(f"{len(g)} live polities with geometry; {len(flagged)} tied pair(s) "
+          f"(same iso3, >1y overlap, tied type rank), {len(unbaselined)} not baselined\n")
+    for iso, ratio, small, big, lo, hi in flagged:
+        band = ("probable component in parent" if ratio >= ratio_threshold
+                else "comparable or identical territory" if ratio <= 1.1
+                else "neither reading clear")
+        is_baselined = _pair_key(str(small.polity_code), str(big.polity_code)) in baseline_keys
+        mark = "" if is_baselined else "  <-- NOT BASELINED"
+        print(f"  [{band}]{mark}")
+        # Label by BAND, not by size. Calling the smaller row "component?" is only a
+        # reasonable guess in the >=ratio band; on a 1.06x pair it asserts a containment
+        # that is usually false -- Sarawak is not a component of Malaya.
+        la, lb = (("component?", "parent?   ") if ratio >= ratio_threshold
+                  else ("smaller:  ", "larger:   "))
+        print(f"  {ratio:7.2f}x  iso {iso}  {lo}-{hi}")
+        print(f"           {la} {small.polity_code:18s} {str(small.polity_name)[:34]:34s} "
+              f"{small.area_km2:>12,.0f} km2  type={small.polity_type}")
+        print(f"           {lb} {big.polity_code:18s} {str(big.polity_name)[:34]:34s} "
+              f"{big.area_km2:>12,.0f} km2  type={big.polity_type}")
+
+    live_pairs = {
+        _pair_key(str(f[2].polity_code), str(f[3].polity_code)) for f in flagged
+    }
+    stale_baseline = []
+    for pair in sorted(BASELINE):
+        a, b = [x.strip() for x in pair.split("/", 1)]
+        if _pair_key(a, b) not in live_pairs:
+            stale_baseline.append(pair)
+            print(f"\n  {pair} is baselined as a tied pair but no longer ties — remove it")
+
+    bad = bool(unbaselined) or bool(stale_baseline) or bool(pin_failures)
+    stale_note = f"; {len(stale_baseline)} stale baseline" if stale_baseline else ""
+    print(f"\n{'FAIL' if bad else 'PASS'}: {len(flagged)} tied pair(s); "
+          f"{len(unbaselined)} outside the baseline{stale_note}; {len(pin_failures)} pinned-disjoint "
+          f"pair(s) overlapping. Family ordering, not polity_type, decides each of these.")
+    return 1 if bad else 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ratio", type=float, default=3.0,
+                    help="minimum area ratio for the smaller polity to count as a probable component")
+    ap.add_argument("--gpkg", default=GPKG,
+                    help="path to polities_database.gpkg")
+    A = ap.parse_args(argv)
+    if not math.isfinite(A.ratio) or A.ratio <= 0:
+        print(f"FAIL: --ratio must be a finite number > 0, got {A.ratio!r}", file=sys.stderr)
+        return 1
+    if not os.path.isfile(A.gpkg):
+        print(f"FAIL: GeoPackage not found: {A.gpkg}", file=sys.stderr)
+        return 1
+    return run_audit(A.gpkg, A.ratio)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
