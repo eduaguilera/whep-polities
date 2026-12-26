@@ -45,8 +45,149 @@ MISSING_NAME = "_missing"
 DEST_NAME = "_DEST"
 
 
-def _seg(src, node):
-    return ast.get_source_segment(src, node) or ""
+def _expr_is_dest(node: ast.AST | None) -> bool:
+    if node is None:
+        return False
+    if isinstance(node, ast.Name) and node.id == DEST_NAME:
+        return True
+    if isinstance(node, ast.Call) and len(node.args) == 1:
+        fn = node.func
+        fname = fn.attr if isinstance(fn, ast.Attribute) else (fn.id if isinstance(fn, ast.Name) else None)
+        if fname in ("str", "Path", "fspath"):
+            return _expr_is_dest(node.args[0])
+    return False
+
+
+def _str_const(node: ast.AST | None) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return None
+
+
+def _is_dest_write(call: ast.Call) -> bool:
+    fn = call.func
+    is_attr = isinstance(fn, ast.Attribute)
+    name = fn.attr if is_attr else (fn.id if isinstance(fn, ast.Name) else None)
+    if name == "to_csv":
+        if call.args and _expr_is_dest(call.args[0]):
+            return True
+        return any(kw.arg == "path_or_buf" and _expr_is_dest(kw.value) for kw in call.keywords)
+    if name in ("write_text", "write_bytes") and is_attr:
+        return _expr_is_dest(fn.value)
+    if name == "open":
+        is_path_open = is_attr and not (
+            isinstance(fn.value, ast.Name) and fn.value.id in ("io", "codecs", "builtins", "os")
+        )
+        mode = None
+        if is_path_open:
+            if call.args:
+                mode = _str_const(call.args[0])
+            for kw in call.keywords:
+                if kw.arg == "mode":
+                    mode = _str_const(kw.value)
+            return bool(mode and ("w" in mode or "x" in mode) and _expr_is_dest(fn.value))
+        if len(call.args) > 1:
+            mode = _str_const(call.args[1])
+        for kw in call.keywords:
+            if kw.arg == "mode":
+                mode = _str_const(kw.value)
+        if not (mode and ("w" in mode or "x" in mode)):
+            return False
+        if call.args and _expr_is_dest(call.args[0]):
+            return True
+        return any(kw.arg == "file" and _expr_is_dest(kw.value) for kw in call.keywords)
+    if name in ("replace", "rename", "move", "copy", "copy2", "copyfile"):
+        if len(call.args) >= 2 and _expr_is_dest(call.args[1]):
+            return True
+        return any(kw.arg == "dst" and _expr_is_dest(kw.value) for kw in call.keywords)
+    if name == "write_csv_atomic":
+        if call.args and _expr_is_dest(call.args[0]):
+            return True
+        return any(kw.arg in ("path", "dest") and _expr_is_dest(kw.value) for kw in call.keywords)
+    return False
+
+
+def _test_requires_missing(test: ast.AST) -> bool:
+    """True when `test` positively requires `_missing` to be truthy/non-empty."""
+    if isinstance(test, ast.Name) and test.id == MISSING_NAME:
+        return True
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
+        return any(_test_requires_missing(v) for v in test.values)
+    if isinstance(test, ast.Call):
+        fn = test.func
+        if isinstance(fn, ast.Name) and fn.id == "bool" and len(test.args) == 1:
+            return _test_requires_missing(test.args[0])
+    if isinstance(test, ast.Compare) and len(test.ops) == 1 and len(test.comparators) == 1:
+        left, op, right = test.left, test.ops[0], test.comparators[0]
+        if (
+            isinstance(left, ast.Call)
+            and isinstance(left.func, ast.Name)
+            and left.func.id == "len"
+            and len(left.args) == 1
+            and isinstance(left.args[0], ast.Name)
+            and left.args[0].id == MISSING_NAME
+            and isinstance(right, ast.Constant)
+            and right.value == 0
+            and isinstance(op, (ast.Gt, ast.NotEq))
+        ):
+            return True
+    return False
+
+
+def _walk_stmts_no_defs(stmts: list[ast.stmt]):
+    for stmt in stmts:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        yield stmt
+        for child in ast.iter_child_nodes(stmt):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
+            yield child
+            yield from _walk_expr_no_defs(child)
+
+
+def _walk_expr_no_defs(node: ast.AST):
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        yield child
+        yield from _walk_expr_no_defs(child)
+
+
+def _exit_status_kind(node: ast.AST) -> str | None:
+    """Return 'zero', 'nonzero', or None if node is not a SystemExit raise or sys.exit call."""
+    if isinstance(node, ast.Raise) and node.exc is not None:
+        exc = node.exc
+        if isinstance(exc, ast.Name) and exc.id == "SystemExit":
+            return "zero"
+        if isinstance(exc, ast.Call):
+            fn = exc.func
+            is_se = (isinstance(fn, ast.Name) and fn.id == "SystemExit") or (
+                isinstance(fn, ast.Attribute) and fn.attr == "SystemExit"
+            )
+            if is_se:
+                if not exc.args:
+                    return "zero"
+                arg = exc.args[0]
+                if isinstance(arg, ast.Constant) and (arg.value is None or arg.value == 0 or arg.value is False):
+                    return "zero"
+                return "nonzero"
+    if isinstance(node, ast.Call):
+        fn = node.func
+        is_exit = (
+            isinstance(fn, ast.Attribute)
+            and isinstance(fn.value, ast.Name)
+            and fn.value.id == "sys"
+            and fn.attr == "exit"
+        )
+        if is_exit:
+            if not node.args:
+                return "zero"
+            arg = node.args[0]
+            if isinstance(arg, ast.Constant) and (arg.value is None or arg.value == 0 or arg.value is False):
+                return "zero"
+            return "nonzero"
+    return None
 
 
 def main():
@@ -54,7 +195,8 @@ def main():
         print(f"FAIL: {TOOL} not found")
         return 1
 
-    src = open(TOOL, encoding="utf-8").read()
+    with open(TOOL, encoding="utf-8") as fh:
+        src = fh.read()
     tree = ast.parse(src)
     problems = []
 
@@ -62,12 +204,7 @@ def main():
     writes = []
     for node in tree.body:
         for sub in ast.walk(node):
-            if (isinstance(sub, ast.Call)
-                    and isinstance(sub.func, ast.Attribute)
-                    and sub.func.attr == "to_csv"
-                    and sub.args
-                    and isinstance(sub.args[0], ast.Name)
-                    and sub.args[0].id == DEST_NAME):
+            if isinstance(sub, ast.Call) and _is_dest_write(sub):
                 writes.append((node, sub.lineno))
     if len(writes) != 1:
         problems.append(
@@ -77,43 +214,58 @@ def main():
             f"this check.")
     write_line = writes[0][1] if writes else None
 
-    # B. the volatile map, at module level, naming both untracked inputs
-    vol = [n for n in tree.body
-           if isinstance(n, ast.Assign)
-           and any(getattr(t, "id", None) == "_VOLATILE" for t in n.targets)]
-    if not vol:
+    # B. the volatile map, at module level, naming both untracked inputs (via AST, ignoring comments)
+    vol_val = None
+    for n in tree.body:
+        if isinstance(n, ast.Assign) and any(getattr(t, "id", None) == "_VOLATILE" for t in n.targets):
+            vol_val = n.value
+            break
+        if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", None) == "_VOLATILE":
+            vol_val = n.value
+            break
+    if vol_val is None:
         problems.append(
             "B: no module-level `_VOLATILE` assignment. It names which columns depend on "
             "untracked inputs; without it neither the check's skip list nor the write's refusal "
             "has a source of truth.")
+    elif not isinstance(vol_val, ast.Dict):
+        problems.append("B: `_VOLATILE` must be a dict literal mapping columns to untracked inputs.")
     else:
-        text = _seg(src, vol[0])
+        dict_keys = {
+            k.value for k in vol_val.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)
+        }
+        value_strings = [
+            sub.value
+            for v in vol_val.values
+            for sub in ast.walk(v)
+            if isinstance(sub, ast.Constant) and isinstance(sub.value, str)
+        ]
         for col in sorted(VOLATILE_COLUMNS):
-            if col not in text:
+            if col not in dict_keys:
                 problems.append(f"B: `_VOLATILE` no longer names the column `{col}`.")
         for inp in sorted(VOLATILE_INPUTS):
-            if inp not in text:
+            if not any(inp in s for s in value_strings):
                 problems.append(
                     f"B: `_VOLATILE` no longer names the untracked input `{inp}`. If the input "
                     f"became tracked, this gate and issue 573 both need updating.")
 
-    # C + D. a module-level refusal, testing the missing set, exiting non-zero, before the write
+    # C + D. a module-level refusal, testing the missing set positively, exiting non-zero, before the write
     guards = []
     for node in tree.body:
         if not isinstance(node, ast.If):
             continue
-        if MISSING_NAME not in _seg(src, node.test):
+        if not _test_requires_missing(node.test):
             continue
-        for sub in ast.walk(node):
-            if isinstance(sub, ast.Raise) and "SystemExit" in _seg(src, sub):
-                code = _seg(src, sub)
-                if "SystemExit(0)" in code:
-                    problems.append(
-                        f"C: the refusal at line {node.lineno} exits ZERO, so a caller cannot "
-                        f"tell it refused. A silent refusal and a silent overwrite are equally "
-                        f"invisible to a script that checks the exit status.")
-                else:
-                    guards.append(node.lineno)
+        for sub in _walk_stmts_no_defs(node.body):
+            kind = _exit_status_kind(sub)
+            if kind == "zero":
+                problems.append(
+                    f"C: the refusal at line {node.lineno} exits ZERO, so a caller cannot "
+                    f"tell it refused. A silent refusal and a silent overwrite are equally "
+                    f"invisible to a script that checks the exit status.")
+                break
+            if kind == "nonzero":
+                guards.append(node.lineno)
                 break
     if not guards:
         problems.append(

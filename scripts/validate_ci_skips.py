@@ -30,9 +30,9 @@ Outside CI (`$WHEP_CI_SKIP_LOG` unset) arms A and B have nothing to read and say
 Usage:
   python3 scripts/validate_ci_skips.py
 """
+import ast
 import glob
 import os
-import re
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -48,21 +48,81 @@ ALLOWLIST = frozenset({
 })
 
 
+def _docstring_expr_ids(tree: ast.AST) -> set[int]:
+    ids: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            if (
+                node.body
+                and isinstance(node.body[0], ast.Expr)
+                and isinstance(node.body[0].value, ast.Constant)
+                and isinstance(node.body[0].value.value, str)
+            ):
+                ids.add(id(node.body[0]))
+                ids.add(id(node.body[0].value))
+    return ids
+
+
+def _eval_str_expr(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left = _eval_str_expr(node.left)
+        right = _eval_str_expr(node.right)
+        if left is not None and right is not None:
+            return left + right
+        return None
+    if isinstance(node, ast.JoinedStr):
+        parts: list[str] = []
+        for val in node.values:
+            if isinstance(val, ast.FormattedValue):
+                ev = _eval_str_expr(val.value)
+                parts.append(ev if ev is not None else "\x00")
+            else:
+                ev = _eval_str_expr(val)
+                parts.append(ev if ev is not None else "\x00")
+        return "".join(parts)
+    return None
+
+
+def _source_declares_token(src: str) -> bool:
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return TOKEN in src
+    doc_ids = _docstring_expr_ids(tree)
+    for node in ast.walk(tree):
+        if id(node) in doc_ids:
+            continue
+        if isinstance(node, (ast.Constant, ast.BinOp, ast.JoinedStr)):
+            ev = _eval_str_expr(node)
+            if ev is not None and TOKEN in ev:
+                return True
+    return False
+
+
 def static_declarers() -> set:
     """File names of every .py under scripts/ and pipelines/ whose source prints the token."""
     out = set()
-    paths = glob.glob(os.path.join(REPO, "scripts", "*.py")) + glob.glob(
-        os.path.join(REPO, "pipelines", "**", "*.py"), recursive=True)
-    pat = re.compile(re.escape(TOKEN))
+    paths = sorted(
+        set(
+            glob.glob(os.path.join(REPO, "scripts", "**", "*.py"), recursive=True)
+            + glob.glob(os.path.join(REPO, "pipelines", "**", "*.py"), recursive=True)
+        )
+    )
     for path in paths:
-        if os.path.abspath(path) == os.path.abspath(__file__):
+        if (
+            os.path.abspath(path) == os.path.abspath(__file__)
+            or os.path.basename(path) == "selftest_gates.py"
+        ):
             continue
         try:
             with open(path, encoding="utf-8") as fh:
-                if pat.search(fh.read()):
-                    out.add(os.path.basename(path))
-        except OSError:
+                src = fh.read()
+        except (OSError, UnicodeDecodeError):
             continue
+        if _source_declares_token(src):
+            out.add(os.path.basename(path))
     return out
 
 
@@ -74,7 +134,7 @@ def main() -> int:
         problems.append(f"C {name} prints {TOKEN} but is not in the allowlist -- a new CI skip is "
                         f"a decision: add it to ALLOWLIST with the reason, or make it verify")
 
-    log = os.environ.get("WHEP_CI_SKIP_LOG")
+    log = (os.environ.get("WHEP_CI_SKIP_LOG") or "").strip()
     if not log:
         print(f"arms A/B: $WHEP_CI_SKIP_LOG unset (not CI), no skip log to compare; "
               f"arm C: {len(declared)} tool(s) declare {TOKEN}")

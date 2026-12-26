@@ -61,42 +61,95 @@ POLDB = os.path.join(REPO, "data/final/polities_database.csv")
 from _common import DEAD_STATUS as DEAD
 
 
+def _raise_csv_field_limit() -> None:
+    limit = sys.maxsize
+    while limit > 0:
+        try:
+            csv.field_size_limit(limit)
+            return
+        except OverflowError:
+            limit //= 10
+
+
 def main() -> int:
     if not os.path.exists(LEDGER):
-        print(f"SKIP: {os.path.relpath(LEDGER, REPO)} absent")
-        return 0
+        print(f"FAIL: {os.path.relpath(LEDGER, REPO)} absent -- it is a committed ledger")
+        return 1
+    if not os.path.exists(POLDB):
+        print(f"FAIL: {os.path.relpath(POLDB, REPO)} absent")
+        return 1
 
-    csv.field_size_limit(sys.maxsize)
+    _raise_csv_field_limit()
 
     live = set()
     with open(POLDB, encoding="utf-8") as fh:
         for r in csv.DictReader(fh):
-            if (r.get("wiki_status") or "").strip() not in DEAD:
-                live.add(r["polity_code"])
+            code = (r.get("polity_code") or "").strip()
+            if code and (r.get("wiki_status") or "").strip() not in DEAD:
+                live.add(code)
+    if not live:
+        print(f"FAIL: {os.path.relpath(POLDB, REPO)} has no live polities")
+        return 1
 
-    unresolved, unnamed = [], []
+    unresolved, unnamed, malformed = [], [], []
     segments = 0
     with open(LEDGER, encoding="utf-8") as fh:
-        for r in csv.DictReader(fh):
+        reader = csv.DictReader(fh)
+        if not reader.fieldnames or "coverage_json" not in reader.fieldnames:
+            print(f"FAIL: {os.path.relpath(LEDGER, REPO)} is missing required column 'coverage_json'")
+            return 1
+        for row_num, r in enumerate(reader, start=2):
+            unit = (r.get("unit_id") or f"row {row_num}").strip()
             raw = (r.get("coverage_json") or "").strip()
             if not raw:
                 continue
             try:
                 parsed = json.loads(raw)
             except json.JSONDecodeError:
-                print(f"FAIL: {r['unit_id']} has unparseable coverage_json")
-                return 1
-            segs = parsed.get("segments", []) if isinstance(parsed, dict) else parsed
-            for s in segs:
+                malformed.append(f"{unit}: unparseable coverage_json")
+                continue
+            if isinstance(parsed, dict):
+                segs = parsed.get("segments", [])
+            elif isinstance(parsed, list):
+                segs = parsed
+            else:
+                malformed.append(
+                    f"{unit}: coverage_json must decode to a list or dict, got {type(parsed).__name__}"
+                )
+                continue
+            if not isinstance(segs, list):
+                malformed.append(
+                    f"{unit}: coverage_json segments must be a list, got {type(segs).__name__}"
+                )
+                continue
+            for idx, s in enumerate(segs):
+                if not isinstance(s, dict):
+                    malformed.append(
+                        f"{unit}: coverage_json segment #{idx} must be an object, got {type(s).__name__}"
+                    )
+                    continue
                 segments += 1
-                target = (s.get("polity_code") or "").strip()
-                disp = s.get("disposition")
-                where = f"{r['unit_id']} {s.get('start_year')}-{s.get('end_year')} ({disp})"
+                raw_target = s.get("polity_code")
+                if raw_target is not None and not isinstance(raw_target, str):
+                    malformed.append(
+                        f"{unit}: segment #{idx} polity_code must be a string, got {type(raw_target).__name__}"
+                    )
+                    continue
+                target = (raw_target or "").strip()
+                raw_disp = s.get("disposition")
+                disp = raw_disp.strip() if isinstance(raw_disp, str) else raw_disp
+                where = f"{unit} {s.get('start_year')}-{s.get('end_year')} ({disp})"
                 if target:
                     if target not in live:
                         unresolved.append((where, target))
                 elif disp == "back_cast":
                     unnamed.append(where)
+
+    if malformed:
+        print(f"FAIL: {len(malformed)} malformed coverage_json entry(ies)\n")
+        for msg in malformed[:25]:
+            print(f"  {msg}")
+        return 1
 
     problems = list(unresolved) + [(w, "") for w in unnamed]
 

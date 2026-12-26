@@ -99,6 +99,8 @@ import re
 import sys
 from collections import defaultdict
 
+import yaml
+
 from _common import load_baseline
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -109,35 +111,57 @@ BASELINE_PATH = os.path.join(REPO, "scripts/validate_declared_sources_baseline.t
 
 # The same inline-citation shape validate_citations.py and 00_intake.py's page_stats() use.
 CITE = re.compile(r"\]\(\.\./sources/")
-# `sources: [a, b]` on one line, which is the form all 772 pages carrying the key use, plus
-# the YAML block form, so a page written in the other style is screened rather than skipped.
-SOURCES_INLINE = re.compile(r"^sources:\s*\[(.*?)\]\s*$", re.M)
-SOURCES_BLOCK = re.compile(r"^sources:\s*$\n((?:\s*-\s*\S+\s*$\n?)+)", re.M)
+FM_RE = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
+EMPTY_FM_RE = re.compile(r"\A---[ \t]*\r?\n---[ \t]*(?:\r?\n|\Z)")
 
 
-def declared_slugs(text: str) -> list:
-    """Source slugs a page's frontmatter names, in order, deduplicated."""
-    found = []
-    m = SOURCES_INLINE.search(text)
-    if m:
-        found = [s.strip().strip("\"'") for s in m.group(1).split(",")]
-    else:
-        m = SOURCES_BLOCK.search(text)
-        if m:
-            found = [ln.strip().lstrip("-").strip().strip("\"'")
-                     for ln in m.group(1).splitlines()]
-    out = []
-    for s in found:
+def _parse_frontmatter(text: str) -> tuple[dict | None, str, str | None]:
+    """Return (frontmatter_dict_or_None, body_text, error_or_None)."""
+    m_empty = EMPTY_FM_RE.match(text)
+    if m_empty:
+        return {}, text[m_empty.end():], None
+    m = FM_RE.match(text)
+    if not m:
+        return {}, text, None
+    try:
+        parsed = yaml.safe_load(m.group(1))
+    except yaml.YAMLError as exc:
+        return None, text[m.end():], f"invalid YAML frontmatter: {exc}"
+    if parsed is None:
+        return {}, text[m.end():], None
+    if not isinstance(parsed, dict):
+        return None, text[m.end():], f"frontmatter must be a YAML mapping, got {type(parsed).__name__}"
+    return parsed, text[m.end():], None
+
+
+def _slugs_from_frontmatter(fm: dict) -> list[str]:
+    raw = fm.get("sources")
+    if raw is None:
+        return []
+    items = raw if isinstance(raw, list) else [raw]
+    out: list[str] = []
+    for item in items:
+        if item is None:
+            continue
+        s = str(item).strip()
         if s and s not in out:
             out.append(s)
     return out
 
 
-def main() -> int:
+def declared_slugs(text: str) -> list[str]:
+    """Source slugs a page's frontmatter names, in order, deduplicated."""
+    fm, _body, err = _parse_frontmatter(text)
+    if err or fm is None:
+        return []
+    return _slugs_from_frontmatter(fm)
+
+
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--list", action="store_true",
                     help="print every unregistered slug with its exposure, worst first")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     registered = {os.path.basename(f)[:-3] for f in glob.glob(os.path.join(SOURCES, "*.md"))
                   if not os.path.basename(f).startswith("_")}
@@ -167,41 +191,35 @@ def main() -> int:
         print(f"FAIL: no polity pages found under {POLITIES}")
         return 1
 
-    # ---------- D: polygon_source names a registered slug, or exactly `none` ----------
-    import re as _re
-    import yaml as _yaml
     with open(os.path.join(REPO, "scripts/sources.yaml"), encoding="utf-8") as fh:
-        _y = _yaml.safe_load(fh)["sources"]
+        _y = yaml.safe_load(fh)["sources"]
     poly_slugs = set(_y) if isinstance(_y, dict) else {
         x if isinstance(x, str) else (x.get("slug") or x.get("id")) for x in _y}
-    bad_poly = []
-    for page in pages:
-        fm = open(page, encoding="utf-8").read().split("---", 2)
-        if len(fm) < 3:
-            continue
-        # `[ \t]*`, NOT `\s*`: `\s` matches newlines, so on a page whose field is empty the
-        # pattern happily captures the NEXT line and reports it as the value. That produced two
-        # phantom violations reading `polygon_feature_id:` before I anchored it.
-        m = _re.search(r"^polygon_source:[ \t]*(.*)$", fm[1], _re.M)
-        if not m:
-            continue
-        val = m.group(1).strip()
-        if val == "none" or val in poly_slugs:
-            continue
-        bad_poly.append((os.path.basename(page), val))
-    print(f"D. polygon_source vocabulary: {len(pages)} page(s) checked against "
-          f"{len(poly_slugs)} registered slug(s) plus `none`; {len(bad_poly)} outside it")
-    for name, val in bad_poly[:8]:
-        print(f"   FAIL {name}: polygon_source {val!r} names no source in scripts/sources.yaml "
-              f"and is not `none`")
 
+    bad_yaml = []
+    bad_poly = []
     # slug -> [pages, data-receiving pages, layer-B rows]
     unregistered = defaultdict(lambda: [0, 0, 0])
     no_evidence = {}
+
     for page in pages:
-        code = os.path.basename(page)[:-3].upper()
-        text = open(page, encoding="utf-8").read()
-        slugs = declared_slugs(text)
+        base = os.path.basename(page)
+        code = base[:-3].upper()
+        with open(page, encoding="utf-8") as fh:
+            text = fh.read()
+        fm, body, fm_err = _parse_frontmatter(text)
+        if fm_err or fm is None:
+            bad_yaml.append((base, fm_err or "invalid YAML frontmatter"))
+            continue
+
+        # ---------- D: polygon_source names a registered slug, or exactly `none` ----------
+        if "polygon_source" in fm:
+            raw_ps = fm["polygon_source"]
+            val = "" if raw_ps is None else str(raw_ps).strip()
+            if val != "none" and val not in poly_slugs:
+                bad_poly.append((base, val))
+
+        slugs = _slugs_from_frontmatter(fm)
         for slug in slugs:
             if slug in registered:
                 continue
@@ -210,8 +228,18 @@ def main() -> int:
             if code in rows_for:
                 entry[1] += 1
                 entry[2] += rows_for[code]
-        if code in rows_for and not slugs and not CITE.search(text):
+        if code in rows_for and not slugs and not CITE.search(body):
             no_evidence[code] = (rows_for[code], len(text))
+
+    print(f"D. polygon_source vocabulary: {len(pages)} page(s) checked against "
+          f"{len(poly_slugs)} registered slug(s) plus `none`; {len(bad_poly)} outside it")
+    for name, val in bad_poly[:8]:
+        print(f"   FAIL {name}: polygon_source {val!r} names no source in scripts/sources.yaml "
+              f"and is not `none`")
+    if bad_yaml:
+        print(f"\nMALFORMED FRONTMATTER YAML: {len(bad_yaml)}")
+        for name, err in bad_yaml[:8]:
+            print(f"   FAIL {name}: {err}")
 
     baseline = load_baseline(BASELINE_PATH)
     affected = sum(v[0] for v in unregistered.values())
@@ -251,10 +279,11 @@ def main() -> int:
               f"inline ../sources/ citation and no `sources:` frontmatter -- the "
               f"verification pipeline reads this page as evidence and it names none")
 
-    fail = bool(new or gone or no_evidence or bad_poly)
+    fail = bool(new or gone or no_evidence or bad_poly or bad_yaml)
     print(f"\n{'FAIL' if fail else 'PASS'}: {len(new)} unbaselined unregistered slug(s), "
           f"{len(gone)} stale baseline entry(ies), {len(no_evidence)} page(s) naming no "
-          f"source at all, {len(bad_poly)} polygon_source value(s) naming nothing")
+          f"source at all, {len(bad_poly)} polygon_source value(s) naming nothing"
+          + (f", {len(bad_yaml)} malformed frontmatter file(s)" if bad_yaml else ""))
     return 1 if fail else 0
 
 

@@ -29,11 +29,14 @@ own-data rows. See wiki/polities/row-1850-2025.md for the measured table.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import sys
+import tempfile
 
 import geopandas as gpd
 import pandas as pd
+from shapely.geometry import MultiPolygon, Polygon
 from shapely.ops import unary_union
 
 try:
@@ -104,24 +107,61 @@ ROW_COMPONENTS = [
 ]
 
 
+def _only_polygonal(geom):
+    """Extract only polygonal parts from a shapely geometry, raising on null/empty."""
+    if geom is None or geom.is_empty:
+        raise ValueError("Polygonal geometry is null or empty")
+    polys: list[Polygon] = []
+
+    def _collect(g) -> None:
+        if g is None or g.is_empty:
+            return
+        if isinstance(g, Polygon):
+            polys.append(g)
+        elif hasattr(g, "geoms"):
+            for part in g.geoms:
+                _collect(part)
+
+    _collect(geom)
+    if not polys:
+        raise ValueError(f"Geometry of type {geom.geom_type} contains no polygonal parts")
+    return polys[0] if len(polys) == 1 else MultiPolygon(polys)
+
+
+def _cleanup_gpkg_tmp(tmp_path: str) -> None:
+    for p in (tmp_path, f"{tmp_path}-wal", f"{tmp_path}-shm"):
+        if os.path.exists(p):
+            os.unlink(p)
+
+
 def load_gadm() -> gpd.GeoDataFrame:
     if not GADM41_ADM0.exists():
         raise FileNotFoundError(
             f"{GADM41_ADM0} missing; run scripts/sources/gadm-4.1/fetch.sh first."
         )
     gadm = gpd.read_file(GADM41_ADM0, layer="polygons")
+    if "GID_0" not in gadm.columns:
+        raise LookupError(f"{GADM41_ADM0} is missing required column 'GID_0'")
+    if gadm.crs is not None and gadm.crs.to_epsg() != 4326:
+        gadm = gadm.to_crs("EPSG:4326")
     gadm = gadm[["GID_0", "geometry"]].copy()
-    gadm["geometry"] = gadm.geometry.map(make_valid)
+    gadm["geometry"] = gadm.geometry.map(lambda g: None if g is None else make_valid(g))
     return gadm
 
 
 def union_components(gadm: gpd.GeoDataFrame, components: list[str]):
+    if not components:
+        raise ValueError("Reporting area components list must not be empty")
     matched = gadm[gadm["GID_0"].isin(components)]
     found = set(matched["GID_0"])
     missing = sorted(set(components) - found)
     if missing:
         raise LookupError(f"Missing GADM adm0 component(s): {', '.join(missing)}")
-    return make_valid(unary_union(list(matched.geometry)))
+    bad = matched[matched.geometry.isna() | matched.geometry.is_empty]
+    if not bad.empty:
+        bad_ids = sorted(set(bad["GID_0"]))
+        raise ValueError(f"Null or empty geometry for GADM adm0 component(s): {', '.join(bad_ids)}")
+    return _only_polygonal(make_valid(unary_union(list(matched.geometry))))
 
 
 def main() -> int:
@@ -141,7 +181,7 @@ def main() -> int:
         })
         print(f"  OK   {code}: {spec['name']}")
 
-    row_geom = make_valid(unary_union([geometries[code] for code in ROW_COMPONENTS]))
+    row_geom = _only_polygonal(make_valid(unary_union([geometries[code] for code in ROW_COMPONENTS])))
     rows.append({
         "polity_code": "ROW-1850-2025",
         "polity_name": "Rest of World",
@@ -152,10 +192,20 @@ def main() -> int:
     print("  OK   ROW-1850-2025: Rest of World")
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    if OUT.exists():
-        OUT.unlink()
     gdf = gpd.GeoDataFrame(pd.DataFrame(rows), geometry="geometry", crs="EPSG:4326")
-    gdf.to_file(OUT, layer="reporting_areas", driver="GPKG")
+    fd, tmp_path = tempfile.mkstemp(
+        prefix=".reporting_areas-", suffix=".gpkg", dir=str(OUT.parent)
+    )
+    os.close(fd)
+    os.unlink(tmp_path)
+    try:
+        gdf.to_file(tmp_path, layer="reporting_areas", driver="GPKG")
+        os.replace(tmp_path, str(OUT))
+    except BaseException:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        _cleanup_gpkg_tmp(tmp_path)
+        raise
     print(f"Wrote: {OUT}")
     return 0
 
