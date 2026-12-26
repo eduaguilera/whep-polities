@@ -49,9 +49,13 @@ Usage:
 """
 from __future__ import annotations
 
+import argparse
 import csv
+import io
+import math
 import os
 import sys
+import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEST = os.path.join(REPO, "data/final/source_stated_area_basis.csv")
@@ -78,6 +82,27 @@ NUMERIC = frozenset({"stated_area_km2", "polygon_area_km2", "ratio_polygon_over_
 NUMERIC_TOLERANCE = 0.005  # 0.5%
 
 
+def _write_atomic(dest: str, text: str) -> None:
+    parent = os.path.dirname(os.path.abspath(dest))
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(
+        dir=parent, prefix=f".{os.path.basename(dest)}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            fd = -1
+            fh.write(text)
+        os.replace(tmp_path, dest)
+    except BaseException:
+        if fd >= 0:
+            os.close(fd)
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
 def build() -> list:
     result = V.analyse()
     if isinstance(result, str):
@@ -85,12 +110,27 @@ def build() -> list:
     ours, names, per_source = result["ours"], result["names"], result["per_source"]
     rows = []
     for (code, source), info in sorted(per_source.items()):
+        if code not in ours:
+            continue
         mine = ours[code]
         stated = info["stated"]
-        ratio = mine / stated if stated else 0.0
+        valid_nums = (
+            isinstance(mine, (int, float))
+            and isinstance(stated, (int, float))
+            and math.isfinite(mine)
+            and math.isfinite(stated)
+            and mine > 0
+            and stated > 0
+        )
+        ratio = mine / stated if valid_nums else 0.0
         if info["digit_error_suspect"]:
             flag = "source_figure_suspect"
-        elif ratio >= REVIEW_RATIO or ratio <= 1 / REVIEW_RATIO:
+        elif (
+            not valid_nums
+            or not math.isfinite(ratio)
+            or ratio >= REVIEW_RATIO
+            or ratio <= 1 / REVIEW_RATIO
+        ):
             flag = "review"
         else:
             flag = "agrees"
@@ -99,12 +139,12 @@ def build() -> list:
             "polity_code": code,
             "polity_name": names.get(code, ""),
             "source": source,
-            "stated_area_km2": f"{stated:.0f}",
+            "stated_area_km2": f"{stated:.0f}" if math.isfinite(stated) else "",
             "statements": info["statements"],
             "editions": ";".join(info["editions"]),
             "source_labels": ";".join(info["labels"]),
-            "polygon_area_km2": f"{mine:.0f}",
-            "ratio_polygon_over_stated": f"{ratio:.3f}",
+            "polygon_area_km2": f"{mine:.0f}" if math.isfinite(mine) else "",
+            "ratio_polygon_over_stated": f"{ratio:.3f}" if math.isfinite(ratio) else "",
             "basis_flag": flag,
             "note": " ".join(note.split()),
         })
@@ -119,31 +159,44 @@ def _same(committed: list, fresh: list) -> list:
         for col in COLUMNS:
             cv, fv = c.get(col, ""), str(f[col])
             if col in NUMERIC:
+                if cv is None:
+                    diffs.append(f"{c.get('polity_code')}/{c.get('source')}: {col} missing")
+                    continue
                 try:
                     a, b = float(cv), float(fv)
-                except ValueError:
+                except (TypeError, ValueError):
                     diffs.append(f"{c.get('polity_code')}/{c.get('source')}: {col} unparseable")
+                    continue
+                if not (math.isfinite(a) and math.isfinite(b)):
+                    diffs.append(f"{c.get('polity_code')}/{c.get('source')}: {col} non-finite ({cv} -> {fv})")
                     continue
                 scale = max(abs(a), abs(b), 1e-9)
                 if abs(a - b) / scale > NUMERIC_TOLERANCE:
                     diffs.append(f"{c.get('polity_code')}/{c.get('source')}: {col} {cv} -> {fv}")
-            elif cv != fv:
+            elif ("" if cv is None else cv) != fv:
                 diffs.append(f"{c.get('polity_code')}/{c.get('source')}: {col} {cv!r} -> {fv!r}")
     return diffs
 
 
-def main() -> int:
-    check = "--check" in sys.argv
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="verify the committed copy matches the sources; exit 1 on drift",
+    )
+    A = ap.parse_args(argv)
+
     rows = build()
     if isinstance(rows, str):
         print(rows)
         return 0
 
-    if check:
+    if A.check:
         if not os.path.exists(DEST):
             print(f"FAIL: {os.path.relpath(DEST, REPO)} missing; run without --check")
             return 1
-        with open(DEST, encoding="utf-8") as fh:
+        with open(DEST, encoding="utf-8", newline="") as fh:
             reader = csv.DictReader(fh)
             if reader.fieldnames != COLUMNS:
                 print(f"FAIL: {os.path.basename(DEST)} columns are "
@@ -161,20 +214,24 @@ def main() -> int:
               f"bases, {sum(1 for r in rows if r['basis_flag'] == 'review')} flagged for review)")
         return 0
 
-    with open(DEST, "w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=COLUMNS)
-        writer.writeheader()
-        writer.writerows(rows)
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=COLUMNS)
+    writer.writeheader()
+    writer.writerows(rows)
+    _write_atomic(DEST, buf.getvalue())
     review = [r for r in rows if r["basis_flag"] == "review"]
     print(f"wrote {len(rows)} (polity, source) territorial bases -> {os.path.relpath(DEST, REPO)}")
     print(f"  polities: {len({r['polity_code'] for r in rows})}   "
           f"sources: {sorted({r['source'] for r in rows})}")
     print(f"  flagged for review (>= {REVIEW_RATIO}x either way): {len(review)}   "
           f"with a recorded reason: {sum(1 for r in review if r['note'])}")
-    for r in sorted(review, key=lambda r: -abs(float(r["ratio_polygon_over_stated"]) - 1))[:12]:
-        print(f"    {r['polity_code']:18s} {r['source']:4s} ours {float(r['polygon_area_km2']):>12,.0f}"
-              f"  stated {float(r['stated_area_km2']):>12,.0f}  "
-              f"{float(r['ratio_polygon_over_stated']):>6.2f}x"
+    for r in sorted(
+        review,
+        key=lambda r: -abs(float(r["ratio_polygon_over_stated"] or 0.0) - 1),
+    )[:12]:
+        print(f"    {r['polity_code']:18s} {r['source']:4s} ours {float(r['polygon_area_km2'] or 0.0):>12,.0f}"
+              f"  stated {float(r['stated_area_km2'] or 0.0):>12,.0f}  "
+              f"{float(r['ratio_polygon_over_stated'] or 0.0):>6.2f}x"
               f"{'' if r['note'] else '   [no recorded reason]'}")
     return 0
 

@@ -46,11 +46,19 @@ Exit 1 if --check finds the committed table stale, or if any declaration is malf
 """
 from __future__ import annotations
 
+import argparse
+import collections
 import csv
+import io
+import os
+import re
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
+
+from _common import DEAD_STATUS
 
 REPO = Path(__file__).resolve().parent.parent
 WIKI = REPO / "wiki" / "polities"
@@ -58,32 +66,91 @@ DEST = REPO / "data" / "final" / "polity_containment.csv"
 DB = REPO / "data" / "final" / "polities_database.csv"
 
 COLUMNS = ("member_code", "container_code", "start_year", "end_year", "basis")
+_FM_END_RE = re.compile(r"\n---(?:\n|$)")
+
+
+def _write_atomic(dest: Path, text: str) -> None:
+    parent = dest.resolve().parent
+    parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(
+        dir=str(parent), prefix=f".{dest.name}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            fd = -1
+            fh.write(text)
+        os.replace(tmp_path, str(dest))
+    except BaseException:
+        if fd >= 0:
+            os.close(fd)
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def _parse_strict_int(value) -> int:
+    if isinstance(value, bool):
+        raise ValueError("boolean is not an integer year")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        s = value.strip()
+        if re.fullmatch(r"-?\d+", s):
+            return int(s)
+    raise ValueError(f"non-integer year {value!r}")
+
+
+def _parse_frontmatter(path: Path) -> tuple[dict | None, str | None]:
+    text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    if not text.startswith("---\n"):
+        return None, None
+    m = _FM_END_RE.search(text, 4)
+    if not m:
+        return None, None
+    try:
+        parsed = yaml.safe_load(text[4:m.start()])
+    except yaml.YAMLError as exc:
+        return None, f"{path.name}: YAML error in frontmatter: {exc}"
+    if parsed is None:
+        return {}, None
+    if not isinstance(parsed, dict):
+        return None, (
+            f"{path.name}: frontmatter must be a mapping, got {type(parsed).__name__}"
+        )
+    return parsed, None
 
 
 def frontmatter(path: Path) -> dict | None:
-    text = path.read_text(encoding="utf-8")
-    if not text.startswith("---\n"):
+    fm, err = _parse_frontmatter(path)
+    if err:
+        print(f"  ! {err}", file=sys.stderr)
         return None
-    end = text.find("\n---\n", 4)
-    if end == -1:
-        return None
-    try:
-        return yaml.safe_load(text[4:end]) or {}
-    except yaml.YAMLError as exc:
-        print(f"  ! YAML error in {path.name}: {exc}", file=sys.stderr)
-        return None
+    return fm
 
 
 def collect() -> tuple[list[dict], list[str]]:
     rows: list[dict] = []
     problems: list[str] = []
     for page in sorted(WIKI.glob("*.md")):
-        fm = frontmatter(page)
+        if page.name.startswith("_"):
+            continue
+        fm, err = _parse_frontmatter(page)
+        if err:
+            problems.append(err)
+            continue
         if not fm:
+            continue
+        status = str(fm.get("status") or fm.get("wiki_status") or "").strip()
+        if status in DEAD_STATUS:
             continue
         member = str(fm.get("polity_code") or "").strip()
         decl = fm.get("container")
         if decl in (None, "", []):
+            continue
+        if not member:
+            problems.append(f"{page.name}: declares `container` without a `polity_code`")
             continue
         if not isinstance(decl, list):
             problems.append(f"{page.name}: `container` must be a LIST of mappings, got "
@@ -95,26 +162,46 @@ def collect() -> tuple[list[dict], list[str]]:
                 problems.append(f"{page.name}: container entry {i} is not a mapping")
                 continue
             code = str(e.get("code") or "").strip()
-            miss = [k for k in ("code", "start_year", "end_year") if e.get(k) in (None, "")]
+            miss = []
+            if not code:
+                miss.append("code")
+            for k in ("start_year", "end_year"):
+                val = e.get(k)
+                if val is None or (isinstance(val, str) and not val.strip()):
+                    miss.append(k)
             if miss:
                 problems.append(f"{page.name}: container entry {i} ({code or '?'}) is missing "
                                 f"{miss}; an edge without an interval cannot express a container "
                                 f"that changes")
                 continue
             try:
-                s, t = int(e["start_year"]), int(e["end_year"])
+                s = _parse_strict_int(e["start_year"])
+                t = _parse_strict_int(e["end_year"])
             except (TypeError, ValueError):
                 problems.append(f"{page.name}: container entry {i} ({code}) has non-integer years")
+                continue
+            if s >= t:
+                problems.append(
+                    f"{page.name}: container entry {i} ({code}) has start_year {s} >= end_year {t} "
+                    "(end_year is exclusive)"
+                )
                 continue
             rows.append({"member_code": member, "container_code": code,
                          "start_year": s, "end_year": t,
                          "basis": str(e.get("basis") or "").strip()})
-    rows.sort(key=lambda r: (r["member_code"], r["start_year"], r["container_code"]))
+    rows.sort(
+        key=lambda r: (
+            r["member_code"],
+            r["start_year"],
+            r["container_code"],
+            r["end_year"],
+            r["basis"],
+        )
+    )
     return rows, problems
 
 
 def render(rows: list[dict]) -> str:
-    import io
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=list(COLUMNS), lineterminator="\n")
     w.writeheader()
@@ -122,7 +209,19 @@ def render(rows: list[dict]) -> str:
     return buf.getvalue()
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="verify committed polity_containment.csv matches wiki; exit 1 on drift",
+    )
+    A = ap.parse_args(argv)
+
+    if not WIKI.is_dir():
+        print(f"FAIL: wiki directory not found: {WIKI}", file=sys.stderr)
+        return 2
+
     rows, problems = collect()
     if problems:
         print(f"FAIL: {len(problems)} malformed container declaration(s)\n")
@@ -131,15 +230,17 @@ def main() -> int:
         return 1
 
     text = render(rows)
-    members = {r["member_code"] for r in rows}
-    changing = sorted({r["member_code"] for r in rows
-                       if sum(1 for x in rows if x["member_code"] == r["member_code"]) > 1})
+    counts = collections.Counter(r["member_code"] for r in rows)
+    members = set(counts)
+    changing = sorted(m for m, n in counts.items() if n > 1)
 
-    if "--check" in sys.argv[1:]:
+    if A.check:
         if not DEST.exists():
             print(f"--check: FAIL — {DEST.relative_to(REPO)} does not exist; run without --check")
             return 1
-        if DEST.read_text(encoding="utf-8") != text:
+        with open(DEST, encoding="utf-8", newline="") as fh:
+            existing = fh.read()
+        if existing != text:
             print(f"--check: FAIL — {DEST.relative_to(REPO)} is stale\n")
             print("  the wiki declares containment this table does not carry")
             print("  Run python3 scripts/write_polity_containment.py")
@@ -148,12 +249,12 @@ def main() -> int:
               f"match the wiki")
         return 0
 
-    DEST.write_text(text, encoding="utf-8")
+    _write_atomic(DEST, text)
     print(f"wrote {DEST.relative_to(REPO)}: {len(rows)} edge(s) over {len(members)} member(s)")
     if changing:
         print(f"  members whose container CHANGES within their own span: {len(changing)} "
               f"({', '.join(changing)})")
-        print(f"  -- these are the rows a `parent` column could not express")
+        print("  -- these are the rows a `parent` column could not express")
     return 0
 
 

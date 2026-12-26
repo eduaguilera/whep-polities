@@ -71,6 +71,7 @@ import csv
 import io
 import os
 import sys
+import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.path.join(
@@ -94,6 +95,34 @@ COLUMNS = (
     "wiki_page",        # the page carrying the full reasoning
     "verified",         # date the convention was verified
 )
+REQUIRED_STATE_COLUMNS = (
+    "source",
+    "label_pattern",
+    "item_pattern",
+    "flow_type",
+    "origin_iso3",
+)
+
+
+def _write_atomic(dest: str, text: str) -> None:
+    parent = os.path.dirname(os.path.abspath(dest))
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(
+        dir=parent, prefix=f".{os.path.basename(dest)}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            fd = -1
+            fh.write(text)
+        os.replace(tmp_path, dest)
+    except BaseException:
+        if fd >= 0:
+            os.close(fd)
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
 
 def resolve_polities(source: str, label: str) -> str:
@@ -104,7 +133,9 @@ def resolve_polities(source: str, label: str) -> str:
     resolves to nothing on purpose — it means "every label from this source", which is not
     one polity and must not be made to look like one.
     """
-    if label == "*" or not os.path.exists(ALIAS):
+    src = (source or "").strip()
+    lbl = (label or "").strip()
+    if not lbl or lbl == "*" or not os.path.exists(ALIAS):
         return ""
     # A BLANK `source` IS A WILDCARD, NOT AN ABSENCE — such an alias routes its label from ANY
     # source, which is how the matchers apply it. `validate_composition_sums.py` already carries
@@ -118,15 +149,16 @@ def resolve_polities(source: str, label: str) -> str:
     # which I wrongly diagnosed in issue 412 as "australia has no alias row": it has two, both
     # source-agnostic.
     hits = set()
-    with open(ALIAS, encoding="utf-8") as fh:
+    with open(ALIAS, encoding="utf-8", newline="") as fh:
         for row in csv.DictReader(fh):
             row_src = (row.get("source") or "").strip()
-            if row_src and row_src != source:
+            if row_src and row_src != src:
                 continue
-            if (row.get("source_label") or "").lower() != label.lower():
+            if (row.get("source_label") or "").strip().lower() != lbl.lower():
                 continue
-            if row.get("polity_code"):
-                hits.add(row["polity_code"])
+            code = (row.get("polity_code") or "").strip()
+            if code:
+                hits.add(code)
     return ";".join(sorted(hits))
 
 
@@ -139,15 +171,15 @@ def wiki_page_for(codes: str) -> str:
     return rel if os.path.exists(os.path.join(REPO, rel)) else ""
 
 
-def build() -> str:
-    with open(STATE, encoding="utf-8") as fh:
+def build_rows() -> list[dict]:
+    with open(STATE, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
         fields = reader.fieldnames or []
         rows = list(reader)
     # Asserted, not assumed. Reading flow_type with a default would turn a RENAMED or
     # dropped column into "everything is production", which publishes an EMPTY file and
     # exits 0 — the failure this whole file exists to prevent, arriving silently.
-    missing = [c for c in ("flow_type", "origin_iso3") if c not in fields]
+    missing = [c for c in REQUIRED_STATE_COLUMNS if c not in fields]
     if missing:
         raise SystemExit(
             f"FAIL — {os.path.relpath(STATE, REPO)} has no {missing} column(s), so no "
@@ -159,74 +191,120 @@ def build() -> str:
         flow = (r.get("flow_type") or PRODUCTION).strip()
         if flow == PRODUCTION:
             continue
-        codes = resolve_polities(r["source"], r["label_pattern"])
+        source = (r.get("source") or "").strip()
+        label_pattern = (r.get("label_pattern") or "").strip()
+        item_pattern = (r.get("item_pattern") or "").strip()
+        codes = resolve_polities(source, label_pattern)
         out.append(
             {
-                "source": r["source"],
-                "label_pattern": r["label_pattern"],
-                "item_pattern": r["item_pattern"],
+                "source": source,
+                "label_pattern": label_pattern,
+                "item_pattern": item_pattern,
                 "flow_type": flow,
                 "polity_code": codes,
                 "origin_iso3": (r.get("origin_iso3") or "").strip(),
                 "wiki_page": wiki_page_for(codes),
-                "verified": r.get("verified", ""),
+                "verified": (r.get("verified") or "").strip(),
             }
         )
-    out.sort(key=lambda r: (r["source"], r["label_pattern"], r["item_pattern"]))
+    out.sort(
+        key=lambda r: (
+            r["source"],
+            r["label_pattern"],
+            r["item_pattern"],
+            r["flow_type"],
+            r["origin_iso3"],
+            r["polity_code"],
+        )
+    )
+    return out
+
+
+def render(rows: list[dict]) -> str:
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=list(COLUMNS), lineterminator="\n")
     w.writeheader()
-    w.writerows(out)
+    w.writerows(rows)
     return buf.getvalue()
 
 
-def main() -> int:
+def build() -> str:
+    return render(build_rows())
+
+
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true",
                     help="fail if the committed file is stale, do not write")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
-    text = build()
-    n = text.count("\n") - 1
+    if not os.path.exists(STATE):
+        print(f"FAIL: state file not found: {STATE}", file=sys.stderr)
+        return 2
+
+    rows = build_rows()
+    text = render(rows)
+    n = len(rows)
     if args.check:
-        current = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
+        if not os.path.exists(OUT):
+            print(
+                f"FAIL — {os.path.relpath(OUT, REPO)} is missing.\n"
+                "Rerun `python3 scripts/write_source_flow_flags.py` and commit data/final/."
+            )
+            return 1
+        with open(OUT, encoding="utf-8", newline="") as fh:
+            current = fh.read()
         if current != text:
             # Name the rows, not just the file. "stale" alone sends a maintainer to diff two
             # CSVs by hand; the useful fact is WHICH (source, label, item) gained or lost its
             # flag, because a flag that disappeared is a double count that came back.
             def keyed(blob):
+                if not blob:
+                    return {}
+                reader = csv.DictReader(io.StringIO(blob))
+                fields = reader.fieldnames or []
+                if not all(c in fields for c in ("source", "label_pattern", "item_pattern")):
+                    return None
                 return {
-                    "|".join((r["source"], r["label_pattern"], r["item_pattern"])): r
-                    for r in csv.DictReader(io.StringIO(blob))
-                } if blob else {}
+                    "|".join((
+                        r.get("source") or "",
+                        r.get("label_pattern") or "",
+                        r.get("item_pattern") or "",
+                    )): r
+                    for r in reader
+                }
 
             have, want = keyed(current), keyed(text)
-            gone = sorted(set(have) - set(want))
-            new_rows = sorted(set(want) - set(have))
-            changed = sorted(
-                k for k in set(have) & set(want) if have[k] != want[k]
-            )
             print(
                 "FAIL — data/final/source_flow_flags.csv is stale: it does not match "
                 "pipelines/polity-autoimprove/state/source_conventions.csv. A "
                 "non-production flow recorded in state but not published is a flow no "
                 "aggregation can exclude."
             )
-            for label, keys in (
-                ("only in the published file", gone),
-                ("only in state", new_rows),
-                ("differing", changed),
-            ):
-                for k in keys:
-                    print(f"  {label}: {k}")
+            if have is None:
+                print("  committed file header is malformed or missing required columns")
+            else:
+                gone = sorted(set(have) - set(want))
+                new_rows = sorted(set(want) - set(have))
+                changed = sorted(
+                    k for k in set(have) & set(want) if have[k] != want[k]
+                )
+                for label, keys in (
+                    ("only in the published file", gone),
+                    ("only in state", new_rows),
+                    ("differing", changed),
+                ):
+                    for k in keys:
+                        print(f"  {label}: {k}")
+                if not (gone or new_rows or changed):
+                    print("  file formatting, header, or row ordering differs")
             print(
                 "Rerun `python3 scripts/write_source_flow_flags.py` and commit data/final/."
             )
             return 1
         print(f"OK — source_flow_flags.csv matches state ({n} non-production flow(s))")
         return 0
-    with open(OUT, "w", encoding="utf-8", newline="") as fh:
-        fh.write(text)
+    _write_atomic(OUT, text)
     print(f"wrote {OUT} ({n} non-production flow(s))")
     return 0
 
