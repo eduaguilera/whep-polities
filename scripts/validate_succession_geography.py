@@ -75,6 +75,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLITIES_CSV = os.path.join(REPO, "data/final/polities_database.csv")
 POLITIES_GPKG = os.path.join(REPO, "data/final/polities_database.gpkg")
+from _common import DEAD_STATUS
 
 BASELINE = frozenset({
     # Alaska, purchased from Russia in 1867. The seller and an overseas possession need
@@ -155,7 +156,13 @@ def parse_links(value: str) -> list:
         return []
     try:
         if v.startswith("["):
-            return [str(x).strip() for x in ast.literal_eval(v)]
+            parsed = ast.literal_eval(v)
+            if isinstance(parsed, (list, tuple)):
+                return [
+                    str(x).strip()
+                    for x in parsed
+                    if x is not None and str(x).strip() not in ("", "NA")
+                ]
     except (ValueError, SyntaxError):
         pass
     # SPLIT ON BOTH ';' AND ','. build_database.py writes multi-valued chain fields joined
@@ -165,7 +172,11 @@ def parse_links(value: str) -> list:
     # including the case this script's own docstring says it was written to catch:
     # NNI-1904-1913's predecessor is 'NNI-1899-1904; NWR-1900-1905', and the NWR half was
     # invisible. Found 2026-08-05 by two independent sweeps that isolated the same line.
-    return [x.strip() for x in re.split(r"[;,]", v.strip("[]")) if x.strip()]
+    return [
+        tok
+        for raw in re.split(r"[;,]", v.strip("[]"))
+        if (tok := raw.strip().strip("'\"")) and tok != "NA"
+    ]
 
 
 def main() -> int:
@@ -175,11 +186,16 @@ def main() -> int:
     except ImportError as exc:
         print(f"FAIL: geopandas/shapely unavailable ({exc}); cannot compare polygons")
         return 2
-    if not os.path.exists(POLITIES_GPKG):
-        print(f"FAIL: {POLITIES_GPKG} missing; run scripts/build_database.py first")
-        return 2
+    for path in (POLITIES_GPKG, POLITIES_CSV):
+        if not os.path.exists(path):
+            print(f"FAIL: {path} missing; run scripts/build_database.py first")
+            return 2
 
-    rows = list(csv.DictReader(open(POLITIES_CSV, encoding="utf-8")))
+    with open(POLITIES_CSV, encoding="utf-8") as fh:
+        all_rows = list(csv.DictReader(fh))
+    rows = [
+        r for r in all_rows if (r.get("wiki_status") or "").strip() not in DEAD_STATUS
+    ]
     known = {r["polity_code"] for r in rows}
     source = {r["polity_code"]: (r.get("polygon_source") or "?") for r in rows}
 

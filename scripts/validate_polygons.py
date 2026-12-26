@@ -53,7 +53,7 @@ Exit code 1 if any test-A failure exceeds the tolerance, so it can gate CI.
 Usage:
   python3 scripts/validate_polygons.py [--tolerance 0.25] [--strict]
 """
-import geopandas as gpd, pandas as pd, pyproj, argparse, os, sys, re, warnings
+import geopandas as gpd, numpy as np, pandas as pd, pyproj, argparse, os, sys, re, warnings
 warnings.filterwarnings("ignore")
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -177,9 +177,14 @@ have["claimed"] = pd.to_numeric(have.get("stated_area_km2"), errors="coerce")
 chk = have[
     have.claimed.notna()
     & ((have.claimed >= A.min_km2) | (have.measured_km2 >= A.min_km2))
+    & ~have.get("wiki_status", pd.Series("", index=have.index)).isin(DEAD_STATUS)
 ].copy()
-chk["divergence"] = (chk.measured_km2 - chk.claimed).abs() / chk.claimed
-diverging = chk[chk.divergence > A.tolerance].sort_values("divergence", ascending=False)
+chk["divergence"] = np.where(
+    chk.claimed > 0, (chk.measured_km2 - chk.claimed).abs() / chk.claimed, np.inf
+)
+diverging = chk[chk.divergence > A.tolerance].sort_values(
+    ["divergence", "polity_code"], ascending=[False, True]
+)
 # Only `assigned` CLAIMS the polygon is the territory, so only there is a
 # divergence a contradiction. estimate/proxy/*_drift already say the polygon is
 # inexact, and those pages document the direction and magnitude — report but
@@ -197,11 +202,13 @@ documented = diverging[~st.isin(EXACT_CLAIM)]
 # This applies check A's OWN rule -- an `assigned` row claims the polygon IS the territory, so a
 # divergence there is a contradiction -- to the rows the floor exempts, and pins the count.
 _sub = have[
-    have.claimed.notna() & (have.claimed > 0) & have.measured_km2.notna()
+    have.claimed.notna() & have.measured_km2.notna()
     & (have.claimed < A.min_km2) & (have.measured_km2 < A.min_km2)
-    & ~have.get("wiki_status").isin(DEAD_STATUS)
+    & ~have.get("wiki_status", pd.Series("", index=have.index)).isin(DEAD_STATUS)
 ].copy()
-_sub["dev"] = (_sub.measured_km2 - _sub.claimed).abs() / _sub.claimed
+_sub["dev"] = np.where(
+    _sub.claimed > 0, (_sub.measured_km2 - _sub.claimed).abs() / _sub.claimed, np.inf
+)
 _sub_bad = _sub[(_sub.dev > A.tolerance) & _sub.get("polygon_status").astype(str).isin(EXACT_CLAIM)]
 _sub_soft = _sub[_sub.dev > 0.10]
 print(f"\nA3. BELOW CHECK A'S {A.min_km2:.0f} km2 FLOOR — {len(_sub)} live row(s) state an area that "
@@ -323,8 +330,11 @@ a2_fail = (
 # instead of a resolvable value. That is a direct contradiction, not a gap.
 from _common import CLAIMS_POLYGON, load_baseline
 missing = g[g.geometry.isna() | g.geometry.is_empty].copy()
-missing["st"] = missing.get("polygon_status").astype(str)
-claim_no_geom = missing[missing.st.isin(CLAIMS_POLYGON)]
+missing["st"] = missing.get("polygon_status", pd.Series("", index=missing.index)).astype(str)
+claim_no_geom = missing[
+    missing.st.isin(CLAIMS_POLYGON)
+    & ~missing.get("wiki_status", pd.Series("", index=missing.index)).isin(DEAD_STATUS)
+]
 # Baseline: polities already known to claim a polygon they don't have. It is EMPTY as of
 # 2026-08-13 — the issue #3 backlog is cleared — so every occurrence is now a failure.
 # If a page ever has to claim a polygon it cannot carry, add a line to
@@ -403,8 +413,11 @@ undoc = []
 for _, r in pd.read_csv(CSV).iterrows():
     if str(r.get("wiki_status")) != "reviewed": continue
     fp = os.path.join(REPO, "wiki/polities", f"{str(r.polity_code).lower()}.md")
-    if not os.path.exists(fp): continue
-    txt = open(fp).read()
+    if not os.path.exists(fp):
+        undoc.append((r.polity_code, 0, 0, False))
+        continue
+    with open(fp, encoding="utf-8") as fh:
+        txt = fh.read()
     cites = len(re.findall(r"\]\(\.\./sources/", txt))
     if cites == 0 or "(to be documented)" in txt:
         undoc.append((r.polity_code, len(txt), cites, "(to be documented)" in txt))
@@ -433,7 +446,9 @@ if os.path.exists(CSHAPES):
     sub = pol[pol.polygon_source.astype(str).str.strip() == "cshapes-2.0"]
     def toks(s): return set(re.findall(r"[a-z]{4,}", str(s).lower()))
     for _, r in sub.iterrows():
-        fid = str(r.polygon_feature_id).strip().replace(".0", "")
+        fid = str(r.polygon_feature_id).strip()
+        if fid.endswith(".0"):
+            fid = fid[:-2]
         if not fid.isdigit(): continue
         cn = name_by_gw.get(int(fid))
         if cn is None:

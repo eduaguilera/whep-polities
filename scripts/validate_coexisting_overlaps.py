@@ -97,6 +97,7 @@ Usage:
 """
 import argparse
 import csv
+import math
 import os
 import sys
 
@@ -295,17 +296,44 @@ TAIL_SHRINK_TOLERANCE = 0.10
 _CONTAINMENT = os.path.join(os.path.dirname(CSV), "polity_containment.csv")
 
 
-def _declares_container() -> set:
-    """Codes that declare a container edge. Read from the published table, so the gate checks what
-    ships rather than what a writer intends; absent file means no exemptions, which fails loudly."""
-    if not hasattr(_declares_container, "_cache"):
-        out = set()
+def _parse_int(value):
+    try:
+        fv = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(fv) or not fv.is_integer():
+        return None
+    return int(fv)
+
+
+def _declares_container() -> dict[str, list[tuple[int, int]]]:
+    """Container edge intervals per member_code. Read from the published table, so the gate
+    checks what ships rather than what a writer intends; absent file means no exemptions."""
+    cache = getattr(_declares_container, "_cache", None)
+    if not isinstance(cache, dict) or cache.get("_path") != _CONTAINMENT:
+        spans: dict[str, list[tuple[int, int]]] = {}
         if os.path.exists(_CONTAINMENT):
             with open(_CONTAINMENT, newline="", encoding="utf-8") as fh:
                 for e in csv.DictReader(fh):
-                    out.add(e["member_code"].strip())
-        _declares_container._cache = out
-    return _declares_container._cache
+                    code = (e.get("member_code") or "").strip()
+                    s = _parse_int(e.get("start_year"))
+                    t = _parse_int(e.get("end_year"))
+                    if code and s is not None and t is not None and s < t:
+                        spans.setdefault(code, []).append((s, t))
+        cache = {"_path": _CONTAINMENT, "spans": spans}
+        _declares_container._cache = cache
+    return cache["spans"]
+
+
+def _subnational_codes() -> set[str]:
+    out = set()
+    with open(CSV, encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
+                continue
+            if (r.get("polity_type") or "").strip() == "subnational":
+                out.add(r["polity_code"])
+    return out
 
 
 def read_live() -> dict:
@@ -316,31 +344,15 @@ def read_live() -> dict:
     live = {}
     with open(CSV, encoding="utf-8") as fh:
         for r in csv.DictReader(fh):
-            if (r.get("wiki_status") or "") in DEAD_STATUS:
+            if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
                 continue
-            if (r.get("polity_type") or "") == "aggregate":
+            if (r.get("polity_type") or "").strip() == "aggregate":
                 continue
-            # THE SAME REASONING, ONE LEVEL DOWN (whep#51). The exclusion above says an aggregate's
-            # polygon is a union of its members BY DEFINITION, so reporting the overlap would be
-            # reporting the definition. A subnational unit that DECLARES a container is the mirror
-            # image: its ground lies inside that container's by definition, and the declaration is
-            # what makes it a definition rather than an accident -- it is machine-readable in
-            # data/final/polity_containment.csv, with the years on the edge.
-            #
-            # Without this, 46 Japanese prefectures produce 235 problems, each of them the
-            # statement "a prefecture is inside Japan", and at 431 units (whep#1000) a real
-            # coexisting overlap would be invisible among them.
-            #
-            # Deliberately keyed on the DECLARATION, not on polity_type: a subnational row that
-            # declares no container is still checked, so the exemption cannot be had by typing a row
-            # `subnational` and saying nothing about where it sits.
-            if (r.get("polity_type") or "") == "subnational" \
-                    and r["polity_code"] in _declares_container():
+            s = _parse_int(r.get("start_year"))
+            e = _parse_int(r.get("end_year"))
+            if s is None or e is None:
                 continue
-            try:
-                live[r["polity_code"]] = (int(r["start_year"]), int(r["end_year"]))
-            except (TypeError, ValueError):
-                continue
+            live[r["polity_code"]] = (s, e)
     return live
 
 
@@ -358,14 +370,32 @@ def overlaps_by_year(live: dict) -> dict:
     `.area` is not trustworthy and the whole gate is areas."""
     import geopandas as gpd
 
+    subnational = _subnational_codes()
+    container_spans = _declares_container()
+
+    def _exempt_in_year(code: str, yr: int) -> bool:
+        if code not in subnational:
+            return False
+        return any(s <= yr < t for s, t in container_spans.get(code, ()))
+
+    active_any = {
+        c
+        for c, (s, e) in live.items()
+        if any(s <= yr < e and not _exempt_in_year(c, yr) for yr in YEARS)
+    }
     g = gpd.read_file(GPKG)
     g = g[~g.geometry.isna() & ~g.geometry.is_empty]
-    g = g[g.polity_code.isin(live)].to_crs(EQUAL_AREA).copy()
+    g = g[g.polity_code.isin(active_any)].to_crs(EQUAL_AREA).copy()
     g["geometry"] = g.geometry.buffer(0)
 
     out = {}
     for year in YEARS:
-        sel = g[[live[c][0] <= year < live[c][1] for c in g.polity_code]]
+        sel = g[
+            [
+                live[c][0] <= year < live[c][1] and not _exempt_in_year(c, year)
+                for c in g.polity_code
+            ]
+        ]
         geo = dict(zip(sel.polity_code, sel.geometry))
         area = {c: v.area / 1e6 for c, v in geo.items()}
         hits = gpd.sjoin(
@@ -427,9 +457,14 @@ def enclave_pin_problems(live: dict) -> list:
                     break
             else:
                 km2 = geo[outer].intersection(geo[inner]).area / 1e6
-                drift = abs(km2 - pinned) / pinned if pinned > 0 else 0.0
+                if pinned > 0:
+                    rel = (km2 - pinned) / pinned
+                    drift = abs(rel)
+                else:
+                    rel = float("inf") if km2 > 0 else 0.0
+                    drift = rel
                 print(f"   enclave pin {outer} / {inner} @{year}: {km2:,.2f} km2 "
-                      f"(pinned {pinned:,.2f}, {drift:+.1%})")
+                      f"(pinned {pinned:,.2f}, {rel:+.1%})")
                 if drift > ENCLAVE_TOLERANCE:
                     out.append(
                         f"ENCLAVE PIN {outer} / {inner} @{year} now measures {km2:,.2f} km2 "
@@ -490,7 +525,7 @@ def main() -> int:
 
     # Every pinned pair must still refer to rows that exist, so a pin cannot go inert by
     # naming a row that was renamed away.
-    for pair in list(DECIDED_OVERLAPS) + list(LARGE_SLIVERS):
+    for pair in sorted(DECIDED_OVERLAPS) + sorted(LARGE_SLIVERS):
         for code in pair:
             if code not in codes:
                 problems.append(
@@ -537,9 +572,10 @@ def main() -> int:
                 pin = LARGE_SLIVERS[key]
                 seen_large_sliver[key] = max(seen_large_sliver.get(key, 0.0), km2)
                 if abs(km2 - pin) > pin * SLIVER_PIN_TOLERANCE:
+                    pct = f"{(km2 / pin - 1):+.1%}" if pin > 0 else "+inf%"
                     problems.append(
                         f"PINNED SLIVER MOVED {a} / {b} at {year}: {km2:,.1f} km2 against a "
-                        f"pin of {pin:,.1f} km2 ({(km2 / pin - 1):+.1%}, tolerance "
+                        f"pin of {pin:,.1f} km2 ({pct}, tolerance "
                         f"{SLIVER_PIN_TOLERANCE:.0%}) — the two sources now place this border "
                         f"differently; re-measure and re-pin"
                     )
@@ -560,14 +596,15 @@ def main() -> int:
             continue
         if tail_total > budget * (1 + TAIL_GROWTH_TOLERANCE):
             worst = ", ".join(f"{a}/{b} {km2:,.0f}" for km2, a, b, _s in tail[:5])
+            pct = f"{(tail_total / budget - 1):+.1%}" if budget > 0 else "+inf%"
             problems.append(
                 f"TAIL GREW at {year}: {tail_total:,.1f} km2 across {len(tail)} pair(s) against "
-                f"a budget of {budget:,.1f} km2 ({(tail_total / budget - 1):+.1%}, tolerance "
+                f"a budget of {budget:,.1f} km2 ({pct}, tolerance "
                 f"{TAIL_GROWTH_TOLERANCE:.0%}) — more ground is claimed twice than when this "
                 f"was pinned. Largest: {worst}. If the growth is a polity legitimately added, "
                 f"re-pin TAIL_BUDGET_KM2[{year}] at the measured total and say so"
             )
-        elif tail_total < budget * (1 - TAIL_SHRINK_TOLERANCE):
+        elif budget > 0 and tail_total < budget * (1 - TAIL_SHRINK_TOLERANCE):
             problems.append(
                 f"TAIL SHRANK at {year}: {tail_total:,.1f} km2 against a budget of "
                 f"{budget:,.1f} km2 ({(tail_total / budget - 1):+.1%}) — the double-claimed "

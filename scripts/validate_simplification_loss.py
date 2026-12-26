@@ -51,6 +51,7 @@ Usage:
 import argparse
 import collections
 import csv
+import math
 import os
 import sys
 import warnings
@@ -97,6 +98,12 @@ def load_index():
     return idx
 
 
+def _clean_str(value) -> str:
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return ""
+    return str(value).strip()
+
+
 def candidates(idx, source, fid):
     """Every recorded source area for this binding, tolerating the `.0` that a float-typed
     id column leaves on an integer feature id."""
@@ -105,7 +112,9 @@ def candidates(idx, source, fid):
         out = list(idx.get((source, fid[:-2]), ()))
     if not out:
         try:
-            out = list(idx.get((source, str(int(float(fid)))), ()))
+            fv = float(fid)
+            if math.isfinite(fv) and fv.is_integer():
+                out = list(idx.get((source, str(int(fv))), ()))
         except (TypeError, ValueError):
             pass
     return out
@@ -139,8 +148,8 @@ def main() -> int:
     rows = []
     unreferenced = []
     for r in g.itertuples():
-        src = str(getattr(r, "polygon_source", "") or "").strip()
-        fid = str(getattr(r, "polygon_feature_id", "") or "").strip()
+        src = _clean_str(getattr(r, "polygon_source", ""))
+        fid = _clean_str(getattr(r, "polygon_feature_id", ""))
         cands = candidates(idx, src, fid) if src and src != "none" and fid else []
         if not cands:
             unreferenced.append((r.polity_code, src, fid))
@@ -149,21 +158,27 @@ def main() -> int:
         # several features under one id and this gate is not the one that decides which was
         # chosen (validate_polygon_binding_determinism is). Taking the closest keeps a
         # genuinely ambiguous binding from reading as an area defect.
-        best = min(cands, key=lambda a: abs(r.shipped_km2 - a) / a if a > 0 else 9e9)
-        if best <= 0:
+        pos = [a for a in cands if a > 0]
+        if not pos:
+            if r.shipped_km2 > INDEX_ROUNDING_KM2:
+                unreferenced.append((r.polity_code, src, fid))
             continue
+        best = min(pos, key=lambda a: abs(r.shipped_km2 - a) / a)
         dev = (r.shipped_km2 - best) / best
         allowed = A.tolerance + INDEX_ROUNDING_KM2 / best
         rows.append((r.polity_code, src, fid, best, r.shipped_km2, dev, allowed))
 
-    over = sorted((t for t in rows if abs(t[5]) > t[6]), key=lambda t: -abs(t[5]))
+    unreferenced.sort()
+    over = sorted(
+        (t for t in rows if abs(t[5]) > t[6]), key=lambda t: (-abs(t[5]), t[0])
+    )
     print(f"{len(rows)} shipped polygon(s) compared against their source area; "
           f"{len(unreferenced)} not present in the feature index")
     for t in (0.25, 0.10, 0.05, 0.02, 0.01):
         n = sum(1 for x in rows if abs(x[5]) > t)
         print(f"   |movement| > {t:>4.0%}: {n}")
 
-    worst = sorted(rows, key=lambda t: -abs(t[5]))[:8]
+    worst = sorted(rows, key=lambda t: (-abs(t[5]), t[0]))[:8]
     print("\n   largest movements (source -> shipped), all within tolerance unless "
           "marked FAIL:")
     for code, src, fid, s, sh, dev, allowed in worst:

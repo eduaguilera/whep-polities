@@ -69,6 +69,7 @@ from __future__ import annotations
 import argparse
 import csv
 import itertools
+import math
 import os
 import sys
 from collections import defaultdict
@@ -139,6 +140,13 @@ BASELINE: dict[tuple[str, str, str], str] = {
 }
 
 
+def _parse_int(value) -> int:
+    fv = float(value)
+    if not math.isfinite(fv) or not fv.is_integer():
+        raise ValueError(f"not an integer year: {value!r}")
+    return int(fv)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-share", type=float, default=0.02,
@@ -165,7 +173,7 @@ def main() -> int:
         member = e["member_code"].strip()
         member_codes.add(member)
         by_container[e["container_code"].strip()].append(
-            (member, int(e["start_year"]), int(e["end_year"])))
+            (member, _parse_int(e["start_year"]), _parse_int(e["end_year"])))
 
     g = gpd.read_file(GPKG)
     g = g[
@@ -193,7 +201,7 @@ def main() -> int:
             span[0], span[1] = min(span[0], s), max(span[1], t)
         for (a, b), (s, t) in sorted(pairs.items()):
             ga, gb = geo.get(a), geo.get(b)
-            if ga is None or gb is None:
+            if ga is None or gb is None or ga.is_empty or gb.is_empty:
                 no_geometry += 1
                 continue
             measured += 1

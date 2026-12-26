@@ -98,7 +98,7 @@ def main() -> int:
 
     print(f"polygons: {len(frame)}")
     print(f"invalid: {len(found)}")
-    for src, n in sorted(by_source.items(), key=lambda kv: -kv[1]):
+    for src, n in sorted(by_source.items(), key=lambda kv: (-kv[1], kv[0])):
         print(f"  {src or '(none)':18s} {n:>3d}")
 
     if problems:

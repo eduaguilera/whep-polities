@@ -46,7 +46,6 @@ Usage:
 """
 import ast
 import os
-import re
 import sys
 from collections import defaultdict
 
@@ -67,25 +66,43 @@ BASELINE = {
 
 
 def component_owners() -> dict:
-    """Parse the builder's REPORTING_AREAS literal rather than importing it: the module
-    needs geopandas and a 1 GB GADM file at import time, and neither is needed to read
-    a list of ISO3 codes."""
+    """Parse the builder's REPORTING_AREAS literal via AST rather than importing it: the
+    module needs geopandas and a 1 GB GADM file at import time, and neither is needed to
+    read a list of ISO3 codes."""
     with open(BUILDER, encoding="utf-8") as fh:
-        src = fh.read()
-    start = src.index("REPORTING_AREAS = {")
-    block = src[start : src.index("ROW_COMPONENTS")]
+        tree = ast.parse(fh.read(), filename=BUILDER)
+    spec_map = None
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            if any(
+                isinstance(t, ast.Name) and t.id == "REPORTING_AREAS"
+                for t in node.targets
+            ):
+                spec_map = ast.literal_eval(node.value)
+                break
+        elif isinstance(node, ast.AnnAssign):
+            if (
+                isinstance(node.target, ast.Name)
+                and node.target.id == "REPORTING_AREAS"
+                and node.value is not None
+            ):
+                spec_map = ast.literal_eval(node.value)
+                break
     owners = defaultdict(list)
-    for m in re.finditer(r'"([A-Z0-9]+-\d{4}-\d{4})":\s*\{(.*?)\n    \}', block, re.S):
-        code, body = m.group(1), m.group(2)
-        cm = re.search(r'"components":\s*(\[.*?\])', body, re.S)
-        if not cm:
+    if not isinstance(spec_map, dict):
+        return owners
+    for code, spec in spec_map.items():
+        if not isinstance(spec, dict):
             continue
-        for comp in ast.literal_eval(cm.group(1)):
+        for comp in spec.get("components") or ():
             owners[comp].append(code)
     return owners
 
 
 def main() -> int:
+    if not os.path.exists(BUILDER):
+        print(f"FAIL: {BUILDER} missing", file=sys.stderr)
+        return 2
     owners = component_owners()
     if not owners:
         print("FAIL: parsed no components from the builder", file=sys.stderr)

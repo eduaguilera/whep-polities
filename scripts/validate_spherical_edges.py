@@ -135,11 +135,13 @@ def iter_rings(geom):
 
     if geom is None or geom.is_empty:
         return
-    parts = geom.geoms if geom.geom_type == "MultiPolygon" else [geom]
-    for part in parts:
-        yield np.asarray(part.exterior.coords, dtype=float)[:, :2]
-        for hole in part.interiors:
+    if geom.geom_type == "Polygon":
+        yield np.asarray(geom.exterior.coords, dtype=float)[:, :2]
+        for hole in geom.interiors:
             yield np.asarray(hole.coords, dtype=float)[:, :2]
+    elif geom.geom_type in ("MultiPolygon", "GeometryCollection"):
+        for part in geom.geoms:
+            yield from iter_rings(part)
 
 
 def scan_general(frame, tolerance, spherical_edges):
@@ -149,6 +151,8 @@ def scan_general(frame, tolerance, spherical_edges):
     failures = []
     vertices = 0
     for _, row in frame.iterrows():
+        raw_src = row.get("polygon_source")
+        src = "" if raw_src is None or (isinstance(raw_src, float) and raw_src != raw_src) else str(raw_src)
         for coords in iter_rings(row.geometry):
             vertices += len(coords)
             deviation = spherical_edges.path_deviations_deg(coords)
@@ -159,7 +163,7 @@ def scan_general(frame, tolerance, spherical_edges):
                 failures.append(
                     {
                         "polity_code": row["polity_code"],
-                        "source": row["polygon_source"],
+                        "source": src,
                         "lon1": coords[i, 0],
                         "lat1": coords[i, 1],
                         "lon2": coords[i + 1, 0],
@@ -263,7 +267,12 @@ def main() -> int:
                     ]
                 )
             )
-            distinct.setdefault(key, f)
+            prev = distinct.get(key)
+            if prev is None or (
+                f["displaced_ha"],
+                f["deviation_deg"],
+            ) > (prev["displaced_ha"], prev["deviation_deg"]):
+                distinct[key] = f
         distinct_total = sum(f["displaced_ha"] for f in distinct.values())
         print(
             f"distinct border edges behind them: {len(distinct)}, displacing "
@@ -273,7 +282,10 @@ def main() -> int:
             f"summed over every polity period that shares one: {total:,.1f} ha "
             f"= {total / 100:,.0f} km2 of polity area\n"
         )
-        worst = sorted(distinct.values(), key=lambda f: -f["displaced_ha"])[:12]
+        worst = sorted(
+            distinct.values(),
+            key=lambda f: (-f["displaced_ha"], f["polity_code"], f["lon1"], f["lat1"]),
+        )[:12]
         for f in worst:
             print(
                 f"   {f['displaced_ha']:>14,.1f} ha  {f['deviation_deg']:>8.4f} deg  "
@@ -327,11 +339,14 @@ def main() -> int:
             f"beyond its own vertices; {reaches} the {r['cell_centre']:g} cell row"
         )
         if r["excursion_deg"] > args.tolerance:
+            extreme_lat = (
+                r["rendered_min_lat"] if r["parallel"] < 0 else r["rendered_max_lat"]
+            )
             problems.append(
                 f"{r['polity_code']}'s rendering of {r['description']} leaves the "
                 f"line its own vertices describe by {r['excursion_deg']:.5f} deg "
                 f"({excursion_km:.1f} km), reaching latitude "
-                f"{r['rendered_max_lat']:.5f}. Ground on the far side is booked to "
+                f"{extreme_lat:.5f}. Ground on the far side is booked to "
                 f"the wrong polity, and no conservation check can see it because "
                 f"the neighbour loses exactly what this polity gains."
             )

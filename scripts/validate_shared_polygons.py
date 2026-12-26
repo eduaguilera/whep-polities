@@ -85,6 +85,7 @@ Usage:
 import argparse
 import csv
 import hashlib
+import math
 import os
 import sys
 from collections import defaultdict
@@ -146,18 +147,38 @@ def coexist(a: dict, b: dict) -> bool:
     )
 
 
+def _parse_int(value):
+    try:
+        fv = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(fv) or not fv.is_integer():
+        return None
+    return int(fv)
+
+
+def _norm_token(value) -> str:
+    s = ("" if value is None else str(value)).strip()
+    if s.endswith(".0"):
+        iv = _parse_int(s)
+        if iv is not None:
+            return str(iv)
+    return s
+
+
 def read_rows() -> list:
     with open(CSV, encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     live = []
     for r in rows:
-        if (r.get("wiki_status") or "") in DEAD_STATUS:
+        if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
             continue
-        try:
-            r["start_year"] = int(r["start_year"])
-            r["end_year"] = int(r["end_year"])
-        except (TypeError, ValueError):
+        sy = _parse_int(r.get("start_year"))
+        ey = _parse_int(r.get("end_year"))
+        if sy is None or ey is None:
             continue
+        r["start_year"] = sy
+        r["end_year"] = ey
         live.append(r)
     return live
 
@@ -186,17 +207,19 @@ def describe(pair: tuple, reach: dict) -> str:
     return " and ".join(tags)
 
 
-def signal_binding(live: list) -> set:
-    """Two coexisting live rows declaring the same source, feature and year."""
+def signal_binding(live: list) -> dict:
+    """Two coexisting live rows declaring the same source, feature, year, and date."""
     by_key = defaultdict(list)
     for r in live:
-        fid = (r.get("polygon_feature_id") or "").strip()
-        if not fid:
+        src = (r.get("polygon_source") or "").strip()
+        fid = _norm_token(r.get("polygon_feature_id"))
+        if not src or src == "none" or not fid:
             continue
         key = (
-            (r.get("polygon_source") or "").strip(),
+            src,
             fid,
-            (r.get("polygon_feature_year") or "").strip(),
+            _norm_token(r.get("polygon_feature_year")),
+            (r.get("polygon_feature_date") or "").strip(),
         )
         by_key[key].append(r)
     found = {}
@@ -261,8 +284,9 @@ def signal_geometry(live: list, threshold: float) -> dict:
         if not coexist(spans[a], spans[b]):
             continue
         smaller = min(area[a], area[b])
-        if smaller <= 0 or max(area[a], area[b]) / smaller > 1.01:
-            continue  # too different in size to be the same ground
+        larger = max(area[a], area[b])
+        if smaller <= 0 or smaller < larger * threshold:
+            continue  # IoU <= smaller / larger < threshold, impossible to match
         union = geo[a].union(geo[b]).area
         if union <= 0:
             continue
@@ -336,7 +360,7 @@ def main() -> int:
                 f"rather than leaving it inert"
             )
             continue
-        if pair in observed:
+        if tuple(sorted(pair)) in observed:
             problems.append(
                 f"REGRESSION {pair[0]} / {pair[1]} shares a polygon again — this is a "
                 f"pinned historical defect (whep#514)"
