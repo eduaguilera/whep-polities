@@ -39,7 +39,9 @@ Usage:
 import collections
 import csv
 import os
+import re
 import sys
+import unicodedata
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join(REPO, "pipelines/agent-harness/state/routing_verdicts.csv")
@@ -47,8 +49,17 @@ ALIASES = os.path.join(REPO, "data/final/label_alias_map.csv")
 NAMES = os.path.join(REPO, "pipelines/agent-harness/state/panel_unit_names.csv")
 
 
+def _label_key(s: str) -> str:
+    """Mirror matchlib.label_key (WP-P5): fold accents/case/article, keep qualifiers."""
+    s = (s or "").strip().lower()
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
+    s = re.sub(r"^the\s+", "", s)
+    s = re.sub(r"[^a-z0-9 ]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def main() -> int:
-    for path in (LEDGER, NAMES):
+    for path in (LEDGER, NAMES, ALIASES):
         if not os.path.exists(path):
             print(f"FAIL: {os.path.relpath(path, REPO)} is missing")
             return 1
@@ -59,17 +70,17 @@ def main() -> int:
     for path in (LEDGER, NAMES):
         with open(path, encoding="utf-8", newline="") as fh:
             for r in csv.DictReader(fh):
-                name = (r.get("admin_name") or "").strip()
+                name = _label_key(r.get("admin_name") or "")
                 if name:
-                    by_name[name].add(((r.get("country") or "").strip(), r["unit_id"]))
+                    by_name[name].add(((r.get("country") or "").strip(), (r.get("unit_id") or "").strip()))
     shared = {n: u for n, u in by_name.items() if len({c for c, _ in u}) > 1}
 
     hits = collections.defaultdict(set)
     with open(ALIASES, encoding="utf-8", newline="") as fh:
         for r in csv.DictReader(fh):
-            label = r["source_label"].strip()
+            label = _label_key(r.get("source_label") or "")
             if label in shared:
-                hits[label].add((r["source"], r["polity_code"]))
+                hits[label].add(((r.get("source") or "").strip(), (r.get("polity_code") or "").strip()))
 
     new = sorted(hits)
     if new:

@@ -72,9 +72,10 @@ from _common import DEAD_STATUS
 def live_polity_codes() -> set:
     with open(DB, encoding="utf-8") as fh:
         return {
-            r["polity_code"]
+            (r.get("polity_code") or "").strip()
             for r in csv.DictReader(fh)
-            if (r.get("wiki_status") or "") not in DEAD_STATUS
+            if (r.get("polity_code") or "").strip()
+            and (r.get("wiki_status") or "").strip() not in DEAD_STATUS
         }
 
 
@@ -126,17 +127,18 @@ def year_end_past_coverage(mappings, spans):
     """
     out = set()
     for m in mappings:
-        span = spans.get(m.get("polity_code"))
+        code = (m.get("polity_code") or "").strip()
+        span = spans.get(code)
         if not span:
             continue
         try:
             end_year, year_end = int(span[1]), int(m["year_end"])
-        except (TypeError, ValueError):
+        except (KeyError, TypeError, ValueError):
             continue
-        if end_year >= CEILING:
+        if end_year >= CEILING and year_end <= CEILING:
             continue
         if end_year - year_end <= 0:
-            out.add((str(m["area_code"]), m["polity_code"]))
+            out.add((str(m.get("area_code") or "").strip(), code))
     return out
 
 
@@ -148,7 +150,7 @@ def containment_edges() -> dict:
     with open(EDGES, encoding="utf-8") as fh:
         for r in csv.DictReader(fh):
             try:
-                out[(r["member_code"], r["container_code"])].append(
+                out[((r.get("member_code") or "").strip(), (r.get("container_code") or "").strip())].append(
                     (int(r["start_year"]), int(r["end_year"])))
             except (KeyError, TypeError, ValueError):
                 continue
@@ -237,7 +239,9 @@ def polity_spans() -> dict:
     with open(DB, encoding="utf-8") as fh:
         for r in csv.DictReader(fh):
             try:
-                out[r["polity_code"]] = (int(r["start_year"]), int(r["end_year"]))
+                code = (r.get("polity_code") or "").strip()
+                if code:
+                    out[code] = (int(r["start_year"]), int(r["end_year"]))
             except (KeyError, TypeError, ValueError):
                 continue
     return out
@@ -252,6 +256,7 @@ def main() -> int:
     # the whole point of this check -- reading it as exclusive would hide the very rows
     # it exists to find.
     claims = defaultdict(set)
+    inverted = []
     skipped = 0
     for r in rows:
         code = (r.get("polity_code") or "").strip()
@@ -264,6 +269,9 @@ def main() -> int:
         except (KeyError, TypeError, ValueError):
             continue
         area = (r.get("area_code") or "").strip()
+        if start > end:
+            inverted.append((area, code, start, end))
+            continue
         for year in range(start, end + 1):
             claims[(area, year)].add(code)
 
@@ -291,6 +299,10 @@ def main() -> int:
           f"polity's)")
 
     problems = list(handover)
+    for area, code, start, end in sorted(inverted):
+        problems.append(
+            f"inverted year range: area {area} -> {code} has year_start {start} > year_end {end}"
+        )
     for key in sorted(over - BASELINE_YEAR_END_PAST_COVERAGE):
         problems.append(
             f"NEW year_end past coverage: area {key[0]} -> {key[1]} declares a reporting year the "

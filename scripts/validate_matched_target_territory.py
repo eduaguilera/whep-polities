@@ -93,8 +93,8 @@ def _in_ci() -> bool:
 
 
 def main() -> int:
-    # Both files are COMMITTED: their absence is a broken checkout, never a reason to pass.
-    for path in (LEDGER, GPKG):
+    # All three files are COMMITTED: their absence is a broken checkout, never a reason to pass.
+    for path in (LEDGER, POLDB, GPKG):
         if not os.path.exists(path):
             print(f"FAIL: {os.path.relpath(path, REPO)} absent -- it is committed, so this "
                   f"checkout is broken; the gate cannot run and must not pass")
@@ -134,8 +134,11 @@ def main() -> int:
                 skips["coverage_json does not parse"].append(r["unit_id"])
                 continue
             segs = parsed.get("segments", []) if isinstance(parsed, dict) else parsed
-            page = (r.get("page_polity_code") or r.get("matched_polity_code") or "").strip()
-            if pol.get(page, {}).get("polity_type") != "subnational":
+            if not isinstance(segs, list):
+                skips["coverage_json does not parse"].append(r["unit_id"])
+                continue
+            page = (r.get("page_polity_code") or "").strip() or (r.get("matched_polity_code") or "").strip()
+            if (pol.get(page, {}).get("polity_type") or "").strip() != "subnational":
                 scope["page polity not subnational"] += 1
                 continue
             mine = area.get(page)
@@ -143,6 +146,9 @@ def main() -> int:
                 skips["page polity has no polygon"].append(f"{r['unit_id']} ({page})")
                 continue
             for s in segs:
+                if not isinstance(s, dict):
+                    skips["coverage_json does not parse"].append(r["unit_id"])
+                    continue
                 disp = s.get("disposition")
                 if disp not in DISPOSITIONS:
                     continue

@@ -110,6 +110,31 @@ def read_rows(rel: str) -> list:
         return list(csv.DictReader(fh))
 
 
+def _strip_comments(text: str) -> str:
+    """Strip `#` comments outside single/double-quoted strings so commented-out guards cannot pass."""
+    out = []
+    for line in text.splitlines():
+        quote = None
+        escaped = False
+        cut = len(line)
+        for idx, ch in enumerate(line):
+            if escaped:
+                escaped = False
+                continue
+            if quote is not None:
+                if ch == "\\":
+                    escaped = True
+                elif ch == quote:
+                    quote = None
+            elif ch in ("'", '"'):
+                quote = ch
+            elif ch == "#":
+                cut = idx
+                break
+        out.append(line[:cut])
+    return "\n".join(out)
+
+
 def main() -> int:
     problems = []
 
@@ -117,10 +142,17 @@ def main() -> int:
     if not polities:
         print("FAIL: data/final/polities_database.csv is missing or empty")
         return 1
-    present = {r["polity_code"] for r in polities if r.get("polity_code")}
-    live = {r["polity_code"] for r in polities
-            if r.get("polity_code")
-            and (r.get("wiki_status") or "").strip() not in DEAD_STATUS}
+    present = {
+        (r.get("polity_code") or "").strip()
+        for r in polities
+        if (r.get("polity_code") or "").strip()
+    }
+    live = {
+        (r.get("polity_code") or "").strip()
+        for r in polities
+        if (r.get("polity_code") or "").strip()
+        and (r.get("wiki_status") or "").strip() not in DEAD_STATUS
+    }
     print(f"polities: {len(present):,} present, {len(live):,} live "
           f"({len(present) - len(live)} retired/superseded)")
 
@@ -135,14 +167,20 @@ def main() -> int:
             problems.append(f"{rel}: no {column!r} column (renamed?); nothing was checked")
             continue
         codes = [(r.get(column) or "").strip() for r in rows]
-        codes = [c for c in codes if c]
-        checked += len(codes)
+        blanks = sum(1 for c in codes if not c)
+        non_blank = [c for c in codes if c]
+        checked += len(non_blank)
         bad = {}
-        for code in codes:
+        for code in non_blank:
             if code not in live:
                 bad.setdefault(code, [0, "absent" if code not in present
                                          else "retired/superseded"])[0] += 1
-        print(f"  {rel}: {len(codes):,} code reference(s), {len(bad)} unroutable")
+        print(f"  {rel}: {len(non_blank):,} code reference(s), {len(bad)} unroutable, "
+              f"{blanks} blank")
+        if blanks:
+            problems.append(
+                f"{rel}: {blanks} row(s) have a blank {column!r} -- unroutable crosswalk row"
+            )
         for code, (n, why) in sorted(bad.items(), key=lambda t: (-t[1][0], t[0])):
             problems.append(
                 f"{rel}: {n} row(s) target {code}, which is {why}. Consumers resolve this "
@@ -156,7 +194,8 @@ def main() -> int:
         if not os.path.exists(path):
             problems.append(f"{rel}: missing -- a guarded writer disappeared")
             continue
-        text = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as fh:
+            text = _strip_comments(fh.read())
         gpos, wpos = text.find(token), text.find(write_token)
         if wpos < 0:
             problems.append(
@@ -178,7 +217,11 @@ def main() -> int:
 
     for rel, token in GUARD_DECLARATIONS:
         path = os.path.join(REPO, rel)
-        text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                text = _strip_comments(fh.read())
+        else:
+            text = ""
         if token not in text:
             problems.append(
                 f"{rel}: no longer declares {token!r} -- every call above is a name error, "

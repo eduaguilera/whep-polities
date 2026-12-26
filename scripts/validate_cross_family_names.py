@@ -38,6 +38,7 @@ import csv
 import os
 import re
 import sys
+import unicodedata
 from collections import defaultdict
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -74,12 +75,12 @@ BASELINE = frozenset({
 
 
 def normalise(name: str) -> str:
-    """Lowercase, drop parenthesised and bracketed qualifiers, squash punctuation.
+    """Fold Unicode accents, lowercase, drop parenthesised/bracketed qualifiers, squash punctuation.
 
     The qualifiers are what hide these: "Tanzania (1922-1964)" and "Tanzania (1961-1964)" are
     obviously the same name to a reader and obviously different strings to a computer.
     """
-    out = name.lower()
+    out = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
     out = re.sub(r"\s*\([^)]*\)", "", out)
     out = re.sub(r"\s*\[[^\]]*\]", "", out)
     return re.sub(r"[^a-z0-9]+", " ", out).strip()
@@ -108,17 +109,20 @@ def faostat_mapped() -> set:
 def main() -> int:
     by_name = defaultdict(list)
     live = 0
-    for r in csv.DictReader(open(POLITIES, encoding="utf-8")):
-        if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
-            continue
-        live += 1
-        code = r["polity_code"]
-        try:
-            y0 = int(code.rsplit("-", 2)[1])
-            y1 = int(code.rsplit("-", 1)[1])
-        except (IndexError, ValueError):
-            continue
-        by_name[normalise(r["polity_name"])].append((y0, y1, code))
+    with open(POLITIES, encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
+                continue
+            live += 1
+            code = (r.get("polity_code") or "").strip()
+            try:
+                y0 = int(code.rsplit("-", 2)[1])
+                y1 = int(code.rsplit("-", 1)[1])
+            except (IndexError, ValueError):
+                continue
+            key = normalise(r.get("polity_name") or "")
+            if key:
+                by_name[key].append((y0, y1, code))
 
     observed = set()
     for items in by_name.values():

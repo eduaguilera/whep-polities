@@ -76,19 +76,25 @@ SHARED = {
 
 def routed_segments(path):
     """{polity: [(unit, start, end)]} from the ledger's coverage segments that land data."""
+    csv.field_size_limit(sys.maxsize)
     out = collections.defaultdict(list)
     with open(path, newline="", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
             raw = (row.get("coverage_json") or "").strip()
             if not raw:
                 continue
-            own = row.get("matched_polity_code") or row.get("page_polity_code") or ""
-            for seg in json.loads(raw):
-                if seg.get("disposition") not in LANDS:
+            parsed = json.loads(raw)
+            segs = parsed.get("segments", []) if isinstance(parsed, dict) else parsed
+            if not isinstance(segs, list):
+                raise ValueError(f"coverage_json for {row.get('unit_id')!r} is not a list or segments dict")
+            own = (row.get("matched_polity_code") or "").strip() or (row.get("page_polity_code") or "").strip()
+            unit_id = (row.get("unit_id") or "").strip()
+            for seg in segs:
+                if not isinstance(seg, dict) or seg.get("disposition") not in LANDS:
                     continue
-                code = seg.get("polity_code") or own
+                code = (seg.get("polity_code") or "").strip() or own
                 if code:
-                    out[code].append((row["unit_id"], int(seg["start_year"]), int(seg["end_year"])))
+                    out[code].append((unit_id, int(seg["start_year"]), int(seg["end_year"])))
     return out
 
 
@@ -98,9 +104,10 @@ def shared_pairs(segs):
     for code, ss in segs.items():
         for i, (ua, a0, a1) in enumerate(ss):
             for ub, b0, b1 in ss[i + 1:]:
-                if ua != ub and a0 <= b1 and b0 <= a1:
+                lo, hi = max(a0, b0), min(a1, b1)
+                if ua != ub and lo <= hi:
                     u, v = sorted((ua, ub))
-                    pairs[(code, u, v)].append((max(a0, b0), min(a1, b1)))
+                    pairs[(code, u, v)].append((lo, hi))
     return pairs
 
 

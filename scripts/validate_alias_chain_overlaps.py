@@ -98,7 +98,7 @@ def main() -> int:
             # same years is validate_aliases.py's check 8, which compares every pair.
             scope = (row.get("indicator") or "").strip()
             chains[f"{label.lower()}||{source}" + (f"||{scope}" if scope else "")].append(
-                (lo, hi, row.get("polity_code", ""))
+                (lo, hi, (row.get("polity_code") or "").strip())
             )
 
     overlapping = {}
@@ -108,9 +108,18 @@ def main() -> int:
             continue
         multi += 1
         rows.sort()
-        for (s1, e1, p1), (s2, _e2, p2) in zip(rows, rows[1:]):
-            if s2 <= e1 and p1 != p2:
-                overlapping[key] = f"{s1}-{e1} and {s2}- both cover {s2}"
+        found = False
+        for i, (s1, e1, p1) in enumerate(rows):
+            if s1 > e1:
+                continue
+            for s2, e2, p2 in rows[i + 1 :]:
+                if s2 > e1:
+                    break
+                if s2 <= e2 and p1 != p2:
+                    overlapping[key] = f"{s1}-{e1} and {s2}- both cover {s2}"
+                    found = True
+                    break
+            if found:
                 break
 
     print(f"(label, source) chains with more than one alias: {multi}")

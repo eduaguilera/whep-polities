@@ -55,6 +55,7 @@ import csv
 import os
 import re
 import sys
+import unicodedata
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALIASES = os.path.join(
@@ -75,7 +76,8 @@ CODE_RE = re.compile(r"^[A-Za-z0-9]+(-[A-Za-z0-9]+)*-[0-9]{4}-[0-9]{4}$")
 SOURCE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 YEAR_RE = re.compile(r"^[0-9]{4}$")
 
-polities = list(csv.DictReader(open(POLITIES, encoding="utf-8")))
+with open(POLITIES, encoding="utf-8") as _fh:
+    polities = list(csv.DictReader(_fh))
 live = {r["polity_code"] for r in polities if r["wiki_status"] not in DEAD_STATUS}
 dead = {r["polity_code"] for r in polities if r["wiki_status"] in DEAD_STATUS}
 
@@ -121,17 +123,32 @@ PANEL_SLUG_PREFIXES = ("whep-lab-",)
 # is merged.
 BASELINE_SCOPED_ROWS = 40
 
-rows = list(csv.DictReader(open(ALIASES, encoding="utf-8")))
+with open(ALIASES, encoding="utf-8") as _fh:
+    rows = list(csv.DictReader(_fh))
 problems: list[str] = []
 
 for i, r in enumerate(rows, start=2):  # +2: header is line 1
-    label = r.get("source_label", "")
+    label = r.get("source_label") or ""
     target = (r.get("polity_code") or "").strip()
     conf = (r.get("confidence") or "").strip()
     y0 = (r.get("year_start") or "").strip()
     y1 = (r.get("year_end") or "").strip()
 
     where = f"line {i}, {label!r}"
+
+    if None in r:
+        problems.append(
+            f"{where}: row has extra column(s) {r[None]!r} — an unquoted comma "
+            f"has shifted fields"
+        )
+    if any(v is None for k, v in r.items() if k is not None):
+        problems.append(
+            f"{where}: row has fewer columns than the header — truncated CSV row"
+        )
+    if not label.strip():
+        problems.append(
+            f"{where}: empty source_label — the alias can never match any row"
+        )
 
     if not target:
         problems.append(
@@ -306,9 +323,20 @@ def _span(r):
     return (int(y0) if YEAR_RE.match(y0) else -10**6, int(y1) if YEAR_RE.match(y1) else 10**6)
 
 
+def _label_key(s: str) -> str:
+    """Mirror matchlib.label_key (WP-P5): fold accents/case/article, keep qualifiers."""
+    s = (s or "").strip().lower()
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
+    s = re.sub(r"^the\s+", "", s)
+    s = re.sub(r"[^a-z0-9 ]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
 by_label: dict = {}
 for i, r in enumerate(rows, start=2):
-    by_label.setdefault((r.get("source_label") or "").strip().lower(), []).append((i, r))
+    k = _label_key(r.get("source_label") or "")
+    if k:
+        by_label.setdefault(k, []).append((i, r))
 for label, group in by_label.items():
     if not any(_scope(r) for _, r in group):
         continue

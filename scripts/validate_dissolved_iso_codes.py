@@ -116,7 +116,8 @@ def main() -> int:
         rows = {r["polity_code"]: r for r in csv.DictReader(fh)}
 
     def iso(code: str) -> str:
-        return (rows[code].get("iso3_code") or "").strip()
+        v = (rows[code].get("iso3_code") or "").strip()
+        return "" if v.upper() in ("", "NA") else v
 
     def alive(code: str) -> bool:
         r = rows[code]
@@ -130,8 +131,8 @@ def main() -> int:
     problems: list[str] = []
     carriers: dict[str, list[str]] = {}
     for code, r in rows.items():
-        v = (r.get("iso3_code") or "").strip()
-        if v:
+        v = (r.get("iso3_code") or "").strip().upper()
+        if v and v != "NA":
             carriers.setdefault(v, []).append(code)
 
     print(f"ISO 3166-3 entities modelled here: {len(ENTITIES)}")

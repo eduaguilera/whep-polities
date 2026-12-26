@@ -68,7 +68,7 @@ import csv
 import os
 import sys
 
-from _common import load_baseline
+from _common import DEAD_STATUS, load_baseline
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALIAS = os.path.join(REPO, "data/final/label_alias_map.csv")
@@ -86,20 +86,31 @@ def main() -> int:
     ap.add_argument("--list", action="store_true", help="print every offender, not just new ones")
     args = ap.parse_args()
 
+    for path in (DB, ALIAS):
+        if not os.path.exists(path):
+            print(f"FAIL: {path} missing")
+            return 1
+
     with open(DB, encoding="utf-8") as fh:
-        db = {r["polity_code"]: r for r in csv.DictReader(fh)}
+        db = {(r.get("polity_code") or "").strip(): r for r in csv.DictReader(fh)}
     with open(ALIAS, encoding="utf-8") as fh:
         aliases = list(csv.DictReader(fh))
 
     observed = {}
     rows_at_risk = 0
-    unknown_target = 0
+    unknown_targets = []
+    dead_targets = []
     open_ended = 0
     for r in aliases:
         code = (r.get("polity_code") or "").strip()
+        label = (r.get("source_label") or "").strip()
+        source = (r.get("source") or "").strip()
         target = db.get(code)
         if target is None:
-            unknown_target += 1
+            unknown_targets.append((label, source, code))
+            continue
+        if (target.get("wiki_status") or "").strip() in DEAD_STATUS:
+            dead_targets.append((label, source, code, (target.get("wiki_status") or "").strip()))
             continue
         try:
             year_end = int(r["year_end"])
@@ -119,21 +130,25 @@ def main() -> int:
             # a bare `polity_end >= CEILING` would leave open.
             open_ended += 1
             continue
-        key = ((r.get("source_label") or ""), (r.get("source") or ""), code)
+        key = (label, source, code)
         try:
             n = int(r.get("observed_rows") or 0)
         except ValueError:
             n = 0
         if key not in observed:
             rows_at_risk += n
-        observed[key] = (year_end, polity_end, n)
+            observed[key] = (year_end, polity_end, n)
+        else:
+            prev_ye, prev_pe, prev_n = observed[key]
+            observed[key] = (max(prev_ye, year_end), prev_pe, max(prev_n, n))
 
     baseline = {
         tuple(parts)
         for line in load_baseline(BASELINE)
         if len(parts := line.split("\t")) == 3
     }
-    print(f"{len(aliases)} alias rows, {unknown_target} pointing at no known polity")
+    print(f"{len(aliases)} alias rows, {len(unknown_targets)} pointing at no known polity, "
+          f"{len(dead_targets)} pointing at dead polities")
     print(f"claiming a year past their polity's coverage: {len(observed)}")
     print(f"observed rows on those aliases: {rows_at_risk:,}")
     print(
@@ -146,6 +161,14 @@ def main() -> int:
             print(f'   rows={n:>6}  "{key[0][:34]:34}" [{key[1][:12]:12}] to {ye} -> {key[2]} (covers to {pe - 1})')
 
     problems = []
+    for label, source, code in sorted(set(unknown_targets)):
+        problems.append(
+            f'UNKNOWN TARGET: "{label}" [{source}] -> {code or "(blank)"} is not in polities_database.csv'
+        )
+    for label, source, code, status in sorted(set(dead_targets)):
+        problems.append(
+            f'DEAD TARGET: "{label}" [{source}] -> {code} has wiki_status={status!r}'
+        )
     for key in sorted(set(observed) - baseline):
         ye, pe, n = observed[key]
         problems.append(

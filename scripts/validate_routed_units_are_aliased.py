@@ -49,7 +49,11 @@ import collections
 import csv
 import json
 import os
+import re
 import sys
+import unicodedata
+
+from _common import DEAD_STATUS
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join(REPO, "pipelines/agent-harness/state/routing_verdicts.csv")
@@ -85,6 +89,15 @@ def extra_page_codes(raw: str) -> list[str]:
     return []
 
 
+def _label_key(s: str) -> str:
+    """Mirror matchlib.label_key (WP-P5): fold accents/case/article, keep qualifiers."""
+    s = (s or "").strip().lower()
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
+    s = re.sub(r"^the\s+", "", s)
+    s = re.sub(r"[^a-z0-9 ]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def main() -> int:
     if not os.path.exists(LEDGER):
         print(f"SKIP: {os.path.relpath(LEDGER, REPO)} absent")
@@ -95,18 +108,31 @@ def main() -> int:
     spans = {}
     with open(POLDB, encoding="utf-8") as fh:
         for r in csv.DictReader(fh):
+            if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
+                continue
+            code = (r.get("polity_code") or "").strip()
+            if not code:
+                continue
             try:
-                spans[r["polity_code"]] = (int(r["start_year"]), int(r["end_year"]))
-            except (TypeError, ValueError):
+                spans[code] = (int(r["start_year"]), int(r["end_year"]))
+            except (KeyError, TypeError, ValueError):
                 continue
 
     rules = collections.defaultdict(list)
     with open(ALIASES, encoding="utf-8") as fh:
         for r in csv.DictReader(fh):
-            try:
-                rules[r["source_label"]].append((int(r["year_start"]), int(r["year_end"])))
-            except (TypeError, ValueError):
+            key = _label_key(r.get("source_label") or "")
+            target = (r.get("polity_code") or "").strip()
+            if not key or not target:
                 continue
+            y0 = (r.get("year_start") or "").strip()
+            y1 = (r.get("year_end") or "").strip()
+            try:
+                lo = int(y0) if y0 else -10**6
+                hi = int(y1) if y1 else 10**6
+            except ValueError:
+                continue
+            rules[key].append((lo, hi, target))
 
     problems = []
     checked = 0
@@ -120,12 +146,14 @@ def main() -> int:
             except json.JSONDecodeError:
                 continue
             segs = parsed.get("segments", []) if isinstance(parsed, dict) else parsed
-            need = [s for s in segs if s.get("disposition") in ROUTED]
+            if not isinstance(segs, list):
+                continue
+            need = [s for s in segs if isinstance(s, dict) and s.get("disposition") in ROUTED]
             if not need:
                 continue
 
-            codes = [(r.get("page_polity_code") or r.get("matched_polity_code") or "").strip()]
-            codes += extra_page_codes(r.get("extra_pages") or "")
+            primary = (r.get("page_polity_code") or "").strip() or (r.get("matched_polity_code") or "").strip()
+            codes = [primary] + extra_page_codes(r.get("extra_pages") or "")
             codes = [c for c in codes if c in spans]
             if not codes:
                 continue
@@ -141,7 +169,10 @@ def main() -> int:
             # they use: `admin_unit_id` ('PRT-PTBG', 'ARG-CHACO') or `admin_name_clean`
             # ('PT_BG', 'Chaco'). Checking one form alone reports false gaps -- measuring only
             # the juan slug once called Queensland unrouted when whep-lab-australia had it.
-            mine = rules.get(r["unit_id"], []) + rules.get(r.get("admin_name") or "", [])
+            uid_key = _label_key(r.get("unit_id") or "")
+            name_key = _label_key(r.get("admin_name") or "")
+            mine = (rules.get(uid_key, []) if uid_key else []) + (rules.get(name_key, []) if name_key else [])
+            code_set = set(codes)
 
             missing = []
             for s in need:
@@ -152,7 +183,7 @@ def main() -> int:
                 for year in range(lo, hi + 1):
                     if year not in alive:
                         continue        # outside every target's span: not this gate's defect
-                    if not any(a <= year <= b for a, b in mine):
+                    if not any(a <= year <= b and pc in code_set for a, b, pc in mine):
                         missing.append(year)
             if missing:
                 problems.append((r["country"], r["unit_id"], r.get("admin_name") or "",

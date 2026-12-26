@@ -67,6 +67,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import os
 from collections import defaultdict
 
@@ -83,9 +84,12 @@ REPORTING_ERA_FIRST_YEAR = 1961
 
 def _int(value: str, default: int | None = None) -> int | None:
     try:
-        return int(float((value or "").strip()))
+        val = float((value or "").strip())
     except (TypeError, ValueError):
         return default
+    if not math.isfinite(val) or not val.is_integer():
+        return default
+    return int(val)
 
 
 def main() -> int:
@@ -97,7 +101,7 @@ def main() -> int:
     with open(MAP, encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     with open(DB, encoding="utf-8") as fh:
-        spans = {r["polity_code"]: r for r in csv.DictReader(fh)}
+        spans = {(r.get("polity_code") or "").strip(): r for r in csv.DictReader(fh)}
 
     by_area = defaultdict(list)
     for r in rows:
