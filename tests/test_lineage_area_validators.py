@@ -1646,6 +1646,88 @@ def test_schema_contract_gpkg_reordered_columns_reports_reordered(
     assert "REORDERED" in out
 
 
+def test_schema_contract_iso3_successor_map_renamed_column_fails_791(
+    tmp_path, monkeypatch, capsys
+):
+    mod = _setup_schema_fixture(tmp_path, monkeypatch, with_gpkg=True)
+    path = tmp_path / "data/final/iso3_successor_map.csv"
+    _write_csv(
+        path,
+        ["modern_iso3", "year", "polity_code", "polity_iso3", "polity_name", "depth"],
+        [],
+    )
+    rc = mod.main()
+    out = capsys.readouterr().out
+    assert rc == 1
+    assert "data/final/iso3_successor_map.csv" in out
+    assert "hop_depth" in out
+    assert "depth" in out
+
+    _write_csv(
+        path,
+        ["modern_iso3", "year", "polity_code", "polity_iso3", "polity_name", "hop_depth"],
+        [],
+    )
+    assert mod.main() == 0
+
+
+def test_schema_contract_iso3_successor_map_reordered_columns_fails_791(
+    tmp_path, monkeypatch, capsys
+):
+    mod = _setup_schema_fixture(tmp_path, monkeypatch, with_gpkg=True)
+    _write_csv(
+        tmp_path / "data/final/iso3_successor_map.csv",
+        ["year", "modern_iso3", "polity_code", "polity_iso3", "polity_name", "hop_depth"],
+        [],
+    )
+    rc = mod.main()
+    out = capsys.readouterr().out
+    assert rc == 1
+    assert "data/final/iso3_successor_map.csv" in out
+    assert "REORDERED" in out
+
+
+def test_schema_contract_polity_containment_renamed_column_fails_791(
+    tmp_path, monkeypatch, capsys
+):
+    mod = _setup_schema_fixture(tmp_path, monkeypatch, with_gpkg=True)
+    path = tmp_path / "data/final/polity_containment.csv"
+    _write_csv(
+        path,
+        ["member_code", "parent_code", "start_year", "end_year", "basis"],
+        [],
+    )
+    rc = mod.main()
+    out = capsys.readouterr().out
+    assert rc == 1
+    assert "data/final/polity_containment.csv" in out
+    assert "container_code" in out
+    assert "parent_code" in out
+
+    _write_csv(
+        path,
+        ["member_code", "container_code", "start_year", "end_year", "basis"],
+        [],
+    )
+    assert mod.main() == 0
+
+
+def test_schema_contract_polity_containment_reordered_columns_fails_791(
+    tmp_path, monkeypatch, capsys
+):
+    mod = _setup_schema_fixture(tmp_path, monkeypatch, with_gpkg=True)
+    _write_csv(
+        tmp_path / "data/final/polity_containment.csv",
+        ["container_code", "member_code", "start_year", "end_year", "basis"],
+        [],
+    )
+    rc = mod.main()
+    out = capsys.readouterr().out
+    assert rc == 1
+    assert "data/final/polity_containment.csv" in out
+    assert "REORDERED" in out
+
+
 # ---------------------------------------------------------------------------
 # 15. validate_constants.py
 # ---------------------------------------------------------------------------

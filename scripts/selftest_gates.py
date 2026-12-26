@@ -1472,6 +1472,28 @@ def mutate_renamed_column(root, gpd, make_valid, affinity):
     return "observed_rows"
 
 
+def mutate_successor_map_renamed_column(root, gpd, make_valid, affinity):
+    """Rename `hop_depth` to `depth` in data/final/iso3_successor_map.csv."""
+    path = os.path.join(root, "data/final/iso3_successor_map.csv")
+    with open(path, encoding="utf-8", newline="") as fh:
+        header, sep, rest = fh.read().partition("\n")
+    assert "hop_depth" in header, "expected hop_depth in iso3_successor_map.csv header"
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(header.replace("hop_depth", "depth", 1) + sep + rest)
+    return "renamed hop_depth to depth in data/final/iso3_successor_map.csv"
+
+
+def mutate_containment_renamed_column(root, gpd, make_valid, affinity):
+    """Rename `container_code` to `parent_code` in data/final/polity_containment.csv."""
+    path = os.path.join(root, "data/final/polity_containment.csv")
+    with open(path, encoding="utf-8", newline="") as fh:
+        header, sep, rest = fh.read().partition("\n")
+    assert "container_code" in header, "expected container_code in polity_containment.csv header"
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(header.replace("container_code", "parent_code", 1) + sep + rest)
+    return "renamed container_code to parent_code in data/final/polity_containment.csv"
+
+
 def mutate_unrenamed_layer_b_column(root, gpd, make_valid, affinity):
     """Drop the layer-B rename from the R reader, leaving `polity_code` as the parquet spells it.
 
@@ -4643,6 +4665,18 @@ CASES = (
         "beside its own reporting union (#740 / WP-P3), which the old polity_composition.csv "
         "exemption silently passed while leaving non-registered pairs like ITA-21/ITA-PVA caught",
     ),
+    (
+        "validate_schema_contract.py",
+        mutate_successor_map_renamed_column,
+        "data/final/iso3_successor_map.csv: columns changed",
+        "a renamed column in data/final/iso3_successor_map.csv, part of the WP-P1 consumer contract (#791)",
+    ),
+    (
+        "validate_schema_contract.py",
+        mutate_containment_renamed_column,
+        "data/final/polity_containment.csv: columns changed",
+        "a renamed column in data/final/polity_containment.csv, part of the WP-P1 consumer contract (#791)",
+    ),
 )
 
 # Gates that need an argument to run in check mode rather than write mode. Verified, not
@@ -4811,6 +4845,8 @@ WRITABLE = {
     "validate_schema_contract.py": (
         "label_alias_map.csv",
         "faostat_area_polity_map.csv",
+        "iso3_successor_map.csv",
+        "polity_containment.csv",
         "polities_manifest.json",
         "pipelines/polity-autoimprove/state/applied_aliases.csv",
         "pipelines/faostat-era-matching/state/faostat_aliases.csv",

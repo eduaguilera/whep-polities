@@ -108,6 +108,13 @@ CSV_CONTRACT = {
         "area_code", "year_start", "year_end", "polity_code", "source_label",
         "iso3", "match_route", "confidence", "rows_observed",
     ],
+    "data/final/iso3_successor_map.csv": [
+        "modern_iso3", "year", "polity_code", "polity_iso3", "polity_name",
+        "hop_depth",
+    ],
+    "data/final/polity_containment.csv": [
+        "member_code", "container_code", "start_year", "end_year", "basis",
+    ],
     # Added with the table itself (issue 103). `row_order` is load-bearing and easy to
     # mistake for decoration: the defect the binding gate detects is that find_feature
     # returns the FIRST match, so reproducing its choice needs the source's own ordering.
