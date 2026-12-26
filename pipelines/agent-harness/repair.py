@@ -28,10 +28,12 @@ out the page. Length or line count is never a tiebreak: a longer page is not a b
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import re
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -108,7 +110,7 @@ def classify(gate: str, line: str) -> Failure:
             return Failure(gate, line.strip(), hit[0], hit[1])
         # Arms learned by reading the gate's source are as good as the ones written in above.
         learned = learned_arms().get(f"{gate}|{m.group(1)}")
-        if learned:
+        if isinstance(learned, list) and len(learned) >= 2:
             return Failure(gate, line.strip(), learned[0], learned[1])
     for kind, pattern, operation in CLASSIFIERS:
         if re.search(pattern, line, re.IGNORECASE):
@@ -137,17 +139,32 @@ A FAILURE LINE FROM THAT ARM (one example; classify the ARM, not this row)
 
 def learned_arms() -> dict[str, list]:
     if LEARNED_ARMS.exists():
-        return json.loads(LEARNED_ARMS.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(LEARNED_ARMS.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except (OSError, json.JSONDecodeError):
+            return {}
     return {}
 
 
 def learn_arm(gate: str, arm: str, kind: str, operation: str, reasoning: str) -> None:
-    all_a = learned_arms()
-    all_a[f"{gate}|{arm}"] = [kind, operation, reasoning]
     LEARNED_ARMS.parent.mkdir(parents=True, exist_ok=True)
-    tmp = LEARNED_ARMS.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(all_a, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(tmp, LEARNED_ARMS)
+    lock = LEARNED_ARMS.with_suffix(".lock")
+    with open(lock, "w", encoding="utf-8") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            all_a = learned_arms()
+            all_a[f"{gate}|{arm}"] = [kind, operation, reasoning]
+            tmp = LEARNED_ARMS.with_suffix(f".{os.getpid()}.json.tmp")
+            try:
+                tmp.write_text(json.dumps(all_a, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                os.replace(tmp, LEARNED_ARMS)
+            except BaseException:
+                tmp.unlink(missing_ok=True)
+                raise
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
 
 
 def classify_unknown_arms(fails: list["Failure"], runner) -> list["Failure"]:
@@ -158,6 +175,7 @@ def classify_unknown_arms(fails: list["Failure"], runner) -> list["Failure"]:
     """
     banked = learned_arms()
     out: list[Failure] = []
+    limited = False
     for f in fails:
         m = ARM_RE.match(f.line)
         if f.kind != "UNKNOWN" or not m:
@@ -165,10 +183,16 @@ def classify_unknown_arms(fails: list["Failure"], runner) -> list["Failure"]:
             continue
         arm, key = m.group(1), f"{f.gate}|{m.group(1)}"
         if key not in banked:
-            res = runner.call(f"class-{f.gate.replace('.py', '')}-{arm}",
-                              CLASS_PROMPT.format(gate=f"scripts/{f.gate}", arm=arm, line=f.line),
+            if limited:
+                out.append(f)
+                continue
+            gate_path = f.gate if "/" in f.gate else f"scripts/{f.gate}"
+            res = runner.call(f"class-{Path(f.gate).stem}-{arm}",
+                              CLASS_PROMPT.format(gate=gate_path, arm=arm, line=f.line),
                               CLASS_SCHEMA)
             if not res.ok:
+                if res.error and "usage limit" in res.error:
+                    limited = True
                 out.append(f)
                 continue
             r = res.result
@@ -179,8 +203,11 @@ def classify_unknown_arms(fails: list["Failure"], runner) -> list["Failure"]:
             learn_arm(f.gate, arm, r["kind"], r["operation"], r["reasoning"])
             banked = learned_arms()
             print(f"      learned {f.gate} arm {arm} = {r['kind']}: {r['operation'][:70]}")
-        kind, operation, _ = banked[key]
-        out.append(Failure(f.gate, f.line, kind, operation))
+        entry = banked.get(key)
+        if not isinstance(entry, list) or len(entry) < 2:
+            out.append(f)
+            continue
+        out.append(Failure(f.gate, f.line, entry[0], entry[1]))
     return out
 
 
@@ -215,6 +242,13 @@ def is_arithmetic_only(fails: list["Failure"]) -> bool:
     return bool(fails) and all(f.kind in ("ARITHMETIC", "MECHANICAL") for f in fails)
 
 
+def _code_in_line(code: str, line: str) -> bool:
+    """True when `code` appears as a whole polity-code token inside `line`."""
+    if not code:
+        return False
+    return bool(re.search(rf"(?<![A-Za-z0-9_-]){re.escape(code)}(?![A-Za-z0-9_-])", line))
+
+
 def run_gates_detail(codes: tuple[str, ...] = ()) -> tuple[list[Failure], list[str]]:
     """Run the page gates; return (failures naming `codes`, names of every gate that is red).
 
@@ -229,17 +263,17 @@ def run_gates_detail(codes: tuple[str, ...] = ()) -> tuple[list[Failure], list[s
     for gate in PAGE_GATES:
         if not (REPO / gate).exists():
             continue
-        r = subprocess.run(["python3", gate], cwd=str(REPO), capture_output=True, text=True,
+        r = subprocess.run([sys.executable, gate], cwd=str(REPO), capture_output=True, text=True,
                            timeout=600)
         if r.returncode == 0:
             continue
         red.append(Path(gate).name)
-        for line in (r.stdout + r.stderr).splitlines():
+        for line in r.stdout.splitlines() + r.stderr.splitlines():
             s = line.strip()
             if not s or s.startswith("PASS"):
                 continue
             # A failure is attributable when it names one of our codes, or when no codes were given.
-            if codes and not any(c in s for c in codes):
+            if codes and not any(_code_in_line(c, s) for c in codes):
                 continue
             # A CODE FILTER MUST NARROW, NEVER WIDEN. `... or codes` meant that when a page code
             # was given, EVERY non-PASS line mentioning it counted as a failure -- including
@@ -277,15 +311,21 @@ def mechanical_fixes(failures: list[Failure]) -> list[str]:
     done: list[str] = []
     ops = {f.operation for f in failures if f.kind == "MECHANICAL"}
     if "rebuild the site" in ops:
-        subprocess.run(["bash", "site/build_wiki.sh"], cwd=str(REPO),
-                       capture_output=True, text=True, timeout=900)
-        done.append("rebuilt site/")
+        r = subprocess.run(["bash", "site/build_wiki.sh"], cwd=str(REPO),
+                           capture_output=True, text=True, timeout=900)
+        if r.returncode == 0:
+            done.append("rebuilt site/")
     if "regenerate the derived table" in ops:
+        ok = True
         for script in ("scripts/write_polity_containment.py", "scripts/write_manifest.py",
                        "scripts/update_wiki_index.py"):
-            subprocess.run(["python3", script], cwd=str(REPO), capture_output=True,
-                           text=True, timeout=600)
-        done.append("regenerated derived tables")
+            r = subprocess.run([sys.executable, script], cwd=str(REPO), capture_output=True,
+                               text=True, timeout=600)
+            if r.returncode != 0:
+                ok = False
+                break
+        if ok:
+            done.append("regenerated derived tables")
     # The reciprocal chain edge is deliberately NOT automated: which neighbour gains the edge is a
     # claim about chronology, and the checklist keeps that a human/agent decision. Reported instead.
     return done

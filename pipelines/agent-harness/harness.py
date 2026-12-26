@@ -80,6 +80,23 @@ LEDGER_FIELDS = ("unit_id", "country", "admin_name", "verdict", "matched_polity_
                  "repair_gates_red", "coverage_json", "coverage_ok", "extra_pages")
 
 RESIDUAL_MARKERS = ("RESID", "OTHER", "NATIONAL", "UNKNOWN", "TOTAL", "REST")
+DEAD = ("retired", "superseded")
+CEILING = 2025
+
+
+def _in_span(y: int, start: int, end: int) -> bool:
+    """Whether inclusive data year `y` lies in `[start, end)`, or at `CEILING` for live polities."""
+    return start < end and (start <= y < end or (end >= CEILING and start <= y <= CEILING))
+
+
+def _year_runs(years: list[int]) -> list[tuple[int, int]]:
+    out: list[list[int]] = []
+    for y in sorted(set(years)):
+        if out and y == out[-1][1] + 1:
+            out[-1][1] = y
+        else:
+            out.append([y, y])
+    return [(a, b) for a, b in out]
 
 
 def nuts_basis() -> dict[str, str]:
@@ -168,11 +185,15 @@ def write_ledger(rows: dict[str, dict[str, str]]) -> None:
             # A distinct temp name per process: two runs sharing one .tmp would interleave writes
             # and os.replace whichever finished last, which is a torn file, not a merge.
             tmp = LEDGER.with_suffix(f".{os.getpid()}.tmp")
-            with open(tmp, "w", newline="\n", encoding="utf-8") as fh:
-                w = csv.DictWriter(fh, fieldnames=list(LEDGER_FIELDS), lineterminator="\n")
-                w.writeheader()
-                w.writerows(ordered)
-            os.replace(tmp, LEDGER)      # atomic: a killed run must not truncate the ledger
+            try:
+                with open(tmp, "w", newline="\n", encoding="utf-8") as fh:
+                    w = csv.DictWriter(fh, fieldnames=list(LEDGER_FIELDS), lineterminator="\n")
+                    w.writeheader()
+                    w.writerows(ordered)
+                os.replace(tmp, LEDGER)      # atomic: a killed run must not truncate the ledger
+            except BaseException:
+                tmp.unlink(missing_ok=True)
+                raise
             # UPDATE IN PLACE, NEVER REPLACE. `rows.clear(); rows.update(merged)` swapped in fresh
             # dict objects from disk and so invalidated every reference the caller was holding: each
             # stage iterates a `todo` list of those very dicts, mutates them, then writes -- and from
@@ -191,7 +212,7 @@ def write_ledger(rows: dict[str, dict[str, str]]) -> None:
 def polities() -> list[dict[str, str]]:
     with open(DB, newline="", encoding="utf-8") as fh:
         return [r for r in csv.DictReader(fh)
-                if r.get("wiki_status") not in ("retired", "superseded")]
+                if (r.get("wiki_status") or "").strip() not in DEAD]
 
 
 def gadm_names(iso: str) -> list[tuple[str, str]]:
@@ -245,12 +266,21 @@ def double_claim_objection(v: dict[str, Any], unit: dict[str, Any],
             theirs = json.loads(other.get("coverage_json") or "[]")
         except json.JSONDecodeError:
             continue
+        if isinstance(theirs, dict):
+            theirs = theirs.get("segments", [])
+        if not isinstance(theirs, list):
+            continue
         for a in mine:
             for b in theirs:
-                if b.get("disposition") != "matched" or b.get("polity_code") != a["polity_code"]:
+                if not isinstance(b, dict) or b.get("disposition") != "matched":
                     continue
-                lo = max(a["start_year"], b["start_year"])
-                hi = min(a["end_year"], b["end_year"])
+                if (b.get("polity_code") or "").strip() != (a.get("polity_code") or "").strip():
+                    continue
+                try:
+                    lo = max(int(a["start_year"]), int(b["start_year"]))
+                    hi = min(int(a["end_year"]), int(b["end_year"]))
+                except (KeyError, TypeError, ValueError):
+                    continue
                 if lo <= hi:
                     clashes.append(
                         f"{a['polity_code']} is claimed for {lo}-{hi} by BOTH this unit and "
@@ -346,8 +376,11 @@ def feature_area_km2(slug: str, feature_id: str) -> float | None:
     import yaml as _yaml
     if not slug or not feature_id or str(feature_id).lower() in ("null", "none"):
         return None
-    with (REPO / "scripts" / "sources.yaml").open(encoding="utf-8") as fh:
-        spec = ((_yaml.safe_load(fh) or {}).get("sources", {}) or {}).get(slug) or {}
+    try:
+        with (REPO / "scripts" / "sources.yaml").open(encoding="utf-8") as fh:
+            spec = ((_yaml.safe_load(fh) or {}).get("sources", {}) or {}).get(slug) or {}
+    except OSError:
+        return None
     rel, col = spec.get("file"), spec.get("id_column")
     if not rel or not col or not (REPO / rel).is_file():
         return None
@@ -387,8 +420,10 @@ def territory_size_objection(v: dict[str, Any], unit: dict[str, Any], areas: dic
       have been averaged with Italy's own national value by the consumer's mean().
     """
     cfg = {**SIZE_DEFAULTS, **(cfg or {})}
-    size = unit.get("size_km2")
-    own = areas.get(own_code) if own_code else None
+    raw_size = unit.get("size_km2")
+    size = float(raw_size) if raw_size is not None and float(raw_size) > 0 else None
+    raw_own = areas.get(own_code) if own_code else None
+    own = float(raw_own) if raw_own is not None and float(raw_own) > 0 else None
     ref = size or own
     if not ref:
         return None
@@ -431,12 +466,12 @@ def page_size_objection(page: dict[str, Any], unit: dict[str, Any] | None,
     file is on disk, else the page's `area_km2_measured`.
     """
     cfg = {**SIZE_DEFAULTS, **(cfg or {})}
-    if not unit or not unit.get("size_km2"):
+    if not unit or not unit.get("size_km2") or float(unit["size_km2"]) <= 0:
         return None
-    a = feature_km2 if feature_km2 else page.get("area_km2_measured")
-    if not a:
+    a = feature_km2 if feature_km2 is not None else page.get("area_km2_measured")
+    if a is None:
         return None
-    ratio = float(a) / unit["size_km2"]
+    ratio = float(a) / float(unit["size_km2"])
     tol = float(cfg["tolerance"])
     if 1 / tol <= ratio <= tol:
         return None
@@ -523,22 +558,23 @@ def predating_problems(v: dict[str, Any], unit: dict[str, Any], segs: list[dict[
                 if not p:
                     continue
                 p0, p1 = int(p["start_year"]), int(p["end_year"])
-                hit = [y for y in range(a, b + 1) if p0 <= y < p1]
+                hit = [y for y in range(a, b + 1) if _in_span(y, p0, p1)]
                 carried.update(hit)
                 if hit:
                     out.append(f"Segment {a}-{b} is `unroutable`, but {hit[0]}-{hit[-1]} lies "
                                f"inside {c} ({p0}-{p1}, end EXCLUSIVE), a polity this verdict "
                                f"already names. Those years belong to it.")
-            if own_start is not None and a < own_start and a not in carried:
-                hi = min(b, own_start - 1)
-                out.append(
-                    f"Segment {a}-{b} is `unroutable`, but {a}-{hi} only PREDATES {own_name} "
-                    f"(starts {own_start}). The source reports those years for this unit, so they "
-                    f"are `back_cast` to it -- the values are a reconstruction onto a boundary "
-                    f"that did not exist yet, and the polity's own span still starts in "
-                    f"{own_start}.{frame} Only if an earlier administration of the SAME territory "
-                    f"existed and has (or needs) its own polity are they `matched`/`proposed` "
-                    f"to that instead. `unroutable` abandons data the source filed here.")
+            if own_start is not None:
+                before = [y for y in range(a, b + 1) if y < own_start and y not in carried]
+                for r0, r1 in _year_runs(before):
+                    out.append(
+                        f"Segment {a}-{b} is `unroutable`, but {r0}-{r1} only PREDATES {own_name} "
+                        f"(starts {own_start}). The source reports those years for this unit, so they "
+                        f"are `back_cast` to it -- the values are a reconstruction onto a boundary "
+                        f"that did not exist yet, and the polity's own span still starts in "
+                        f"{own_start}.{frame} Only if an earlier administration of the SAME territory "
+                        f"existed and has (or needs) its own polity are they `matched`/`proposed` "
+                        f"to that instead. `unroutable` abandons data the source filed here.")
     return out
 
 
@@ -579,12 +615,14 @@ def coverage_objection(v: dict[str, Any], unit: dict[str, Any],
             else:
                 p = by_code[code]
                 p0, p1 = int(p["start_year"]), int(p["end_year"])
-                # end_year is EXCLUSIVE on a polity; the segment's end_year is an inclusive data year
-                if s["start_year"] < p0 or s["end_year"] >= p1:
+                # end_year is EXCLUSIVE on a polity (the live CEILING year aside); the segment's
+                # end_year is an inclusive data year.
+                if not _in_span(s["start_year"], p0, p1) or not _in_span(s["end_year"], p0, p1):
+                    last_ok = CEILING if p1 == CEILING else p1 - 1
                     problems.append(
                         f"Segment {s['start_year']}-{s['end_year']} is matched to {code}, whose own "
                         f"span is {p0}-{p1} (end_year EXCLUSIVE, so it carries data through "
-                        f"{p1 - 1}). Those years are not inside it.")
+                        f"{last_ok}). Those years are not inside it.")
 
     ordered = sorted(segs, key=lambda s: s["start_year"])
     if ordered[0]["start_year"] > u0:
@@ -606,10 +644,10 @@ def coverage_objection(v: dict[str, Any], unit: dict[str, Any],
     # 1870-1988 `unroutable` -- 118 years, about 90% of the country's 341,508 rows -- and recorded
     # coverage_ok=yes. `unroutable` is for years nothing could carry; a reporting unit that HAS data
     # for a year had a territory in that year, whatever the statistical classification was called.
-    unroutable = sum(s["end_year"] - s["start_year"] + 1
+    unroutable = sum(max(0, s["end_year"] - s["start_year"] + 1)
                      for s in segs if s.get("disposition") == "unroutable")
     total = u1 - u0 + 1
-    if unroutable and unroutable / total > 0.10:
+    if unroutable and total > 0 and unroutable / total > 0.10:
         problems.append(
             f"{unroutable} of this unit's {total} data years ({unroutable / total:.0%}) are marked "
             f"`unroutable`. The source reports values for those years, so the territory existed and "
@@ -704,7 +742,10 @@ def build_evidence(unit: dict[str, Any], pols: list[dict[str, str]], iso: str,
       f" national total in a subnational table, but not always; you decide)")
 
     n = norm(unit.get("official_name") or unit["admin_name"])
-    exact = [p for p in pols if norm(p["polity_name"]).startswith(n) or n in norm(p["polity_name"])]
+    exact = [p for p in pols
+             if n and (norm(p["polity_name"]) == n
+                       or (len(n) >= 4 and (norm(p["polity_name"]).startswith(n)
+                                            or n in norm(p["polity_name"]))))]
     a("")
     a(f"CANDIDATE POLITIES BY NAME ({len(exact)})")
     for p in exact[:12]:
@@ -737,8 +778,8 @@ def build_evidence(unit: dict[str, Any], pols: list[dict[str, str]], iso: str,
     # test and found USA.2_1 while stage 1 reported no boundary, and the agent flagged the
     # inconsistency. The floor stops short names matching inside unrelated ones.
     fnames = [f"{gid} {nm}" for gid, nm in feats
-              if norm(nm) == n or (len(n) >= 4 and n in norm(nm))
-              or (len(norm(nm)) >= 4 and norm(nm) in n)]
+              if n and (norm(nm) == n or (len(n) >= 4 and n in norm(nm))
+                        or (len(norm(nm)) >= 4 and norm(nm) in n))]
     a("")
     a(f"BOUNDARY FEATURES matching the name in gadm-4.1-adm1 ({len(fnames)})")
     for f in fnames[:5]:
@@ -814,9 +855,9 @@ def units_for_country(country: str) -> list[dict[str, Any]]:
         admin_name=("admin_name_clean", "first"), admin_level=("admin_level", "first"),
         y0=("year", "min"), y1=("year", "max"), rows=("year", "size"),
         indicators=("indicator", lambda s: ", ".join(sorted(set(s)))))
+    xw, bs = nuts_names(), nuts_basis()
     out = []
     for uid, r in g.sort_index().iterrows():
-        xw, bs = nuts_names(), nuts_basis()
         key = str(r["admin_name"]).replace("_", "")
         official = xw.get(key, "")
         prof = ""
@@ -847,15 +888,19 @@ def crosswalk_iso() -> dict[str, str]:
     out: dict[str, str] = {}
     fao = REPO / "data" / "final" / "faostat_area_polity_map.csv"
     if fao.exists():
-        for r in csv.DictReader(fao.open(encoding="utf-8")):
-            if r.get("iso3"):
-                out.setdefault(norm(r["source_label"]), r["iso3"])
+        with fao.open(newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                k = norm(r.get("source_label") or "")
+                if k and r.get("iso3"):
+                    out.setdefault(k, r["iso3"])
     alias = REPO / "data" / "final" / "label_alias_map.csv"
     if alias.exists():
-        for r in csv.DictReader(alias.open(encoding="utf-8")):
-            code = (r.get("polity_code") or "").split("-")[0]
-            if len(code) == 3:
-                out.setdefault(norm(r["source_label"]), code)
+        with alias.open(newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                k = norm(r.get("source_label") or "")
+                code = (r.get("polity_code") or "").split("-")[0]
+                if k and len(code) == 3:
+                    out.setdefault(k, code)
     return out
 
 
@@ -884,7 +929,8 @@ def resolve_iso(country: str, pols: list[dict[str, str]], runner) -> str:
     """Crosswalk first, then ask once and bank it. No hand-maintained alias table."""
     n = norm(country)
     cw = crosswalk_iso()
-    if n in cw:
+    all_isos = {p["iso3_code"] for p in pols if p.get("iso3_code")}
+    if n in cw and (not all_isos or cw[n] in all_isos):
         return cw[n]
     banked = json.loads(ISO_LEDGER.read_text(encoding="utf-8")) if ISO_LEDGER.exists() else {}
     if country in banked:
@@ -902,10 +948,22 @@ def resolve_iso(country: str, pols: list[dict[str, str]], runner) -> str:
         print(f"  {country!r} resolved to {r['iso3_code']}, which is not a national row — refusing")
         r = {**r, "iso3_code": None,
              "basis": r.get("basis", "") + " [HARNESS: refused, code absent from the table]"}
-    banked[country] = r
-    tmp = ISO_LEDGER.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(banked, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(tmp, ISO_LEDGER)
+    ISO_LEDGER.parent.mkdir(parents=True, exist_ok=True)
+    lock = ISO_LEDGER.with_suffix(".lock")
+    with open(lock, "w", encoding="utf-8") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            banked = json.loads(ISO_LEDGER.read_text(encoding="utf-8")) if ISO_LEDGER.exists() else {}
+            banked[country] = r
+            tmp = ISO_LEDGER.with_suffix(f".{os.getpid()}.json.tmp")
+            try:
+                tmp.write_text(json.dumps(banked, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                os.replace(tmp, ISO_LEDGER)
+            except BaseException:
+                tmp.unlink(missing_ok=True)
+                raise
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
     print(f"  resolved {country!r} -> {r.get('iso3_code')} ({r['confidence']}): {r['basis'][:80]}")
     return r.get("iso3_code") or ""
 
@@ -997,11 +1055,22 @@ def save_convention(country: str, conv: dict[str, Any]) -> None:
     # Written as a DECISION, not a cache. A prompt-fingerprint cache is invalidated by --refresh,
     # which would let the country's span silently change between runs and reintroduce exactly the
     # disagreement this stage removes. Re-deciding it now takes an explicit --refresh-convention.
-    all_c = load_conventions()
-    all_c[country] = conv
-    tmp = CONVENTION_LEDGER.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(all_c, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(tmp, CONVENTION_LEDGER)
+    CONVENTION_LEDGER.parent.mkdir(parents=True, exist_ok=True)
+    lock = CONVENTION_LEDGER.with_suffix(".lock")
+    with open(lock, "w", encoding="utf-8") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            all_c = load_conventions()
+            all_c[country] = conv
+            tmp = CONVENTION_LEDGER.with_suffix(f".{os.getpid()}.json.tmp")
+            try:
+                tmp.write_text(json.dumps(all_c, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                os.replace(tmp, CONVENTION_LEDGER)
+            except BaseException:
+                tmp.unlink(missing_ok=True)
+                raise
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
 
 
 def country_convention(A, runner, pols, iso, units) -> dict[str, Any] | None:
@@ -1128,14 +1197,16 @@ def polygon_evidence(unit: dict[str, Any], proposed: dict[str, Any], iso: str,
         a(f"  {src['slug']:24} present_locally={str(src['present']):5} "
           f"id_column={src['id_column'] or '-':12} {src['file'][:46]}")
     a("")
-    n = norm(unit["admin_name"])
-    matches = [f"{gid}  {nm}" for gid, nm in feats if norm(nm) == n or n in norm(nm) or norm(nm) in n]
+    n = norm(unit.get("official_name") or unit["admin_name"])
+    matches = [f"{gid}  {nm}" for gid, nm in feats
+               if n and (norm(nm) == n or (len(n) >= 4 and n in norm(nm))
+                         or (len(norm(nm)) >= 4 and norm(nm) in n))]
     a(f"gadm-4.1-adm1 FEATURES FOR {iso}: {len(feats)} total, {len(matches)} matching this name")
     for m in matches[:6]:
         a(f"  {m}")
     if feats and not matches:
         a(f"  no name match; nearest by prefix: "
-          f"{[nm for _, nm in feats if norm(nm)[:3] == n[:3]][:5] or 'none'}")
+          f"{[nm for _, nm in feats if n and len(n) >= 3 and norm(nm)[:3] == n[:3]][:5] or 'none'}")
     if not feats:
         a(f"  THIS COUNTRY IS ABSENT from the local gadm-4.1-adm1 file, which is a SUBSET of 81 "
           f"countries rather than the global layer. A registered-source route is therefore not "
@@ -1175,6 +1246,44 @@ EVIDENCE
 --------
 {evidence}
 """
+
+
+def _polygon_route_objection(r: dict[str, Any], slugs: set[str]) -> str | None:
+    cand = ((r.get("candidate_new_source") or {}).get("name") or "").strip()
+    if r["route"] == "registered_source_unfetched" and r.get("source_slug") not in slugs:
+        return (f"The route is `registered_source_unfetched`, which means the source IS "
+                f"registered — but source_slug {r.get('source_slug')!r} is not among the "
+                f"registered slugs: {', '.join(sorted(slugs))}. If the source is not "
+                f"registered at all, that is `new_source_needed`.")
+    if r["route"] == "new_source_needed" and cand in slugs:
+        return (f"The route is `new_source_needed`, but {cand!r} is ALREADY registered in "
+                f"scripts/sources.yaml, so it needs no new registration. That leaves a fork, "
+                f"and you must pick the right side of it:\n"
+                f"  (a) {cand!r} DOES cover this territory — then the route is "
+                f"`registered_source_feature` with source_slug {cand!r} and the feature "
+                f"named; if its file is not present locally or its licence is unchecked, say "
+                f"so and leave the geometry unattached.\n"
+                f"  (b) {cand!r} does NOT cover this country at all — then it is simply the "
+                f"wrong source and naming it was a mistake; propose one whose extent "
+                f"includes this territory, or answer `none_available`.\n"
+                f"sources.yaml records no extent for any source, so nothing here can decide "
+                f"this for you. A French region was proposed `mapspain-ign`, which is "
+                f"Spain-only, and switching its route would have attached another country's "
+                f"boundary — the exact defect validate_polygons exists to catch.")
+    if r["route"] == "registered_source_feature" and not (
+            r.get("feature_id") or "").strip():
+        return (f"The route is `registered_source_feature`, which asserts that one specific "
+                f"feature IS this territory's boundary — but no feature_id is given, so the "
+                f"claim cannot be checked. If the source's file is not present locally, that "
+                f"is `registered_source_unfetched`: name the slug and say what must be "
+                f"fetched. Twenty Spanish units took this route naming mapspain-ign with an "
+                f"empty feature_id, and "
+                f"data/geodata/mapspain-ign/provinces.gpkg does not exist here.")
+    if r["route"] == "registered_source_feature" and r.get("source_slug") not in slugs:
+        return (f"The route is `registered_source_feature` but source_slug "
+                f"{r.get('source_slug')!r} is not registered. Registered slugs are: "
+                f"{', '.join(sorted(slugs))}.")
+    return None
 
 
 def run_polygon_stage(A, runner, pols, iso, feats, ledger) -> None:
@@ -1219,41 +1328,7 @@ def run_polygon_stage(A, runner, pols, iso, feats, ledger) -> None:
         # stage 3 then wrote the route name into the page's polygon_source field. Whether a slug is
         # registered is a fact; which route is right is a judgement, so this is handed back.
         for retry in range(2):
-            obj = None
-            cand = ((r.get("candidate_new_source") or {}).get("name") or "").strip()
-            if r["route"] == "registered_source_unfetched" and r.get("source_slug") not in slugs:
-                obj = (f"The route is `registered_source_unfetched`, which means the source IS "
-                       f"registered — but source_slug {r.get('source_slug')!r} is not among the "
-                       f"registered slugs: {', '.join(sorted(slugs))}. If the source is not "
-                       f"registered at all, that is `new_source_needed`.")
-            if r["route"] == "new_source_needed" and cand in slugs:
-                obj = (f"The route is `new_source_needed`, but {cand!r} is ALREADY registered in "
-                       f"scripts/sources.yaml, so it needs no new registration. That leaves a fork, "
-                       f"and you must pick the right side of it:\n"
-                       f"  (a) {cand!r} DOES cover this territory — then the route is "
-                       f"`registered_source_feature` with source_slug {cand!r} and the feature "
-                       f"named; if its file is not present locally or its licence is unchecked, say "
-                       f"so and leave the geometry unattached.\n"
-                       f"  (b) {cand!r} does NOT cover this country at all — then it is simply the "
-                       f"wrong source and naming it was a mistake; propose one whose extent "
-                       f"includes this territory, or answer `none_available`.\n"
-                       f"sources.yaml records no extent for any source, so nothing here can decide "
-                       f"this for you. A French region was proposed `mapspain-ign`, which is "
-                       f"Spain-only, and switching its route would have attached another country's "
-                       f"boundary — the exact defect validate_polygons exists to catch.")
-            elif r["route"] == "registered_source_feature" and not (
-                    r.get("feature_id") or "").strip():
-                obj = (f"The route is `registered_source_feature`, which asserts that one specific "
-                       f"feature IS this territory's boundary — but no feature_id is given, so the "
-                       f"claim cannot be checked. If the source's file is not present locally, that "
-                       f"is `registered_source_unfetched`: name the slug and say what must be "
-                       f"fetched. Twenty Spanish units took this route naming mapspain-ign with an "
-                       f"empty feature_id, and "
-                       f"data/geodata/mapspain-ign/provinces.gpkg does not exist here.")
-            elif r["route"] == "registered_source_feature" and r.get("source_slug") not in slugs:
-                obj = (f"The route is `registered_source_feature` but source_slug "
-                       f"{r.get('source_slug')!r} is not registered. Registered slugs are: "
-                       f"{', '.join(sorted(slugs))}.")
+            obj = _polygon_route_objection(r, slugs)
             if not obj:
                 break
             print(f"  REJECT {v['unit_id']:23} {obj[:88]}")
@@ -1264,10 +1339,17 @@ def run_polygon_stage(A, runner, pols, iso, feats, ledger) -> None:
                               POLYGON_SCHEMA, refresh=True)
             if not res.ok:
                 print(f"  FAIL  {v['unit_id']:24} objection retry: {res.error}")
+                if limit_hit(res, f"{A.country} stage 2", ledger):
+                    return
                 r = None
                 break
             r = res.result
         if r is None:
+            continue
+        left_obj = _polygon_route_objection(r, slugs)
+        if left_obj:
+            print(f"  REFUSED {v['unit_id']:22} route objection unresolved after retries: "
+                  f"{left_obj.splitlines()[0][:88]}")
             continue
 
         v["polygon_route"] = r["route"]
@@ -1317,27 +1399,58 @@ def page_spec_text() -> str:
     return txt[i:j if j != -1 else i + 4000]
 
 
+_YAML_SPECIAL = re.compile(
+    r"^(?:true|false|yes|no|on|off|null|~|"
+    r"[-+]?(?:0[0-7]+|0x[0-9a-f]+|\d+(?:\.\d*)?(?:[eE][-+]?\d+)?|\d+(?::\d+)+))$",
+    re.IGNORECASE,
+)
+
+
+def _yaml_scalar(value: Any, *, force_str: bool = False) -> str:
+    s = str(value)
+    if not s:
+        return '""'
+    needs_quote = (
+        s != s.strip()
+        or any(ch in s for ch in ("\n", "\r", "\t", '"', "\\"))
+        or ": " in s
+        or s.endswith(":")
+        or " #" in s
+        or s[0] in ("-", "?", ":", ",", "[", "]", "{", "}", "#", "&", "*", "!", "|", ">", "'", "%",
+                    "@", "`")
+        or (force_str and bool(_YAML_SPECIAL.match(s)))
+    )
+    return json.dumps(s, ensure_ascii=False) if needs_quote else s
+
+
 def render_page(page: dict[str, Any]) -> str:
     fm = page["frontmatter"]
-    lines = ["---", f"polity_code: {page['polity_code']}"]
-    for k in ("polity_name", "start_year", "end_year"):
-        lines.append(f"{k}: {fm[k]}")
-    lines += [f"type: {fm['type']}", f"iso3: {fm['iso3']}", f"continent: {fm['continent']}",
-              "cow: NA", "status: draft", f"last_ingest: {utc_now()[:10]}",
-              "sources: [juan-subnational]",
-              f"polygon_source: {fm['polygon_source']}"]
+    lines = ["---", f"polity_code: {_yaml_scalar(page['polity_code'], force_str=True)}",
+             f"polity_name: {_yaml_scalar(fm['polity_name'], force_str=True)}",
+             f"start_year: {fm['start_year']}", f"end_year: {fm['end_year']}",
+             f"type: {_yaml_scalar(fm['type'], force_str=True)}",
+             f"iso3: {_yaml_scalar(fm['iso3'], force_str=True)}",
+             f"continent: {_yaml_scalar(fm['continent'], force_str=True)}",
+             "cow: NA", "status: draft", f"last_ingest: {utc_now()[:10]}",
+             "sources: [juan-subnational]",
+             f"polygon_source: {_yaml_scalar(fm['polygon_source'], force_str=True)}"]
     fid = fm.get("polygon_feature_id")
-    lines.append(f"polygon_feature_id: {fid if fid else 'null'}")
+    fid_str = (str(fid).strip() if fid is not None else "")
+    lines.append(f"polygon_feature_id: "
+                 f"{_yaml_scalar(fid_str, force_str=True) if fid_str and fid_str.lower() != 'null' else 'null'}")
     lines += ["polygon_feature_year: null", f"polygon_status: {fm['polygon_status']}"]
     # polygon_area_km2 is deliberately absent: a figure read off the attached geometry cannot be
     # evidence about the territory (issue 195), and the measurement belongs in the prose instead.
     lines.append(f"predecessor: [{', '.join(fm.get('predecessor') or [])}]")
     lines.append(f"successor: [{', '.join(fm.get('successor') or [])}]")
-    for edge in fm.get("container") or []:
-        if edge is (fm.get("container") or [])[0]:
-            lines.append("container:")
-        lines += [f"  - code: {edge['code']}", f"    start_year: {edge['start_year']}",
-                  f"    end_year: {edge['end_year']}", f"    basis: {edge['basis']}"]
+    containers = fm.get("container") or []
+    if containers:
+        lines.append("container:")
+    for edge in containers:
+        lines += [f"  - code: {_yaml_scalar(edge['code'], force_str=True)}",
+                  f"    start_year: {edge['start_year']}",
+                  f"    end_year: {edge['end_year']}",
+                  f"    basis: {_yaml_scalar(edge['basis'], force_str=True)}"]
     lines += ["---", "", f"# {fm['polity_name']}", "", "## Summary", "", page["summary"], "",
               "**Why this entry exists.** " + page["why_this_entry_exists"], "",
               "## Territorial extent", "", page["territorial_extent"], "",
@@ -1456,8 +1569,11 @@ def code_precedent(pols: list[dict[str, str]], iso: str) -> str:
 def polygon_slugs() -> set[str]:
     """The polygon source slugs registered in scripts/sources.yaml, read rather than listed here."""
     import yaml as _yaml
-    with (REPO / "scripts" / "sources.yaml").open(encoding="utf-8") as fh:
-        return set((_yaml.safe_load(fh) or {}).get("sources", {}).keys())
+    try:
+        with (REPO / "scripts" / "sources.yaml").open(encoding="utf-8") as fh:
+            return set((_yaml.safe_load(fh) or {}).get("sources", {}).keys())
+    except OSError:
+        return set()
 
 
 def bad_polygon_source(page: dict[str, Any], slugs: set[str]) -> str | None:
@@ -1473,7 +1589,8 @@ def bad_polygon_source(page: dict[str, Any], slugs: set[str]) -> str | None:
     v = fm.get("polygon_source") or page.get("polygon_source")
     if v in (None, "", "none", "null") or v in slugs:
         return None
-    routes = {"registered_source_feature", "new_source_needed", "none_available",
+    routes = {"registered_source_feature", "registered_source_unfetched",
+              "construct_from_registered", "new_source_needed", "none_available",
               "constructed_union"}
     extra = (" That is a polygon ROUTE, not a source. A route says where a boundary would come "
              "from; polygon_source names the registered source it actually came from."
@@ -1595,13 +1712,14 @@ def structural_page_objection(page: dict[str, Any], pols: list[dict[str, str]],
     # slip -- and an expensive one. CHL-LI-1976-2025 is the O'Higgins REGION and was typed
     # national, which gave Chile two entries claiming to be the country and made
     # validate_order_decided_families unable to pick one for 2018-2024. The name says what it is.
-    name_l = str(page.get("polity_name") or "").lower()
+    pname = fm.get("polity_name") or page.get("polity_name") or ""
+    name_l = str(pname).lower()
     if not is_sub and any(w in name_l for w in
                           ("region of", "province of", "province,", "department of",
                            "departement", "state of", "prefecture of", "district of",
                            "county of", "territory of", "autonomous city of")):
         problems.append(
-            f"`type: {fm.get('type')}` but the name {page.get('polity_name')!r} says this is a part "
+            f"`type: {fm.get('type')}` but the name {pname!r} says this is a part "
             f"of a country. A national row is the country itself; two of them live in the same year "
             f"make the iso3 tie-break unable to choose, which is what "
             f"validate_order_decided_families reports. Use `type: subnational`.")
@@ -1668,21 +1786,39 @@ def structural_page_objection(page: dict[str, Any], pols: list[dict[str, str]],
                 f"fetch recorded as an open question -- `assigned` is what validate_polygons reads "
                 f"to decide a polygon is real.")
 
+    m0 = fm.get("start_year")
+    m1 = fm.get("end_year")
     for e in (fm.get("container") or []):
         if not isinstance(e, dict):
             continue
         c = e.get("code")
+        if c == code and code:
+            problems.append(f"container `{c}` is self-containment: a polity cannot contain itself.")
+            continue
         if c not in by_code:
             problems.append(f"container `{c}` is not a polity_code in the table.")
             continue
         cp = by_code[c]
         c0, c1 = int(cp["start_year"]), int(cp["end_year"])
         s, en = e.get("start_year"), e.get("end_year")
-        if s is not None and en is not None and (int(s) < c0 or int(en) > c1):
-            problems.append(
-                f"container edge to {c} covers {s}-{en} but {c} itself spans {c0}-{c1}. An edge "
-                f"must sit inside BOTH parties' spans -- attach the earlier years to the container "
-                f"era that actually covers them, adding one edge per era.")
+        if s is not None and en is not None:
+            try:
+                si, ei = int(s), int(en)
+            except (TypeError, ValueError):
+                problems.append(f"container edge to {c} has non-integer years {s!r}-{en!r}.")
+                continue
+            if si >= ei:
+                problems.append(f"container edge to {c} has empty or backwards interval {si}-{ei} "
+                                f"(end_year is EXCLUSIVE).")
+            elif si < c0 or ei > c1:
+                problems.append(
+                    f"container edge to {c} covers {s}-{en} but {c} itself spans {c0}-{c1}. An edge "
+                    f"must sit inside BOTH parties' spans -- attach the earlier years to the container "
+                    f"era that actually covers them, adding one edge per era.")
+            elif m0 is not None and m1 is not None and (si < int(m0) or ei > int(m1)):
+                problems.append(
+                    f"container edge to {c} covers {si}-{ei} but this polity spans {m0}-{m1}. An "
+                    f"edge must sit inside BOTH parties' spans.")
     if not problems:
         return None
     return "\n".join(problems)
@@ -1706,7 +1842,9 @@ def duplicate_territory_objection(page: dict[str, Any], unit: dict[str, Any],
         # the distinctive part, before any parenthetical qualifier
         return norm(re.sub(r"\(.*?\)", "", str(s)))
 
-    mine = core(page.get("polity_name", "")) or core(unit.get("official_name") or "")
+    fm = page.get("frontmatter") or {}
+    mine = (core(fm.get("polity_name") or page.get("polity_name") or "")
+            or core(unit.get("official_name") or unit.get("admin_name") or ""))
     if len(mine) < 4:
         return None
     hits = [(c, n) for c, n in existing
@@ -1729,6 +1867,24 @@ def _page_span(code: str) -> tuple[int, int] | None:
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
+def _unit_owned_codes(row: dict[str, str]) -> set[str]:
+    codes: set[str] = set()
+    main_code = (row.get("page_polity_code") or "").strip().upper()
+    if main_code:
+        codes.add(main_code)
+    try:
+        extra = json.loads(row.get("extra_pages") or "[]")
+    except json.JSONDecodeError:
+        extra = []
+    if isinstance(extra, list):
+        for e in extra:
+            if isinstance(e, dict):
+                c = str(e.get("polity_code") or "").strip().upper()
+                if c:
+                    codes.add(c)
+    return codes
+
+
 def run_wiki_stage(A, runner, ledger, pols, iso, convention=None,
                    units: dict[str, dict[str, Any]] | None = None) -> None:
     import json as _json
@@ -1748,10 +1904,14 @@ def run_wiki_stage(A, runner, ledger, pols, iso, convention=None,
     def proposed_segments(v: dict[str, str]) -> list[dict[str, Any]]:
         """The coverage segments that call for a NEW polity, in order."""
         try:
-            return [s for s in json.loads(v.get("coverage_json") or "[]")
-                    if s.get("disposition") == "proposed"]
+            parsed = json.loads(v.get("coverage_json") or "[]")
         except json.JSONDecodeError:
             return []
+        if isinstance(parsed, dict):
+            parsed = parsed.get("segments", [])
+        if not isinstance(parsed, list):
+            return []
+        return [s for s in parsed if isinstance(s, dict) and s.get("disposition") == "proposed"]
 
     def segments_wanting_a_page(v: dict[str, str]) -> list[int]:
         """Indices of proposed segments with no page yet.
@@ -1765,10 +1925,18 @@ def run_wiki_stage(A, runner, ledger, pols, iso, convention=None,
         segs = proposed_segments(v)
         if not segs:
             return []
+        done: set[Any] = set()
         try:
-            done = {e.get("segment") for e in json.loads(v.get("extra_pages") or "[]")}
+            extra_list = json.loads(v.get("extra_pages") or "[]")
         except json.JSONDecodeError:
-            done = set()
+            extra_list = []
+        if isinstance(extra_list, list):
+            for e in extra_list:
+                if not isinstance(e, dict):
+                    continue
+                erel = e.get("page_written") or ""
+                if erel and (REPO / erel).is_file():
+                    done.add(e.get("segment"))
         # MATCH THE EXISTING PAGE TO A SEGMENT BY ITS SPAN, not by assuming it is the first.
         # ARG-LAPAMPA's page is the PROVINCE (1951+), which is its SECOND segment, so assuming
         # index 0 made the harness author the province a second time -- a duplicate territory under
@@ -1783,6 +1951,14 @@ def run_wiki_stage(A, runner, ledger, pols, iso, convention=None,
                 if int(s.get("start_year") or -1) == have[0]:
                     best = i
                     break
+            if best is None and have is not None:
+                for i, s in enumerate(segs):
+                    s0 = s.get("start_year")
+                    s1 = s.get("end_year")
+                    if s0 is not None and s1 is not None and _in_span(int(s0), have[0], have[1]) \
+                            and _in_span(int(s1), have[0], have[1]):
+                        best = i
+                        break
             done.add(best if best is not None else 0)
         return [i for i in range(len(segs)) if i not in done]
 
@@ -1870,20 +2046,24 @@ def run_wiki_stage(A, runner, ledger, pols, iso, convention=None,
         # looks like an ordinary no-op. Stated back, and asked again.
         for retry in range(2):
             code = page["polity_code"]
-            mine = v.get("page_polity_code") == code
+            code_up = code.upper()
+            mine = code_up in _unit_owned_codes(v)
             clash = None
-            if code in taken and not mine:
-                other = next((p for p in pols if p["polity_code"] == code), None)
+            is_code_clash = False
+            if code_up in taken and not mine:
+                other = next((p for p in pols if p["polity_code"].upper() == code_up), None)
                 held = (f"{other['polity_name']!r} ({other['start_year']}-{other['end_year']})"
                         if other else "a page whose row is not in the built table")
                 clash = (f"polity_code {code} already has a page in wiki/polities/, held by "
                          f"{held}. That is a different territory from {v['admin_name']!r}.")
+                is_code_clash = True
             else:
                 claimed = [k for k, r in ledger.items()
-                           if r.get("page_polity_code") == code and k != v["unit_id"]]
+                           if code_up in _unit_owned_codes(r) and k != v["unit_id"]]
                 if claimed:
                     clash = (f"polity_code {code} was already assigned in this run to "
                              f"{claimed[0]}, a different unit.")
+                    is_code_clash = True
             if not clash:
                 clash = structural_page_objection(page, pols, iso)
             if not clash:
@@ -1897,12 +2077,16 @@ def run_wiki_stage(A, runner, ledger, pols, iso, convention=None,
             if not clash:
                 break
             print(f"  REJECT {v['unit_id']:23} {clash.splitlines()[0][:88]}")
+            fix_hint = ("Choose a code that is free. Change nothing else."
+                        if is_code_clash else "Fix only what the objection names.")
             res = runner.call(f"{job}-clash{retry + 1}",
                               prompt + f"\n\nA PREVIOUS ANSWER WAS REJECTED\n{'-' * 30}\n{clash}\n"
-                                       f"Choose a code that is free. Change nothing else.",
+                                       f"{fix_hint}",
                               WIKI_SCHEMA, refresh=True)
             if not res.ok:
                 print(f"  FAIL  {v['unit_id']:24} clash retry: {res.error}")
+                if limit_hit(res, f"{A.country} stage 3", ledger):
+                    return
                 page = None
                 break
             page = res.result
@@ -1923,8 +2107,11 @@ def run_wiki_stage(A, runner, ledger, pols, iso, convention=None,
                   f"{left.splitlines()[0][:90]}")
             continue
         code = page["polity_code"]
-        if code in taken and v.get("page_polity_code") != code and not (
-                REPO / "wiki" / "polities" / f"{code.lower()}.md").exists():
+        code_up = code.upper()
+        mine = code_up in _unit_owned_codes(v)
+        claimed = [k for k, r in ledger.items()
+                   if code_up in _unit_owned_codes(r) and k != v["unit_id"]]
+        if (code_up in taken and not mine) or claimed:
             print(f"  FAIL  {v['unit_id']:24} could not find a free polity_code — not written")
             continue
         dest = REPO / "wiki" / "polities" / f"{code.lower()}.md"
@@ -1932,7 +2119,9 @@ def run_wiki_stage(A, runner, ledger, pols, iso, convention=None,
         if dest.exists() and already and not A.refresh:
             print(f"  SKIP  {code} — this unit's page already exists; --refresh to overwrite")
             continue
-        dest.write_text(render_page(page), encoding="utf-8")
+        rendered = render_page(page)
+        dest.write_text(rendered, encoding="utf-8")
+        taken.add(code_up)
         # MAIN IS WHICHEVER PAGE CAME FIRST, not segment 0. ARG-LAPAMPA's existing page was its
         # SECOND era (the province), so writing the first era as "main" moved the pointer and
         # orphaned the province page in the ledger.
@@ -1956,7 +2145,7 @@ def run_wiki_stage(A, runner, ledger, pols, iso, convention=None,
         write_ledger(ledger)
         nsec = len(page["decisions"]) + len(page["open_questions"])
         print(f"  wrote {dest.relative_to(REPO)}  "
-              f"({len(render_page(page).splitlines())} lines, {len(page['sourced_claims'])} claims, "
+              f"({len(rendered.splitlines())} lines, {len(page['sourced_claims'])} claims, "
               f"{len(page['decisions'])} decision(s), {len(page['open_questions'])} open question(s))")
 
 
@@ -1969,6 +2158,29 @@ def run_wiki_stage(A, runner, ledger, pols, iso, convention=None,
 # notices. The page on disk at the end is the best-ranked attempt, not the last one: a later attempt
 # that fixed the arithmetic and hollowed out the prose must not win by being last.
 import repair as _repair
+
+
+def _load_authored_page(runner, unit_id: str, code: str) -> dict[str, Any] | None:
+    """Locate the authored JSON payload for `(unit_id, code)` under `runner.run_dir`."""
+    agents = runner.run_dir / "agents"
+    base = f"wiki-{norm(unit_id)}"
+    candidates = [agents / base / "result.json"]
+    if agents.is_dir():
+        candidates.extend(sorted(agents.glob(f"{base}-seg*/result.json")))
+    fallback: dict[str, Any] | None = None
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(data, dict):
+            if data.get("polity_code") == code:
+                return data
+            if fallback is None:
+                fallback = data
+    return fallback
 
 
 def run_repair_stage(A, runner, ledger, max_attempts: int = 3) -> None:
@@ -1988,14 +2200,24 @@ def run_repair_stage(A, runner, ledger, max_attempts: int = 3) -> None:
     # run ONCE here with no code filter, and a page whose code appears in no failure is recorded
     # clean without a rebuild of its own.
     print(f"\nstage 4 (repair): triaging {len(todo)} page(s)")
-    subprocess.run([sys.executable, "scripts/build_database.py"], cwd=str(REPO),
-                   capture_output=True, text=True, timeout=1800)
-    subprocess.run([sys.executable, "scripts/write_polity_containment.py"], cwd=str(REPO),
-                   capture_output=True, text=True, timeout=900)
+    r_db = subprocess.run([sys.executable, "scripts/build_database.py"], cwd=str(REPO),
+                          capture_output=True, text=True, timeout=1800)
+    if r_db.returncode != 0:
+        print(f"  FAIL: scripts/build_database.py exited {r_db.returncode} during triage — "
+              f"aborting repair without marking pages clean")
+        return
+    r_ct = subprocess.run([sys.executable, "scripts/write_polity_containment.py"], cwd=str(REPO),
+                          capture_output=True, text=True, timeout=900)
+    if r_ct.returncode != 0:
+        print(f"  FAIL: scripts/write_polity_containment.py exited {r_ct.returncode} during triage — "
+              f"aborting repair without marking pages clean")
+        return
     all_fails, red_gates = _repair.run_gates_detail()
     implicated = {v["page_polity_code"] for v in todo
-                  if any(v["page_polity_code"] in f.line for f in all_fails)}
-    clean_now = [v for v in todo if v["page_polity_code"] not in implicated]
+                  if v.get("page_polity_code")
+                  and any(_repair._code_in_line(v["page_polity_code"], f.line) for f in all_fails)}
+    clean_now = [v for v in todo if v.get("page_polity_code")
+                 and v["page_polity_code"] not in implicated]
     for v in clean_now:
         v["repair_status"] = "clean" if not red_gates else "clean_for_code"
         v["repair_attempts"] = "0"
@@ -2005,7 +2227,7 @@ def run_repair_stage(A, runner, ledger, max_attempts: int = 3) -> None:
         write_ledger(ledger)
     print(f"  {len(all_fails)} attributable failure(s) over {len(red_gates)} red gate(s); "
           f"{len(clean_now)} page(s) named in none — recorded clean without a rebuild")
-    todo = [v for v in todo if v["page_polity_code"] in implicated]
+    todo = [v for v in todo if v.get("page_polity_code") in implicated]
     if not todo:
         print("  nothing left to repair")
         return
@@ -2014,17 +2236,25 @@ def run_repair_stage(A, runner, ledger, max_attempts: int = 3) -> None:
     for v in todo:
         code = v["page_polity_code"]
         dest = REPO / v["page_written"]
-        job0 = f"wiki-{norm(v['unit_id'])}"
-        prev = _json.loads((runner.run_dir / "agents" / job0 / "result.json").read_text())
+        prev = _load_authored_page(runner, v["unit_id"], code)
+        if prev is None:
+            print(f"  SKIP  {code}: authored result.json absent under {runner.run_dir / 'agents'} "
+                  f"— cannot run structured repair")
+            continue
         attempts: list[tuple[tuple[int, int, int], str, dict[str, Any], list]] = []
         all_red: list[str] = []
 
         for attempt in range(1, max_attempts + 1):
             # The database must reflect the page before the gates can judge it.
-            subprocess.run([sys.executable, "scripts/build_database.py"], cwd=str(REPO),
-                           capture_output=True, text=True, timeout=1200)
-            subprocess.run([sys.executable, "scripts/write_polity_containment.py"], cwd=str(REPO),
-                           capture_output=True, text=True, timeout=600)
+            r_db = subprocess.run([sys.executable, "scripts/build_database.py"], cwd=str(REPO),
+                                  capture_output=True, text=True, timeout=1200)
+            r_ct = (subprocess.run([sys.executable, "scripts/write_polity_containment.py"],
+                                   cwd=str(REPO), capture_output=True, text=True, timeout=600)
+                    if r_db.returncode == 0 else None)
+            if r_db.returncode != 0 or (r_ct is not None and r_ct.returncode != 0):
+                print(f"  attempt {attempt}: {code}  database rebuild failed — marking exhausted")
+                v["repair_status"] = "exhausted"
+                break
             fails, red = _repair.run_gates_detail(codes=(code,))
             mech = [f for f in fails if f.kind == "MECHANICAL"]
             if mech:
@@ -2048,11 +2278,16 @@ def run_repair_stage(A, runner, ledger, max_attempts: int = 3) -> None:
             print(f"  attempt {attempt}: {code}  failures={kinds or 'none'}  rank={rank}")
             for f in fails[:4]:
                 print(f"      [{f.kind}] {f.line[:96]}")
-            if not [f for f in fails if f.kind in ("ARITHMETIC", "JUDGEMENT", "UNKNOWN")]:
+            if not fails:
                 v["repair_status"] = "clean" if not red else "clean_for_code"
                 if unattributed:
                     print(f"      no failure names {code}, but {len(unattributed)} gate(s) are red "
                           f"on other rows: {', '.join(unattributed)}")
+                break
+            if not [f for f in fails if f.kind in ("ARITHMETIC", "JUDGEMENT", "UNKNOWN")]:
+                # Only unautomated MECHANICAL failures (e.g. reciprocal chain edge on another page)
+                # remain naming this code; do not misreport them as clean.
+                v["repair_status"] = "exhausted"
                 break
             if attempt == max_attempts:
                 v["repair_status"] = "exhausted"
@@ -2063,6 +2298,10 @@ def run_repair_stage(A, runner, ledger, max_attempts: int = 3) -> None:
             if not res.ok:
                 print(f"      repair call failed: {res.error}")
                 if limit_hit(res, f"{code} stage 4", ledger):
+                    if attempts:
+                        _br, best_text, _b, _bf = min(attempts, key=lambda t: t[0])
+                        if not dest.is_file() or best_text != dest.read_text(encoding="utf-8"):
+                            dest.write_text(best_text, encoding="utf-8")
                     return
                 v["repair_status"] = "exhausted"
                 break
@@ -2075,9 +2314,13 @@ def run_repair_stage(A, runner, ledger, max_attempts: int = 3) -> None:
             prev = cand
             dest.write_text(render_page(prev), encoding="utf-8")
 
+        if not attempts:
+            mark(v["unit_id"])
+            write_ledger(ledger)
+            continue
         # Keep the BEST attempt, not the last.
         best_rank, best_text, _best, best_fails = min(attempts, key=lambda t: t[0])
-        if best_text != dest.read_text(encoding="utf-8"):
+        if not dest.is_file() or best_text != dest.read_text(encoding="utf-8"):
             dest.write_text(best_text, encoding="utf-8")
             print(f"  restored the best-ranked attempt (rank={best_rank}), not the last")
         v["repair_attempts"] = str(len(attempts))
@@ -2267,6 +2510,8 @@ def main() -> int:
                                   SCHEMA, refresh=True)
                 if not res.ok:
                     print(f"  FAIL  {u['unit_id']:24} coverage retry: {res.error}")
+                    if limit_hit(res, f"{A.country} stage 1", ledger):
+                        return 2
                     break
                 v = res.result
             else:
@@ -2308,6 +2553,7 @@ def main() -> int:
             # the polygon_* and page_* fields a later stage had written -- so `--refresh` on stage 1
             # un-did stage 2, and stage 3 then skipped that unit and worked on a different one.
             row = dict(ledger.get(u["unit_id"], {}))
+            old_verdict = row.get("verdict")
             row.update({
                 "unit_id": u["unit_id"], "country": A.country, "admin_name": u["admin_name"],
                 "verdict": v["verdict"], "matched_polity_code": v.get("matched_polity_code") or "",
@@ -2320,10 +2566,12 @@ def main() -> int:
                 "cycle": str(cycle), "model": model, "effort": effort,
                 "decided_at": utc_now()})
             # A changed verdict invalidates what the later stages built on it.
-            if row.get("verdict") != v["verdict"]:
+            if old_verdict and old_verdict != v["verdict"]:
                 for k in ("polygon_route", "polygon_source_slug", "polygon_feature_id",
                           "polygon_detail", "polygon_confidence", "polygon_reasoning",
-                          "page_written", "page_polity_code"):
+                          "page_written", "page_polity_code", "extra_pages",
+                          "repair_status", "repair_attempts", "repair_rank",
+                          "repair_remaining", "repair_gates_red"):
                     row[k] = ""
             ledger[u["unit_id"]] = row
             mark(u["unit_id"])
@@ -2340,13 +2588,14 @@ def main() -> int:
                        units={u["unit_id"]: u for u in units})
     if A.repair_stage:
         run_repair_stage(A, runner, ledger)
+    alias_rc = 0
     if A.alias_stage:
         # THE SECOND HALF OF ROUTING, derived rather than written separately. A routing decision
         # whose alias lived in another tool's file is how USA-CALIFORNIA had a verdict, a page
         # and a live polity and routed none of its 34,452 rows.
         import derive_aliases
         print("\nstage 5 (aliases): deriving from the ledger")
-        derive_aliases.run(check=False, country=A.country)
+        alias_rc = derive_aliases.run(check=False, country=A.country)
 
     decided = [v for v in ledger.values() if v.get("country") == A.country]
     from collections import Counter
@@ -2355,8 +2604,9 @@ def main() -> int:
     total = len(units_for_country(A.country))
     print(f"\n{A.country}: {len(decided)} of {total} unit(s) decided — "
           f"{dict(Counter(v['verdict'] for v in decided))}")
-    print(f"ledger: {LEDGER.relative_to(REPO)}")
-    return 0
+    rel_ledger = LEDGER.relative_to(REPO) if REPO in LEDGER.parents else LEDGER
+    print(f"ledger: {rel_ledger}")
+    return alias_rc
 
 
 if __name__ == "__main__":
