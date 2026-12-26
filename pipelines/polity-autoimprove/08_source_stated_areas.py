@@ -42,15 +42,20 @@ Usage:
 """
 from __future__ import annotations
 
+import argparse
 import glob
+import io
+import math
 import os
 import re
 import sys
+import tempfile
 
 import pandas as pd
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEST = os.path.join(REPO, "data/final/source_stated_areas.csv")
+COLUMNS = ["source", "edition", "data_year", "label", "continent", "stated_area_km2", "footnote"]
 
 FAO_GLOB = os.environ.get(
     "WHEP_FAO_LAND_GLOB",
@@ -76,6 +81,43 @@ IIA_GLOB = os.environ.get(
 AGGREGATE_PREFIXES = ("total", "monde", "world")
 
 
+def _clean_text(value) -> str:
+    return "" if pd.isna(value) else str(value).strip()
+
+
+def _parse_edition(path: str) -> int:
+    m = re.search(r"_(\d{4})_", os.path.basename(path))
+    if not m:
+        raise ValueError(f"cannot parse 4-digit edition year from {os.path.basename(path)!r}")
+    return int(m.group(1))
+
+
+def _parse_area(value, label: str, col, path: str) -> float | None:
+    if pd.isna(value):
+        return None
+    if isinstance(value, str) and not value.strip():
+        return None
+    try:
+        area = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"non-numeric area {value!r} for {label!r} ({col}) in {path}") from exc
+    if not math.isfinite(area):
+        raise ValueError(f"non-finite area {value!r} for {label!r} ({col}) in {path}")
+    return area
+
+
+def _write_csv_atomic(frame: pd.DataFrame, path: str) -> None:
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", newline="", encoding="utf-8") as fh:
+            frame.to_csv(fh, index=False)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
 def _extract_iia() -> list:
     files = sorted(glob.glob(IIA_GLOB))
     if not files:
@@ -85,24 +127,24 @@ def _extract_iia() -> list:
         )
     rows = []
     for path in files:
-        edition = int(re.search(r"_(\d{4})_", os.path.basename(path)).group(1))
+        edition = _parse_edition(path)
         frame = pd.read_excel(path)
         for col in [c for c in frame.columns if re.fullmatch(r"\d{4}", str(c))]:
             for _, row in frame.iterrows():
-                label, value = row.get("country"), row[col]
-                if pd.isna(label) or pd.isna(value):
+                label = _clean_text(row.get("country"))
+                if not label or label.lower().startswith(AGGREGATE_PREFIXES):
                     continue
-                label = str(label).strip()
-                if label.lower().startswith(AGGREGATE_PREFIXES):
+                area = _parse_area(row[col], label, col, path)
+                if area is None:
                     continue
-                unit = str(row.get("unit", "")).strip()
-                if unit and "square kilometer" not in unit:
+                unit = _clean_text(row.get("unit", ""))
+                if unit and "square kilometer" not in unit.lower():
                     raise ValueError(f"unexpected unit {unit!r} for {label!r} in {path}")
                 rows.append({
                     "source": "iia", "edition": edition, "data_year": int(col), "label": label,
-                    "continent": ("" if pd.isna(row.get("continent")) else str(row["continent"]).strip()),
-                    "stated_area_km2": float(value),
-                    "footnote": ("" if pd.isna(row.get("footnotes")) else str(row["footnotes"]).strip()),
+                    "continent": _clean_text(row.get("continent")),
+                    "stated_area_km2": area,
+                    "footnote": _clean_text(row.get("footnotes")),
                 })
     return rows
 
@@ -133,31 +175,34 @@ def _extract_fao() -> list:
         return []
     rows = []
     for path in files:
-        edition = int(re.search(r"_(\d{4})_", os.path.basename(path)).group(1))
+        edition = _parse_edition(path)
         frame = pd.read_excel(path)
         for col in [c for c in frame.columns if re.fullmatch(r"\d{4}", str(c))]:
             for _, row in frame.iterrows():
-                label, value = row.get("country"), row[col]
-                if pd.isna(label) or pd.isna(value):
+                label = _clean_text(row.get("country"))
+                if not label or label.lower().startswith(AGGREGATE_PREFIXES):
                     continue
-                label = str(label).strip()
-                if label.lower().startswith(AGGREGATE_PREFIXES):
+                area = _parse_area(row[col], label, col, path)
+                if area is None:
                     continue
-                unit = str(row.get("unit", "")).strip()
+                unit = _clean_text(row.get("unit", ""))
                 if unit not in HECTARE_UNITS:
                     raise ValueError(f"unexpected FAO unit {unit!r} for {label!r} in {path}")
                 rows.append({
                     "source": "fao", "edition": edition, "data_year": int(col), "label": label,
-                    "continent": ("" if pd.isna(row.get("continent")) else str(row["continent"]).strip()),
-                    "stated_area_km2": float(value) * HECTARE_UNITS[unit],
-                    "footnote": ("" if pd.isna(row.get("footnotes")) else str(row["footnotes"]).strip()),
+                    "continent": _clean_text(row.get("continent")),
+                    "stated_area_km2": area * HECTARE_UNITS[unit],
+                    "footnote": _clean_text(row.get("footnotes")),
                 })
     return rows
 
 
 def extract() -> pd.DataFrame:
     rows = _extract_iia() + _extract_fao()
-    out = pd.DataFrame(rows).sort_values(["source", "edition", "data_year", "label"])
+    out = pd.DataFrame(rows, columns=COLUMNS).sort_values(
+        ["source", "edition", "data_year", "label", "footnote", "continent", "stated_area_km2"],
+        kind="mergesort",
+    )
     return out.reset_index(drop=True)
 
 
@@ -176,8 +221,12 @@ def skip_in_ci(message: str) -> int:
     return 0
 
 
-def main() -> int:
-    check = "--check" in sys.argv
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true",
+                    help="verify data/final/source_stated_areas.csv is current")
+    args = ap.parse_args(argv)
     try:
         fresh = extract()
     except FileNotFoundError as exc:
@@ -185,14 +234,18 @@ def main() -> int:
         # SKIP rather than fail: this script's committed output is what the gate reads.
         return skip_in_ci(str(exc))
 
-    if check:
+    if args.check:
         if not os.path.exists(DEST):
             print(f"FAIL: {DEST} missing; run this script without --check")
             return 1
         committed = pd.read_csv(DEST, keep_default_na=False, dtype=str)
         regenerated = pd.read_csv(
-            __import__("io").StringIO(fresh.to_csv(index=False)), keep_default_na=False, dtype=str
+            io.StringIO(fresh.to_csv(index=False)), keep_default_na=False, dtype=str
         )
+        if list(committed.columns) != list(regenerated.columns):
+            print(f"FAIL: {os.path.basename(DEST)} columns differ "
+                  f"(committed {list(committed.columns)} vs regenerated {list(regenerated.columns)})")
+            return 1
         if len(committed) != len(regenerated):
             print(f"FAIL: {os.path.basename(DEST)} is stale "
                   f"({len(committed)} committed rows vs {len(regenerated)} regenerated)")
@@ -207,7 +260,7 @@ def main() -> int:
         print(f"OK: {os.path.basename(DEST)} matches the yearbooks ({len(fresh):,} statements)")
         return 0
 
-    fresh.to_csv(DEST, index=False)
+    _write_csv_atomic(fresh, DEST)
     print(f"wrote {len(fresh):,} stated-area statements -> {os.path.relpath(DEST, REPO)}")
     print(f"  sources: {sorted(fresh.source.unique())}")
     print(f"  editions: {sorted(fresh.edition.unique())}")

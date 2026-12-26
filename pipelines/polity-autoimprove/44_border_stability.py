@@ -58,8 +58,12 @@ Writes state/border_stability.csv. Needs data/geodata/cshapes-2.0, which is giti
 Usage:
   python3 pipelines/polity-autoimprove/44_border_stability.py [--check]
 """
+import argparse
+import io
+import math
 import os
 import sys
+import tempfile
 import warnings
 
 import geopandas as gpd
@@ -151,13 +155,15 @@ def _close(a, b, tol):
     stopped being comparable -- so it must NOT pass as "close".
     """
     a, b = (a or "").strip(), (b or "").strip()
-    if a == b:
+    if not a and not b:
         return True
     if not a or not b:
         return False
     try:
         x, y = float(a), float(b)
     except ValueError:
+        return False
+    if not (math.isfinite(x) and math.isfinite(y)):
         return False
     absolute, relative = tol
     return abs(x - y) <= max(absolute, relative * max(abs(x), abs(y)))
@@ -181,11 +187,41 @@ def _iou(a, b):
         return None
 
 
-def _int(v):
+def _sym_diff_share(a, b) -> float:
+    """Symmetric-difference area share between two geometries, repairing invalid rings first."""
     try:
-        return int(float(str(v).strip()))
+        if not a.is_valid:
+            a = make_valid(a)
+        if not b.is_valid:
+            b = make_valid(b)
+        denom = max(a.area, b.area)
+        return (a.symmetric_difference(b).area / denom) if denom else 0.0
+    except Exception:
+        return 1.0
+
+
+def _int(v):
+    if isinstance(v, bool):
+        return None
+    try:
+        f = float(str(v).strip())
     except (TypeError, ValueError):
         return None
+    if not math.isfinite(f):
+        return None
+    return int(f)
+
+
+def _write_csv_atomic(frame: pd.DataFrame, path: str) -> None:
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", newline="", encoding="utf-8") as fh:
+            frame.to_csv(fh, index=False)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
 
 
 def build() -> pd.DataFrame:
@@ -193,10 +229,17 @@ def build() -> pd.DataFrame:
         return pd.DataFrame(columns=FIELDS)
 
     cs = gpd.read_file(CSHAPES)
+    cs["gwcode"] = pd.to_numeric(cs["gwcode"], errors="coerce")
+    cs = cs[cs["gwcode"].notna() & cs.geometry.notna() & (~cs.geometry.is_empty)].copy()
     cs["gwcode"] = cs["gwcode"].astype(int)
+    cs["gwsdate"] = pd.to_datetime(cs["gwsdate"])
+    cs["gwedate"] = pd.to_datetime(cs["gwedate"])
     cs = cs.to_crs(EQ_AREA)
     cs["km2"] = cs.geometry.area / 1e6
-    by_code = {code: g.sort_values("gwsdate") for code, g in cs.groupby("gwcode")}
+    by_code = {
+        code: g.sort_values(["gwsdate", "gwedate"], kind="mergesort")
+        for code, g in cs.groupby("gwcode")
+    }
 
     pol = pd.read_csv(POLDB, keep_default_na=False, dtype=str)
     ours, ours_geom = {}, {}
@@ -227,21 +270,20 @@ def build() -> pd.DataFrame:
 
         feats = by_code.get(cow) if cow is not None else None
         borders = []
-        if feats is not None:
+        if feats is not None and 1 <= s <= last <= 9999:
             lo = pd.Timestamp(year=s, month=1, day=1)
             hi = pd.Timestamp(year=last, month=12, day=31)
             ov = feats.copy()
             ov["overlap_days"] = (ov[["gwedate"]].clip(upper=hi)["gwedate"]
                                   - ov[["gwsdate"]].clip(lower=lo)["gwsdate"]).dt.days
-            ov = ov[ov["overlap_days"] >= MIN_OVERLAP_DAYS].sort_values("gwsdate")
+            ov = ov[ov["overlap_days"] >= MIN_OVERLAP_DAYS].sort_values(
+                ["gwsdate", "gwedate"], kind="mergesort"
+            )
             # collapse consecutive features that describe the SAME shape
             borders = []
             for _, f in ov.iterrows():
                 if borders:
-                    prev = borders[-1]["geom"]
-                    denom = max(prev.area, f.geometry.area)
-                    share = (prev.symmetric_difference(f.geometry).area / denom
-                             if denom else 0.0)
+                    share = _sym_diff_share(borders[-1]["geom"], f.geometry)
                     if share < SAME_BORDER_TOL:
                         borders[-1]["gweyear"] = f["gweyear"]
                         borders[-1]["steps"] += 1
@@ -271,7 +313,8 @@ def build() -> pd.DataFrame:
                     if s <= int(b["gwsyear"]) <= last)
 
         ref = rec["reference_km2_at_start"]
-        if our_km2 and isinstance(ref, (int, float)) and ref:
+        if (our_km2 is not None and math.isfinite(our_km2) and our_km2 > 0
+                and isinstance(ref, (int, float)) and math.isfinite(ref) and ref > 0):
             rec["source_gap_pct"] = round((our_km2 - ref) / ref * 100, 2)
 
         # does the reference describe THIS ground? Cheap rejects first: no geometry either side,
@@ -303,8 +346,12 @@ def skip_in_ci(message: str) -> int:
     return 0
 
 
-def main() -> int:
-    check = "--check" in sys.argv
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true",
+                    help="verify state/border_stability.csv matches a fresh measurement")
+    args = ap.parse_args(argv)
     if not os.path.exists(CSHAPES):
         # A CHECK MAY DEGRADE ON A MISSING INPUT (04_territory_basis.py's rule): CShapes is
         # gitignored, so CI cannot reproduce a single column here. Skipping is honest;
@@ -313,16 +360,24 @@ def main() -> int:
                           f"this measurement verifies where the source is fetched")
 
     out = build()
-    if check:
+    if args.check:
         if not os.path.exists(DEST):
             print(f"FAIL: {DEST} missing; run this script without --check")
             return 1
         committed = pd.read_csv(DEST, keep_default_na=False, dtype=str)
-        fresh = pd.read_csv(pd.io.common.StringIO(out.to_csv(index=False)),
+        fresh = pd.read_csv(io.StringIO(out.to_csv(index=False)),
                             keep_default_na=False, dtype=str)
         if list(committed.columns) != list(fresh.columns):
             print(f"FAIL: columns differ\n  committed {list(committed.columns)}\n"
                   f"  regenerated {list(fresh.columns)}")
+            return 1
+        dup_c = sorted(committed.loc[committed["polity_code"].duplicated(), "polity_code"].unique())
+        dup_f = sorted(fresh.loc[fresh["polity_code"].duplicated(), "polity_code"].unique())
+        if dup_c or dup_f:
+            if dup_c:
+                print(f"FAIL: duplicate polity_code in committed border_stability.csv: {dup_c[:6]}")
+            if dup_f:
+                print(f"FAIL: duplicate polity_code in regenerated border_stability.csv: {dup_f[:6]}")
             return 1
         c = committed.set_index("polity_code")
         f = fresh.set_index("polity_code")
@@ -357,9 +412,7 @@ def main() -> int:
         print(f"OK: border_stability.csv matches a fresh measurement ({len(f)} rows)")
         return 0
 
-    tmp = DEST + ".tmp"
-    out.to_csv(tmp, index=False)
-    os.replace(tmp, DEST)
+    _write_csv_atomic(out, DEST)
     print(f"measured {len(out)} polities -> state/border_stability.csv\n")
     v = out["border_verdict"].value_counts()
     for k in ("stable_confirmed", "stable_where_covered", "changed",
