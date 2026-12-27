@@ -255,7 +255,7 @@ CHL-VS-1976-2025,Valparaíso (region of Chile),1976,2025,gadm-4.1-adm1,,assigned
 CHN-1800-1860,China (to 1860),1800,1860,constructed,,proxy,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
 CHN-1860-1895,China (1860-1895),1860,1895,cshapes-2.0,1886.0,assigned,True,assumed_constant,True,False,stable_where_covered,-0.0,single 1886 polygon held across a 35y span (1860-1895); borders may have changed,5
 CHN-1895-1913,China (1895-1913),1895,1913,cshapes-2.0,1899.0,assigned,True,measured,False,False,stable_confirmed,-0.0,vintage 1899 faithful to period 1895-1913,3
-CHN-1913-1914,China (1913-1914),1913,1914,cshapes-2.0,1913.0,assigned,True,measured,False,False,no_reference,,vintage 1913 faithful to period 1913-1914,0
+CHN-1913-1914,China (1913-1914),1913,1914,cshapes-2.0,1913.0,assigned,True,measured,False,False,stable_confirmed,-0.0,vintage 1913 faithful to period 1913-1914,0
 CHN-1914-1921,China (1914-1921),1914,1921,cshapes-2.0,1914.0,assigned,True,measured,False,False,stable_confirmed,0.0,vintage 1914 faithful to period 1914-1921,28
 CHN-1921-1932,China (1921-1932),1921,1932,cshapes-2.0,1921.0,assigned,True,measured,False,False,stable_confirmed,-0.0,vintage 1921 faithful to period 1921-1932,77
 CHN-1921-1945,China (1921-1945),1921,1945,cshapes-2.0,1921.0,assigned,True,measured,False,True,stable_confirmed,-0.0,vintage 1921 faithful to period 1921-1945; footnote coverage caveat (FAO/IIA yearbook),0
@@ -1531,7 +1531,7 @@ ZAF-CAP-1910-1994,"Cape Province (within South Africa, 1910-1994)",1910,1994,csh
 ZMB-1964-2025,Zambia,1964,2025,cshapes-2.0,1964.0,assigned,False,assumed_constant,True,False,stable_where_covered,0.02,single 1964 polygon held across a 61y span (1964-2025); borders may have changed,0
 ZNZ-1890-1963,Zanzibar Protectorate,1890,1963,cshapes-2.0,1930.0,assigned,True,assumed_constant,True,True,no_reference,,single 1930 polygon held across a 73y span (1890-1963); borders may have changed,78
 ZUL-1816-1879,Zulu Kingdom,1816,1879,paine-2024,,assigned,True,assumed_constant,True,False,no_reference,,polygon present but no recorded vintage year,0
-ZWE-1890-1891,Zimbabwe,1890,1891,cshapes-2.0,1965.0,assigned,True,back_projected,True,False,no_reference,,polygon vintage 1965 is AFTER the period ends (1891) — later/modern border applied back,0
+ZWE-1890-1891,Zimbabwe,1890,1891,cshapes-2.0,1965.0,assigned,True,back_projected,False,False,stable_confirmed,-0.04,"polygon vintage 1965 is AFTER the period ends (1891) — later/modern border applied back; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.04%), so the single polygon is not an assumption",0
 ZWE-1891-1900,Zimbabwe (1891-1900),1891,1900,cshapes-2.0,1891.0,assigned,True,measured,False,False,stable_confirmed,0.0,vintage 1891 faithful to period 1891-1900,0
 ZWE-1900-1953,Zimbabwe (1900-1953),1900,1953,cshapes-2.0,1900.0,assigned,True,assumed_constant,False,False,stable_confirmed,-0.04,"single 1900 polygon held across a 53y span (1900-1953); borders may have changed; border VERIFIED STABLE across the whole span against CShapes (area agrees within 0.04%), so the single polygon is not an assumption",758
 ZWE-1964-1980,Zimbabwe (1964-1980),1964,1980,cshapes-2.0,1965.0,assigned,False,measured,False,False,stable_confirmed,-0.04,vintage 1965 faithful to period 1964-1980,0

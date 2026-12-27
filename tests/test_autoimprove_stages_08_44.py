@@ -797,6 +797,129 @@ class TestStage44BorderStability(unittest.TestCase):
             self.assertEqual(len(out), 1)
             self.assertEqual(out.loc[0, "border_verdict"], "no_reference")
 
+    def test_build_counts_inclusive_endpoint_days_for_one_year_polities(self):
+        with tempfile.TemporaryDirectory() as td:
+            cs_path = os.path.join(td, "cshapes.gpkg")
+            pol_csv = os.path.join(td, "polities_database.csv")
+            gpkg_path = os.path.join(td, "missing.gpkg")
+
+            sq = box(0, 0, 2, 2)
+            cs_gdf = gpd.GeoDataFrame(
+                {
+                    # 710: exact non-leap year 1913-01-01..1913-12-31 (365 inclusive days)
+                    #      plus an adjacent disjoint feature ending 1912-12-31
+                    # 552: spanning non-leap year 1889-01-01..1891-06-10 (365 inclusive days in 1890)
+                    # 471: spanning leap year 1960-01-01..1961-09-30 (366 inclusive days in 1960)
+                    # 901: non-leap missing Jan 1 (1915-01-02..1915-12-31 -> 364 inclusive days)
+                    # 902: leap missing Jan 1..2 (1964-01-03..1964-12-31 -> 364 inclusive days)
+                    # 903: non-leap missing Dec 31 (1917-01-01..1917-12-30 -> 364 inclusive days)
+                    "gwcode": [710, 710, 552, 471, 901, 902, 903],
+                    "gwsdate": pd.to_datetime([
+                        "1912-01-01",
+                        "1913-01-01",
+                        "1889-01-01",
+                        "1960-01-01",
+                        "1915-01-02",
+                        "1964-01-03",
+                        "1917-01-01",
+                    ]),
+                    "gwedate": pd.to_datetime([
+                        "1912-12-31",
+                        "1913-12-31",
+                        "1891-06-10",
+                        "1961-09-30",
+                        "1915-12-31",
+                        "1964-12-31",
+                        "1917-12-30",
+                    ]),
+                    "gwsyear": [1912, 1913, 1889, 1960, 1915, 1964, 1917],
+                    "gweyear": [1912, 1913, 1891, 1961, 1915, 1964, 1917],
+                },
+                geometry=[sq] * 7,
+                crs="EPSG:4326",
+            )
+            cs_gdf.to_file(cs_path, driver="GPKG")
+
+            pd.DataFrame(
+                [
+                    {
+                        "polity_code": "NONLEAP-EXACT-1913-1914",
+                        "start_year": "1913",
+                        "end_year": "1914",
+                        "cow_code": "710",
+                        "polity_type": "national",
+                        "polygon_source": "test",
+                    },
+                    {
+                        "polity_code": "NONLEAP-SPAN-1890-1891",
+                        "start_year": "1890",
+                        "end_year": "1891",
+                        "cow_code": "552",
+                        "polity_type": "national",
+                        "polygon_source": "test",
+                    },
+                    {
+                        "polity_code": "LEAP-SPAN-1960-1961",
+                        "start_year": "1960",
+                        "end_year": "1961",
+                        "cow_code": "471",
+                        "polity_type": "national",
+                        "polygon_source": "test",
+                    },
+                    {
+                        "polity_code": "SHORT-START-1915-1916",
+                        "start_year": "1915",
+                        "end_year": "1916",
+                        "cow_code": "901",
+                        "polity_type": "national",
+                        "polygon_source": "test",
+                    },
+                    {
+                        "polity_code": "SHORT-LEAP-1964-1965",
+                        "start_year": "1964",
+                        "end_year": "1965",
+                        "cow_code": "902",
+                        "polity_type": "national",
+                        "polygon_source": "test",
+                    },
+                    {
+                        "polity_code": "SHORT-END-1917-1918",
+                        "start_year": "1917",
+                        "end_year": "1918",
+                        "cow_code": "903",
+                        "polity_type": "national",
+                        "polygon_source": "test",
+                    },
+                ]
+            ).to_csv(pol_csv, index=False)
+
+            with (
+                mock.patch.object(self.mod, "CSHAPES", cs_path),
+                mock.patch.object(self.mod, "POLDB", pol_csv),
+                mock.patch.object(self.mod, "GPKG", gpkg_path),
+            ):
+                out = self.mod.build().set_index("polity_code")
+
+            self.assertEqual(out.loc["NONLEAP-EXACT-1913-1914", "border_verdict"], "stable_confirmed")
+            self.assertEqual(int(out.loc["NONLEAP-EXACT-1913-1914", "n_reference_borders"]), 1)
+            self.assertEqual(out.loc["NONLEAP-EXACT-1913-1914", "reference_covers"], "1913-1913")
+
+            self.assertEqual(out.loc["NONLEAP-SPAN-1890-1891", "border_verdict"], "stable_confirmed")
+            self.assertEqual(int(out.loc["NONLEAP-SPAN-1890-1891", "n_reference_borders"]), 1)
+            self.assertEqual(out.loc["NONLEAP-SPAN-1890-1891", "reference_covers"], "1890-1890")
+
+            self.assertEqual(out.loc["LEAP-SPAN-1960-1961", "border_verdict"], "stable_confirmed")
+            self.assertEqual(int(out.loc["LEAP-SPAN-1960-1961", "n_reference_borders"]), 1)
+            self.assertEqual(out.loc["LEAP-SPAN-1960-1961", "reference_covers"], "1960-1960")
+
+            # 364 inclusive days (< MIN_OVERLAP_DAYS = 365) must stay excluded
+            self.assertEqual(out.loc["SHORT-START-1915-1916", "border_verdict"], "no_reference")
+            self.assertEqual(int(out.loc["SHORT-START-1915-1916", "n_reference_borders"]), 0)
+            self.assertEqual(out.loc["SHORT-LEAP-1964-1965", "border_verdict"], "no_reference")
+            self.assertEqual(int(out.loc["SHORT-LEAP-1964-1965", "n_reference_borders"]), 0)
+            self.assertEqual(out.loc["SHORT-END-1917-1918", "border_verdict"], "no_reference")
+            self.assertEqual(int(out.loc["SHORT-END-1917-1918", "n_reference_borders"]), 0)
+
     def test_check_reports_duplicate_polity_code_instead_of_series_crash(self):
         with tempfile.TemporaryDirectory() as td:
             cs_path = os.path.join(td, "fake.shp")

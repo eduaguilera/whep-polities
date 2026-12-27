@@ -255,7 +255,7 @@ CHL-VS-1976-2025,1976,2025,,subnational,gadm-4.1-adm1,16251,no_reference,0,,0,,,
 CHN-1800-1860,1800,1860,710,national,constructed,12046289,no_reference,0,,0,,,,,,
 CHN-1860-1895,1860,1895,710,national,cshapes-2.0,11146656,stable_where_covered,1,1886-1894,0,11146802,11146802,,,1.0,-0.0
 CHN-1895-1913,1895,1913,710,national,cshapes-2.0,11110684,stable_confirmed,1,1895-1912,1,11110812,11110812,,,1.0,-0.0
-CHN-1913-1914,1913,1914,710,national,cshapes-2.0,9224461,no_reference,0,,0,,,,,,
+CHN-1913-1914,1913,1914,710,national,cshapes-2.0,9224461,stable_confirmed,1,1913-1913,0,9224555,9224555,,,0.999,-0.0
 CHN-1914-1921,1914,1921,710,national,cshapes-2.0,9059518,stable_confirmed,1,1914-1920,0,9059502,9059502,,,0.999,0.0
 CHN-1921-1932,1921,1932,710,national,cshapes-2.0,7496474,stable_confirmed,1,1921-1931,0,7496578,7496578,,,0.999,-0.0
 CHN-1921-1945,1921,1945,710,national,cshapes-2.0,7496474,stable_confirmed,1,1921-1944,0,7496578,7496578,,,0.999,-0.0
@@ -1531,7 +1531,7 @@ ZAF-CAP-1910-1994,1910,1994,,subnational,cshapes-2.0,716155,no_reference,0,,0,,,
 ZMB-1964-2025,1964,2025,551,national,cshapes-2.0,752073,stable_where_covered,1,1964-2019,0,751924,751924,,,0.999,0.02
 ZNZ-1890-1963,1890,1963,,national,cshapes-2.0,2587,no_reference,0,,0,,,,,,
 ZUL-1816-1879,1816,1879,,national,paine-2024,34595,no_reference,0,,0,,,,,,
-ZWE-1890-1891,1890,1891,552,national,cshapes-2.0,389716,no_reference,0,,0,,,,,,
+ZWE-1890-1891,1890,1891,552,national,cshapes-2.0,389716,stable_confirmed,1,1890-1890,0,389853,389853,,,0.999,-0.04
 ZWE-1891-1900,1891,1900,552,national,cshapes-2.0,1044886,stable_confirmed,1,1891-1899,0,1044858,1044858,,,0.999,0.0
 ZWE-1900-1953,1900,1953,552,national,cshapes-2.0,389716,stable_confirmed,1,1900-1952,0,389853,389853,,,0.999,-0.04
 ZWE-1964-1980,1964,1980,552,national,cshapes-2.0,389716,stable_confirmed,1,1964-1979,1,389853,389853,,,0.999,-0.04
