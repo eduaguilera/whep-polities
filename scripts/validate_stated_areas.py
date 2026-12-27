@@ -697,7 +697,11 @@ LABEL_SPREAD_FACTOR = 2.0
 # 9 -> 8 on 2026-10-01 (harmonize audit): IIA's `Bosnie et Herzegovine` was inert because no polity
 # covered 1909-1929 Bosnia; BIH-1878-1918 now takes its stated 51,199 km2 against a 51,576 km2
 # polygon (1.007).
-BASELINE_INERT_LEXICON = 8
+# 8 -> 6 on 2026-12-27 (dig-a historical aliases): IIA `Kwantung` (1905-1944 -> KWA-1905-1945) and
+# `South-West Africa` (1920-1945 -> NAM-1920-1990) now resolve the previously inert lexicon targets
+# `Kwantung` (3,462 stated vs 3,313 km2, ratio 0.957) and `South West Africa` (835,526 stated vs
+# 824,893 km2, ratio 0.987).
+BASELINE_INERT_LEXICON = 6
 
 
 def normalise_label(raw: str) -> str:

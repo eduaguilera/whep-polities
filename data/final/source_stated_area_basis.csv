@@ -179,6 +179,7 @@ GUF-1816-1946,French Guiana (Colony),iia,88240,9,1909;1925;1929;1932;1933;1938,G
 GUF-1946-2025,French Guiana (Overseas Department),fao,90000,1,1952,French Guiana,83660,0.930,agrees,
 GUM-1898-1950,Territory of Guam,iia,544,7,1909;1929;1932;1933;1938,GUAM;guam,550,1.012,agrees,
 GUM-1950-2025,Guam (US Territory),fao,540,1,1952,Guam,550,1.019,agrees,
+GUY-1800-2025,Guyana,fao,215000,1,1952,British Guiana,210474,0.979,agrees,
 GUY-1800-2025,Guyana,iia,231749,9,1909;1925;1929;1932;1933;1938,GUYANE BRITANNIQUE;guyane britannique,210474,0.908,agrees,
 HAWI-1898-1959,Territory of Hawaii,fao,16590,1,1952,Hawaii,16632,1.003,agrees,
 HAWI-1898-1959,Territory of Hawaii,iia,16703,9,1909;1925;1929;1932;1933;1938,HAWAI;HAWAI usa;hawai,16632,0.996,agrees,
@@ -231,6 +232,7 @@ KHM-1907-1953,Cambodia (1907-1953),iia,181000,5,1929;1932;1933;1938,INDOCHINE: C
 KNA-1800-2025,Saint Kitts and Nevis,fao,390,1,1952,Leeward Islands  St Kitts & Nevis,263,0.674,agrees,"THE SOURCE'S REPORTING UNIT INCLUDES ANGUILLA AND THIS POLITY DOES NOT. FAO states 390 km2 and IIA states 388-396 across six editions -- two independent sources agreeing -- against our 263, which is St Kitts (~168) plus Nevis (~93). The colonial unit was St Kitts-Nevis-Anguilla; Anguilla is modelled here as its own polity AIA-1800-2025, so the source's territory is larger than ours by construction. That two sources agree is what makes this a scope difference rather than a bad figure."
 KOR-1800-1945,Korea (to 1945),iia,220741,9,1909;1925;1929;1932;1933;1938,COREE;COREE jap;CORÉE;corée,219372,0.994,agrees,
 KORP-1948-1953,"Korea (whole peninsula, North and South)",fao,201890,1,1952,Korea,219372,1.087,agrees,
+KWA-1905-1945,Kwantung Leased Territory,iia,3462,9,1909;1925;1929;1932;1933;1938,KOUANG-TOUNG;KOUANG-TOUNG JAPONAISE;kouang-toung,3313,0.957,agrees,
 KWT-1800-2025,Kuwait,fao,20720,1,1952,Kuwait,16798,0.811,agrees,
 LAO-1893-1954,Laos (1893-1954),fao,236800,1,1952,Indochina Laos,229987,0.971,agrees,
 LAO-1893-1954,Laos (1893-1954),iia,231400,5,1929;1932;1933;1938,INDOCHINE: Laos;indochine: laos,229987,0.994,agrees,
@@ -286,6 +288,7 @@ MWI-1891-1953,Nyasaland (1891-1953),fao,125470,1,1952,Nyasaland,118359,0.943,agr
 MWI-1891-1953,Nyasaland (1891-1953),iia,102492,9,1909;1925;1929;1932;1933;1938,NVASSALAND;NYASSALAND;NYASSALAND british;nyassaland,118359,1.155,agrees,
 MYS-1946-1957,Malayan Union / Federation of Malaya (1946-1957),fao,131290,1,1952,Malaya Federation of,131452,1.001,agrees,
 NAM-1920-1990,Namibia (1920-1990),fao,822910,1,1952,South West Africa,824893,1.002,agrees,
+NAM-1920-1990,Namibia (1920-1990),iia,835526,2,1909;1925,PROTECTORAT DE L'AFRIQUE SUD- OCCIDENTALE;PROTECTORAT DE L'AFRIQUE SUD- OCCIDENTALE british,824893,0.987,agrees,
 NCL-1800-2025,New Caledonia,fao,18600,1,1952,New Caledonia,18796,1.011,agrees,
 NCL-1800-2025,New Caledonia,iia,18653,9,1909;1925;1929;1932;1933;1938,NOUV-CALÉDONIE et dependences;NOUVELLE-CALEDONIE et dependences french;NOUVELLE-CALÉDONIE (et;NOUv-CALEDONIE et dependences;NOuv-CALEDONIE et dependences;nouvelle-calédonie (et dependences,18796,1.008,agrees,
 NER-1922-1932,Colonial Niger (1922-1932),iia,1320000,1,1929,afrique occidentale française: niger,1181761,0.895,agrees,
