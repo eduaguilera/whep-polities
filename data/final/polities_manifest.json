@@ -217,9 +217,9 @@
  },
  "label_alias_map": {
   "path": "data/final/label_alias_map.csv",
-  "sha256": "6a07f1e3528c34af855ea4f5f6659009f6f2ba80b81d2350a9654b7abeb5eba5",
-  "aliases": 3527,
-  "labels": 1968,
+  "sha256": "e2e8ac0e640fc51e962c962bb14b668a8197e48a8046619c4daaaf7bdd0ade81",
+  "aliases": 3693,
+  "labels": 2085,
   "sources": [
    "crops-manure-n",
    "eurostat-nuts2013",
@@ -273,8 +273,8 @@
  },
  "stated_area_basis": {
   "path": "data/final/source_stated_area_basis.csv",
-  "bases": 433,
-  "polities": 304,
+  "bases": 436,
+  "polities": 305,
   "sources": [
    "fao",
    "iia"
