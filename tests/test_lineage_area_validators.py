@@ -151,6 +151,53 @@ def test_chain_integrity_predecessor_cycle_and_self_predecessor(
     assert "CYCLE" in out
 
 
+def test_chain_integrity_combined_graph_two_cycle(tmp_path, monkeypatch, capsys):
+    # Exact shape of #790 (TTPI-1947-1994 / MHL-1874-2025): a single row names
+    # an overlapping polity as both predecessor and successor. Neither adj nor
+    # pred_adj alone has a cycle, and overlapping spans avoid Signal B.
+    rows = [
+        _polity_row(
+            "AAA-1947-1994",
+            1947,
+            1994,
+            predecessor="BBB-1874-2025",
+            successor="BBB-1874-2025",
+        ),
+        _polity_row("BBB-1874-2025", 1874, 2025),
+    ]
+    mod = _setup_chain_fixture(tmp_path, monkeypatch, rows, succ_only=1, pred_only=1)
+    rc = mod.main()
+    out = capsys.readouterr().out
+    assert rc == 1
+    assert "CYCLE (combined):" in out
+    assert "AAA-1947-1994" in out
+    assert "BBB-1874-2025" in out
+
+
+def test_chain_integrity_combined_graph_three_cycle(tmp_path, monkeypatch, capsys):
+    # Mixed 3-cycle: A -> B via successor, B -> C and C -> A via reversed predecessor.
+    # Neither adj nor pred_adj alone is cyclic.
+    rows = [
+        _polity_row(
+            "AAA-1900-2000",
+            1900,
+            2000,
+            predecessor="CCC-1900-2000",
+            successor="BBB-1900-2000",
+        ),
+        _polity_row("BBB-1900-2000", 1900, 2000),
+        _polity_row("CCC-1900-2000", 1900, 2000, predecessor="BBB-1900-2000"),
+    ]
+    mod = _setup_chain_fixture(tmp_path, monkeypatch, rows, succ_only=1, pred_only=2)
+    rc = mod.main()
+    out = capsys.readouterr().out
+    assert rc == 1
+    assert "CYCLE (combined):" in out
+    assert "AAA-1900-2000" in out
+    assert "BBB-1900-2000" in out
+    assert "CCC-1900-2000" in out
+
+
 def test_chain_integrity_subnational_broken_wiki_link(tmp_path, monkeypatch, capsys):
     rows = [_polity_row("ITA-ABM-1861-2025", 1861, 2025)]
     pages = {

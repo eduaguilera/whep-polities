@@ -1403,7 +1403,7 @@ TRP-1943-1951,British Military Administration of Tripolitania,1943,1951,national
 TRP-1951-1963,"Tripolitania Province (Kingdom of Libya, 1951-1963)",1951,1963,subnational,,,Africa,draft,2026-12-13,constructed,TRP-1943-1951,,proxy,314540.63,,,,geodesic_wgs84,
 TRS-1947-1954,Free Territory of Trieste,1947,1954,national,,,Europe,draft,2026-06-26,constructed,,1947,unassigned,,ITA-1919-1947,ITA-1947-2025,,,737
 TTO-1800-2025,Trinidad and Tobago,1800,2025,national,TTO,52,North America,draft,2026-04-13,cshapes-2.0,52,1886,assigned,4952.27,,,,geodesic_wgs84,
-TTPI-1947-1994,Trust Territory of the Pacific Islands,1947,1994,colonial,PCI,,Oceania,draft,2026-06-26,constructed,TTPI-1947-1994,,proxy,2025.85,CAR-1920-1945; MHL-1874-2025; SSM-1914-1945,MHL-1874-2025,,geodesic_wgs84,1791
+TTPI-1947-1994,Trust Territory of the Pacific Islands,1947,1994,colonial,PCI,,Oceania,draft,2026-06-26,constructed,TTPI-1947-1994,,proxy,2025.85,CAR-1920-1945; SSM-1914-1945,,,geodesic_wgs84,1791
 TUN-1800-1881,Beylik of Tunis,1800,1881,national,TUN,616,Africa,draft,2026-04-13,cshapes-2.0,616,1886,proxy,155450.45,,TUN-1881-2025,,geodesic_wgs84,
 TUN-1881-2025,Tunisia,1881,2025,national,TUN,616,Africa,draft,2026-04-13,cshapes-2.0,616,1886,assigned,155450.45,TUN-1800-1881,,,geodesic_wgs84,
 TUR-1800-1913,"Turkey (Anatolia, to 1913)",1800,1913,national,TUR,640,Asia,draft,2026-04-16,cshapes-2.0,640,1923,estimate,780179.64,,TUR-1913-1914,,geodesic_wgs84,
