@@ -274,8 +274,10 @@ def build() -> pd.DataFrame:
             lo = pd.Timestamp(year=s, month=1, day=1)
             hi = pd.Timestamp(year=last, month=12, day=31)
             ov = feats.copy()
+            # Both [lo, hi] and CShapes [gwsdate, gwedate] are inclusive calendar-day
+            # intervals, so add 1 to include both endpoint days (365 for a non-leap year).
             ov["overlap_days"] = (ov[["gwedate"]].clip(upper=hi)["gwedate"]
-                                  - ov[["gwsdate"]].clip(lower=lo)["gwsdate"]).dt.days
+                                  - ov[["gwsdate"]].clip(lower=lo)["gwsdate"]).dt.days + 1
             ov = ov[ov["overlap_days"] >= MIN_OVERLAP_DAYS].sort_values(
                 ["gwsdate", "gwedate"], kind="mergesort"
             )
