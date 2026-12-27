@@ -413,6 +413,141 @@ class TestStage19CompositionOverlaps(unittest.TestCase):
                 routes = self.mod.routing_table(include_matcher=False)
             self.assertEqual(list(routes.keys()), ["BAR-1920-1940"])
 
+    def test_routing_table_resolves_blank_alias_bounds_from_polity_span(self):
+        with tempfile.TemporaryDirectory() as td:
+            polities = os.path.join(td, "polities_database.csv")
+            aliases = os.path.join(td, "applied_aliases.csv")
+            with open(polities, "w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(["polity_code", "start_year", "end_year", "wiki_status"])
+                w.writerow(["COD-1910-1960", "1910", "1960", "active"])
+                w.writerow(["FID-1887-1954", "1887", "1954", "active"])
+                w.writerow(["SAR-1800-1860", "1800", "1860", "active"])
+                w.writerow(["DED-1900-1950", "1900", "1950", "superseded"])
+            with open(aliases, "w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(["source_label", "source", "year_start", "year_end", "polity_code"])
+                # Both bounds blank -> [start_year, end_year - 1]
+                w.writerow(["Belgian Congo", "", "", "", "COD-1910-1960"])
+                # Blank year_end only -> [year_start, end_year - 1]
+                w.writerow(["indochina", "", "1887", "", "FID-1887-1954"])
+                # Blank year_start only -> [start_year, explicit year_end]
+                w.writerow(["italy", "iia", "", "1860", "SAR-1800-1860"])
+                # Non-blank malformed bound must NOT silently inherit polity start
+                w.writerow(["Corrupt", "iia", "abc", "", "COD-1910-1960"])
+                # Dead polity blank-bound alias ignored
+                w.writerow(["Old Colony", "", "", "", "DED-1900-1950"])
+                # Explicit year_start beyond end_year - 1 is inverted -> skipped
+                w.writerow(["Too Late", "", "1960", "", "COD-1910-1960"])
+            with (
+                mock.patch.object(self.mod, "POLITIES", polities),
+                mock.patch.object(self.mod, "ALIASES", aliases),
+            ):
+                routes = self.mod.routing_table(include_matcher=False)
+            self.assertEqual(routes["COD-1910-1960"], [("", 1910, 1959, "Belgian Congo", "alias")])
+            self.assertEqual(routes["FID-1887-1954"], [("", 1887, 1953, "indochina", "alias")])
+            self.assertEqual(routes["SAR-1800-1860"], [("iia", 1800, 1860, "italy", "alias")])
+            self.assertNotIn("DED-1900-1950", routes)
+
+    def test_main_tracks_alias_visible_per_overlapping_alias_pair(self):
+        with tempfile.TemporaryDirectory() as td:
+            polities = os.path.join(td, "polities_database.csv")
+            aliases = os.path.join(td, "applied_aliases.csv")
+            registry = os.path.join(td, "polity_composition.csv")
+            routings = os.path.join(td, "match_confidence.csv")
+            out_csv = os.path.join(td, "composition_overlaps.csv")
+
+            with open(polities, "w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(["polity_code", "start_year", "end_year", "wiki_status"])
+                w.writerow(["WHL-1920-1935", "1920", "1935", "active"])
+                w.writerow(["PRT-1920-1935", "1920", "1935", "active"])
+                w.writerow(["WHL2-1920-1935", "1920", "1935", "active"])
+                w.writerow(["PRT2-1920-1935", "1920", "1935", "active"])
+            with open(aliases, "w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(["source_label", "source", "year_start", "year_end", "polity_code"])
+                # Case A: wildcard alias on BOTH sides + mitchell matcher on BOTH sides.
+                # Alias pair produces "(any)", NOT "mitchell"; mitchell must be alias_visible=no.
+                w.writerow(["whole wild", "", "1921", "1931", "WHL-1920-1935"])
+                w.writerow(["part wild", "", "1921", "1931", "PRT-1920-1935"])
+                # Case B: disjoint-year aliases on same source bridged by matcher routings.
+                w.writerow(["whole early", "iia", "1920", "1924", "WHL2-1920-1935"])
+                w.writerow(["part late", "iia", "1926", "1930", "PRT2-1920-1935"])
+            with open(routings, "w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(["polity_code", "source", "year_min", "year_max", "source_label", "method"])
+                w.writerow(["WHL-1920-1935", "mitchell", "1921", "1931", "whole wild", "applied_alias"])
+                w.writerow(["PRT-1920-1935", "mitchell", "1921", "1931", "part wild", "applied_alias"])
+                w.writerow(["WHL2-1920-1935", "iia", "1926", "1930", "whole iso", "iso"])
+                w.writerow(["PRT2-1920-1935", "iia", "1920", "1924", "part iso", "iso"])
+            with open(registry, "w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(["whole_code", "part_code"])
+                w.writerow(["WHL-1920-1935", "PRT-1920-1935"])
+                w.writerow(["WHL2-1920-1935", "PRT2-1920-1935"])
+
+            with (
+                mock.patch.object(self.mod, "POLITIES", polities),
+                mock.patch.object(self.mod, "ALIASES", aliases),
+                mock.patch.object(self.mod, "REGISTRY", registry),
+                mock.patch.object(self.mod, "ROUTINGS", routings),
+                mock.patch.object(self.mod, "OUT", out_csv),
+                mock.patch.object(
+                    sys,
+                    "argv",
+                    ["19_composition_overlaps.py", "--layer-b", os.path.join(td, "missing.parquet"), "--write"],
+                ),
+            ):
+                rc = self.mod.main()
+            self.assertEqual(rc, 0)
+            with open(out_csv, newline="", encoding="utf-8") as fh:
+                by_key = {(r["whole_code"], r["part_code"], r["source"]): r for r in csv.DictReader(fh)}
+            self.assertEqual(by_key[("WHL-1920-1935", "PRT-1920-1935", "(any)")]["alias_visible"], "yes")
+            self.assertEqual(by_key[("WHL-1920-1935", "PRT-1920-1935", "mitchell")]["alias_visible"], "no")
+            self.assertEqual(by_key[("WHL2-1920-1935", "PRT2-1920-1935", "iia")]["alias_visible"], "no")
+
+    def test_check_keys_catches_unranged_alias_and_false_positive_alias_visible(self):
+        with tempfile.TemporaryDirectory() as td:
+            polities = os.path.join(td, "polities_database.csv")
+            aliases = os.path.join(td, "applied_aliases.csv")
+            out_csv = os.path.join(td, "composition_overlaps.csv")
+            with open(polities, "w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(["polity_code", "start_year", "end_year", "wiki_status"])
+                w.writerow(["COD-1910-1960", "1910", "1960", "active"])
+                w.writerow(["COD-LEO-1933-1962", "1933", "1962", "active"])
+            with open(aliases, "w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(["source_label", "source", "year_start", "year_end", "polity_code"])
+                w.writerow(["Belgian Congo", "", "", "", "COD-1910-1960"])
+                w.writerow(["belgian congo: leopoldville", "whep-normalize", "1933", "1959", "COD-LEO-1933-1962"])
+            registry = [{"whole_code": "COD-1910-1960", "part_code": "COD-LEO-1933-1962"}]
+
+            # Case A: missing row from unranged alias must fail check_keys
+            with open(out_csv, "w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(["whole_code", "part_code", "source", "year_first", "year_last", "alias_visible"])
+            with (
+                mock.patch.object(self.mod, "POLITIES", polities),
+                mock.patch.object(self.mod, "ALIASES", aliases),
+                mock.patch.object(self.mod, "OUT", out_csv),
+            ):
+                self.assertEqual(self.mod.check_keys(registry), 1)
+
+            # Case B: present unranged-alias row plus spurious alias_visible=yes row on another source
+            with open(out_csv, "w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(["whole_code", "part_code", "source", "year_first", "year_last", "alias_visible"])
+                w.writerow(["COD-1910-1960", "COD-LEO-1933-1962", "whep-normalize", "1933", "1959", "yes"])
+                w.writerow(["COD-1910-1960", "COD-LEO-1933-1962", "mitchell", "1933", "1959", "yes"])
+            with (
+                mock.patch.object(self.mod, "POLITIES", polities),
+                mock.patch.object(self.mod, "ALIASES", aliases),
+                mock.patch.object(self.mod, "OUT", out_csv),
+            ):
+                self.assertEqual(self.mod.check_keys(registry), 1)
+
 
 class TestStage25SamePolityOverlaps(unittest.TestCase):
     def setUp(self):

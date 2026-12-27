@@ -120,10 +120,27 @@ CONTAINMENT_BASELINE = frozenset({
 
 
 def year(value):
+    if isinstance(value, bool):
+        return None
     try:
         return int(str(value).strip())
     except (TypeError, ValueError):
         return None
+
+
+def _resolve_alias_bounds(row, spans):
+    """Resolve inclusive `(year_start, year_end)`, filling blank bounds from `spans`."""
+    code = (row.get("polity_code") or "").strip()
+    if not code:
+        return None, None
+    raw_ys = (row.get("year_start") or "").strip()
+    raw_ye = (row.get("year_end") or "").strip()
+    span = spans.get(code)
+    ys = (span[0] if span is not None else None) if raw_ys == "" else year(raw_ys)
+    ye = (span[1] if span is not None else None) if raw_ye == "" else year(raw_ye)
+    if ys is None or ye is None or ys > ye:
+        return None, None
+    return ys, ye
 
 
 def main() -> int:
@@ -295,11 +312,20 @@ def main() -> int:
         )
 
     # --- check C: data reaching both sides of a pair must be recorded ----------------------
+    polity_spans = {}
+    for code, prow in rows.items():
+        if (prow.get("wiki_status") or "").strip() in DEAD_STATUS:
+            continue
+        ps, pe = year(prow.get("start_year")), year(prow.get("end_year"))
+        if ps is not None and pe is not None and ps < pe:
+            polity_spans[code] = (ps, pe - 1)
+
     alias = defaultdict(list)
     with open(ALIAS_MAP, encoding="utf-8") as fh:
         for a in csv.DictReader(fh):
+            code = (a.get("polity_code") or "").strip()
             src = (a.get("source") or "").strip()
-            ys, ye = year(a.get("year_start")), year(a.get("year_end"))
+            ys, ye = _resolve_alias_bounds(a, polity_spans)
             # A BLANK `source` IS A WILDCARD, NOT AN ABSENCE. Such an alias routes its label from
             # ANY source, which is exactly how the matchers apply it. Skipping those rows made this
             # check blind to 188 of the alias map's 992 rows (19%), and to 62 polities reachable
@@ -308,8 +334,13 @@ def main() -> int:
             # (fao1952 routes 'Syria and Lebanon' to the whole and 'Syria' to the part) and
             # JPN-1895-1945 <- RYU-1937-1945. Check C exists to stop a double count going
             # unrecorded; a fifth of the routing was exempt from it.
-            if ys is not None and ye is not None:
-                alias[a["polity_code"]].append((src, ys, ye, a.get("source_label") or ""))
+            #
+            # Blank `year_start` / `year_end` inherit the target polity's inclusive coverage
+            # `[start_year, end_year - 1]` (matching `matchlib.py` and `19_composition_overlaps.py`).
+            # Dropping unranged aliases blinded Check C to 9 live aliases on composition polities
+            # (issue #787).
+            if code and ys is not None and ye is not None:
+                alias[code].append((src, ys, ye, a.get("source_label") or ""))
 
     # The alias map is not the whole routing. Of the 832 label->polity routings the matcher made,
     # only 205 came from an alias; 627 (75%) resolved by iso/name/tokenset, and a part reached that

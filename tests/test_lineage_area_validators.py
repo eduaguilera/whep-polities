@@ -886,6 +886,7 @@ def _setup_composition_fixture(
     gpkg_records: list[dict],
     comp_rows: list[dict],
     overlap_rows: list[dict] | None = None,
+    alias_rows: list[dict] | None = None,
 ):
     mod = importlib.import_module("validate_composition_sums")
     ev = tmp_path / "wiki" / "polities" / "ev.md"
@@ -896,7 +897,7 @@ def _setup_composition_fixture(
     alias_csv = _write_csv(
         tmp_path / "label_alias_map.csv",
         ["source_label", "source", "year_start", "year_end", "polity_code"],
-        [],
+        alias_rows or [],
     )
     reg_csv = _write_csv(
         tmp_path / "polity_composition.csv",
@@ -1093,6 +1094,100 @@ def test_composition_sums_malformed_shared_cells_does_not_crash(
     out = capsys.readouterr().out
     assert rc == 1
     assert "shared_cells" in out
+
+
+def test_composition_sums_check_c_resolves_blank_alias_bounds(
+    tmp_path, monkeypatch, capsys
+):
+    db_rows = [
+        _polity_row("COD-1910-1960", 1910, 1960),
+        _polity_row("COD-LEO-1933-1962", 1933, 1962),
+        _polity_row("FID-1887-1954", 1887, 1954),
+        _polity_row("VNM-1887-1954", 1887, 1954),
+    ]
+    gpkg = [
+        {"polity_code": "COD-1910-1960", "geometry": _square(0, 0, 2.0)},
+        {"polity_code": "COD-LEO-1933-1962", "geometry": _square(0, 0, 1.0)},
+        {"polity_code": "FID-1887-1954", "geometry": _square(5, 5, 2.0)},
+        {"polity_code": "VNM-1887-1954", "geometry": _square(5, 5, 1.0)},
+    ]
+    comp = [
+        {
+            "whole_code": "COD-1910-1960",
+            "part_code": "COD-LEO-1933-1962",
+            "relation": "nested",
+            "overlap_sources": "",
+            "disposition": "none",
+            "evidence": "wiki/polities/ev.md",
+        },
+        {
+            "whole_code": "FID-1887-1954",
+            "part_code": "VNM-1887-1954",
+            "relation": "nested",
+            "overlap_sources": "",
+            "disposition": "none",
+            "evidence": "wiki/polities/ev.md",
+        },
+    ]
+    aliases = [
+        # Fully blank bounds on whole -> [1910, 1959]
+        {
+            "source_label": "Belgian Congo",
+            "source": "",
+            "year_start": "",
+            "year_end": "",
+            "polity_code": "COD-1910-1960",
+        },
+        {
+            "source_label": "belgian congo: leopoldville",
+            "source": "whep-normalize",
+            "year_start": "1933",
+            "year_end": "1959",
+            "polity_code": "COD-LEO-1933-1962",
+        },
+        # Part alias starting at exclusive end_year=1960 must NOT overlap [1910, 1959]
+        {
+            "source_label": "leopoldville post-1960",
+            "source": "iia",
+            "year_start": "1960",
+            "year_end": "1961",
+            "polity_code": "COD-LEO-1933-1962",
+        },
+        # Half-open alias (blank year_end) on whole -> [1887, 1953]
+        {
+            "source_label": "indochina",
+            "source": "",
+            "year_start": "1887",
+            "year_end": "",
+            "polity_code": "FID-1887-1954",
+        },
+        # Fully blank bounds on part with named source -> [1887, 1953]
+        {
+            "source_label": "viet nam",
+            "source": "iia",
+            "year_start": "",
+            "year_end": "",
+            "polity_code": "VNM-1887-1954",
+        },
+        # Non-blank malformed year_start must NOT silently inherit polity start_year
+        {
+            "source_label": "corrupt label",
+            "source": "mitchell",
+            "year_start": "not_a_year",
+            "year_end": "",
+            "polity_code": "VNM-1887-1954",
+        },
+    ]
+    mod = _setup_composition_fixture(
+        tmp_path, monkeypatch, db_rows, gpkg, comp, alias_rows=aliases
+    )
+    rc = mod.main()
+    out = capsys.readouterr().out
+    assert rc == 1
+    assert "COD-1910-1960 <- COD-LEO-1933-1962: whep-normalize" in out
+    assert "COD-1910-1960 <- COD-LEO-1933-1962: iia" not in out
+    assert "FID-1887-1954 <- VNM-1887-1954: iia" in out
+    assert "FID-1887-1954 <- VNM-1887-1954: mitchell" not in out
 
 
 # ---------------------------------------------------------------------------

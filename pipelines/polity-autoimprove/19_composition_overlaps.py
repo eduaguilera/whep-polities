@@ -57,6 +57,8 @@ OUT = os.path.join(STATE, "composition_overlaps.csv")
 REGISTRY = os.path.join(STATE, "polity_composition.csv")
 ALIASES = os.path.join(STATE, "applied_aliases.csv")
 ROUTINGS = os.path.join(STATE, "match_confidence.csv")
+POLITIES = os.path.join(REPO, "data/final/polities_database.csv")
+DEAD_STATUS = ("retired", "superseded")
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extdata
@@ -82,18 +84,55 @@ def year(v):
     return int(f)
 
 
+def polity_spans() -> dict[str, tuple[int, int]]:
+    """{polity_code: (start_year, end_year - 1)} for live polities with valid spans.
+
+    Polity `end_year` is exclusive (`[start_year, end_year)`), while alias bounds are
+    inclusive (`[year_start, year_end]`). Blank alias bounds inherit the target polity's
+    inclusive coverage `[start_year, end_year - 1]`, matching matchlib.py.
+    """
+    spans = {}
+    with open(POLITIES, newline="", encoding="utf-8-sig") as fh:
+        for r in csv.DictReader(fh):
+            code = (r.get("polity_code") or "").strip()
+            if not code or (r.get("wiki_status") or "").strip() in DEAD_STATUS:
+                continue
+            s, e = year(r.get("start_year")), year(r.get("end_year"))
+            if s is not None and e is not None and s < e:
+                spans[code] = (s, e - 1)
+    return spans
+
+
+def _resolve_alias_bounds(row, spans):
+    """Resolve inclusive `(year_start, year_end)`, filling blank bounds from `spans`."""
+    code = (row.get("polity_code") or "").strip()
+    if not code:
+        return None, None
+    raw_y0 = (row.get("year_start") or "").strip()
+    raw_y1 = (row.get("year_end") or "").strip()
+    span = spans.get(code)
+    y0 = (span[0] if span is not None else None) if raw_y0 == "" else year(raw_y0)
+    y1 = (span[1] if span is not None else None) if raw_y1 == "" else year(raw_y1)
+    if y0 is None or y1 is None or y0 > y1:
+        return None, None
+    return y0, y1
+
+
 def routing_table(include_matcher=True):
     """(source, y0, y1, label, method) per polity, from the alias map AND the matcher's own output.
 
     A BLANK alias `source` is a wildcard, matching any source -- the same reading the matchers use.
-    `include_matcher=False` reads the tracked alias map only: that is the part CI can recompute.
+    Blank `year_start` / `year_end` inherit the target polity's `[start_year, end_year - 1]` span,
+    matching matchlib.py. `include_matcher=False` reads the tracked alias map only: that is the
+    part CI can recompute.
     """
+    spans = polity_spans()
     out = defaultdict(list)
     with open(ALIASES, newline="", encoding="utf-8") as fh:
         for a in csv.DictReader(fh):
             code = (a.get("polity_code") or "").strip()
-            y0, y1 = year(a.get("year_start")), year(a.get("year_end"))
-            if code and y0 is not None and y1 is not None and y0 <= y1:
+            y0, y1 = _resolve_alias_bounds(a, spans)
+            if code and y0 is not None and y1 is not None:
                 out[code].append(
                     ((a.get("source") or "").strip(), y0, y1, a.get("source_label") or "", "alias"))
     if include_matcher and os.path.exists(ROUTINGS):
@@ -204,10 +243,13 @@ def check_keys(registry) -> int:
         if ry0 is None or ry1 is None or ry0 > y0 or ry1 < y1:
             problems.append(f"{k[0]} <- {k[1]} {k[2]}: aliases alone overlap {y0}-{y1}, the table "
                             f"records {r.get('year_first')}-{r.get('year_last')}")
-    for k in sorted(committed):
+    for k, r in sorted(committed.items()):
         if (k[0], k[1]) not in registered:
             problems.append(f"{k[0]} <- {k[1]} {k[2]}: row names a pair polity_composition.csv "
                             f"no longer registers")
+        elif r.get("alias_visible") == "yes" and k not in want:
+            problems.append(f"{k[0]} <- {k[1]} {k[2]}: table says alias_visible='yes', but no "
+                            f"overlapping alias pair produces this key")
     if problems:
         print(f"STALE KEYS {os.path.relpath(OUT, REPO)}: {len(problems)} problem(s); rerun "
               f"with --write on layer B", file=sys.stderr)
@@ -263,7 +305,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         seen_pairs.add((whole, part))
         pairs = defaultdict(lambda: {"y0": None, "y1": None, "w": set(), "p": set(),
-                                     "wm": set(), "pm": set()})
+                                     "wm": set(), "pm": set(), "alias_pair": False})
         for wsrc, wy0, wy1, wlab, wm in routes.get(whole, []):
             for psrc, py0, py1, plab, pm in routes.get(part, []):
                 if wsrc and psrc and wsrc != psrc:
@@ -276,6 +318,8 @@ def main(argv: list[str] | None = None) -> int:
                 e["y1"] = hi if e["y1"] is None else max(e["y1"], hi)
                 e["w"].add(wlab); e["p"].add(plab)
                 e["wm"].add(wm); e["pm"].add(pm)
+                if wm == "alias" and pm == "alias":
+                    e["alias_pair"] = True
         for src, e in sorted(pairs.items()):
             cells, items = (None, None)
             if src != "(any)":
@@ -289,7 +333,7 @@ def main(argv: list[str] | None = None) -> int:
                 "part_method": ";".join(sorted(e["pm"])),
                 "shared_item_units": "" if items is None else items,
                 "shared_cells": "" if cells is None else cells,
-                "alias_visible": "yes" if ("alias" in e["wm"] and "alias" in e["pm"]) else "no",
+                "alias_visible": "yes" if e["alias_pair"] else "no",
             })
 
     rows.sort(key=lambda r: (r["alias_visible"], r["whole_code"], r["part_code"], r["source"]))
@@ -332,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
         # not to the fieldnames.
         try:
             with os.fdopen(fd, "w", newline="", encoding="utf-8") as fh:
-                w = csv.DictWriter(fh, fieldnames=cols)
+                w = csv.DictWriter(fh, fieldnames=cols, lineterminator="\n")
                 w.writeheader()
                 w.writerows(rows)
             os.replace(tmp, OUT)

@@ -1,14 +1,21 @@
 whole_code,part_code,source,year_first,year_last,whole_labels,part_labels,whole_method,part_method,shared_item_units,shared_cells,alias_visible
-AEF-1910-1960,CAF-1919-1960,iia,1922,1931,congo,central african republic,alias;applied_alias,iso,4,10,no
-AEF-1910-1960,GAB-1919-1960,iia,1919,1932,congo,gabon,alias;applied_alias,iso,8,17,no
-AEF-1910-1960,TCD-1919-1960,iia,1922,1924,congo,chad,alias;applied_alias,iso,2,6,no
-AEF-1910-1960,TCD-1919-1960,mitchell,1939,1951,French Equat Africa,chad,alias,iso,0,0,no
-AOF-1895-1960,BEN-1898-1960,whep-normalize,1959,1959,french west africa (former),french dahomey,alias,alias,0,0,yes
-AOF-1895-1960,BFA-1947-1960,whep-normalize,1959,1959,french west africa (former),french upper volta,alias,alias,0,0,yes
-AOF-1895-1960,CIV-1947-1960,whep-normalize,1959,1959,french west africa (former),french ivory coast,alias,alias,0,0,yes
-AOF-1895-1960,MLI-1944-1960,whep-normalize,1959,1959,french west africa (former),mali,alias,alias,0,0,yes
-AOF-1895-1960,NER-1947-1960,whep-normalize,1959,1959,french west africa (former),french niger,alias,alias,0,0,yes
-AOF-1895-1960,SEN-1886-1960,whep-normalize,1959,1959,french west africa (former),french senegal,alias,alias,0,0,yes
+AEF-1910-1960,CAF-1919-1960,iia,1922,1931,French Equat Africa;congo,central african republic,alias;applied_alias,iso,4,10,no
+AEF-1910-1960,CAF-1919-1960,mitchell,1958,1959,French Equat Africa,central african republic,alias,iso,0,0,no
+AEF-1910-1960,GAB-1919-1960,iia,1919,1932,French Equat Africa;congo,gabon,alias;applied_alias,iso,8,17,no
+AEF-1910-1960,TCD-1919-1960,iia,1922,1924,French Equat Africa;congo,chad,alias;applied_alias,iso,2,6,no
+AEF-1910-1960,TCD-1919-1960,mitchell,1930,1959,French Equat Africa,chad,alias,iso,0,0,no
+AOF-1895-1960,BEN-1898-1960,iia,1930,1945,French W Africa;French West Africa;french west africa,benin,alias;applied_alias,iso,0,0,no
+AOF-1895-1960,BEN-1898-1960,mitchell,1921,1959,French W Africa;French West Africa,benin,alias,iso,0,0,no
+AOF-1895-1960,BFA-1947-1960,mitchell,1948,1959,French W Africa;French West Africa,burkina faso,alias,iso,0,0,no
+AOF-1895-1960,CIV-1947-1960,mitchell,1947,1959,French W Africa;French West Africa,ivory coast,alias,iso,0,0,no
+AOF-1895-1960,GIN-1894-1958,iia,1922,1945,French W Africa;French West Africa;french west africa,guinea,alias;applied_alias,iso,0,0,no
+AOF-1895-1960,GIN-1894-1958,mitchell,1921,1957,French W Africa;French West Africa,guinea,alias,iso,0,0,no
+AOF-1895-1960,MLI-1944-1960,mitchell,1944,1959,French W Africa;French West Africa,mali,alias,iso,0,0,no
+AOF-1895-1960,MRT-1944-1960,iia,1944,1945,French W Africa;French West Africa;french west africa,mauritania,alias;applied_alias,iso,0,0,no
+AOF-1895-1960,MRT-1944-1960,mitchell,1944,1959,French W Africa;French West Africa,mauritania,alias,iso,0,0,no
+AOF-1895-1960,NER-1947-1960,mitchell,1947,1959,French W Africa;French West Africa,niger,alias,iso,0,0,no
+AOF-1895-1960,SEN-1886-1960,iia,1922,1945,French W Africa;French West Africa;french west africa,senegal,alias;applied_alias,iso,0,0,no
+AOF-1895-1960,SEN-1886-1960,mitchell,1895,1959,French W Africa;French West Africa,senegal,alias,iso,0,0,no
 AOI-1936-1941,ERI-1889-1952,fao1952,1937,1941,Africa Orientale Italiana;Ethiopia;Italian East Africa,eritrea,alias,name,34,66,no
 AOI-1936-1941,ERI-1889-1952,iia,1936,1937,Africa Orientale Italiana;Ethiopia;Italian East Africa,eritrea,alias,iso,1,0,no
 BFCM-1920-1960,FCM-1920-1960,iia,1933,1945,British and French Cameroons (combined reporting unit);british and french cameroons (combined reporting unit),cameroon,alias;applied_alias,iso,0,0,no
@@ -16,33 +23,50 @@ BLX-1850-1999,BEL-1831-2025,fao1952,1937,1940,Belgium and Luxembourg,belgium,ali
 BLX-1850-1999,LUX-1839-2025,fao1952,1937,1940,Belgium and Luxembourg,luxembourg,alias,name,0,0,no
 CAN-1949-2025,CAN-NL-1949-2025,fao1952,1949,1951,canada,Canada Newfoundland;canada  newfoundland;canada newfoundland,name,alias;applied_alias,1,2,no
 CHN-1921-1932,MAN-1921-1932,iia,1922,1931,"china, mainland","china, manchuria province of",applied_alias,alias,0,0,no
+CHN-1921-1932,MAN-1921-1932,mitchell,1921,1931,"china, mainland","china, manchuria province of",alias;applied_alias,alias;applied_alias,11,56,no
 CHN-1945-1947,MAN-1945-1950,iia,1945,1945,"china, mainland","china, manchuria province of",applied_alias,alias,0,0,no
 DEU-1949-1990,BRL-1949-1990,fao1952,1949,1951,germany,Berlin;Germany Berlin;berlin;germany  berlin,name,alias;applied_alias,10,26,no
-FID-1887-1954,KHM-1907-1953,mitchell,1907,1948,indochina,cambodia;indochina cambodia,applied_alias,alias;iso,7,0,no
-FID-1887-1954,LAO-1893-1954,mitchell,1936,1948,indochina,indochina laos;lao,applied_alias,alias;iso,5,0,no
-FID-1887-1954,VNM-1887-1954,mitchell,1887,1948,indochina,indochina viet nam;viet nam,applied_alias,alias;applied_alias,9,0,no
+FID-1887-1954,KHM-1907-1953,iia,1930,1943,indochina,cambodia,alias,iso,0,0,no
+FID-1887-1954,KHM-1907-1953,mitchell,1907,1952,indochina,cambodia;indochina cambodia,alias;applied_alias,alias;iso,7,0,no
+FID-1887-1954,LAO-1893-1954,mitchell,1936,1953,indochina,indochina laos;lao,alias;applied_alias,alias;iso,5,0,no
+FID-1887-1954,VNM-1887-1954,mitchell,1887,1953,indochina,indochina viet nam;viet nam,alias;applied_alias,alias;applied_alias,9,0,no
+GBM-1895-1946,STS-1826-1946,iia,1930,1944,british malaya,singapore,name,alias,0,0,no
 GBR-1921-2025,GBR-GB-1800-2025,fao1952,1937,1951,united kingdom,Great Britain;United Kingdom Great Britain;great britain;united kingdom great britain,name,alias;applied_alias,5,6,no
 GCT-1919-1956,GHA-1898-1957,mitchell,1919,1955,Gold Coast and British Togoland;gold coast and british togoland,ghana,alias;applied_alias,iso,0,0,no
+IDN-1800-1945,IDN-JVM-1800-1949,iia,1909,1944,indonesia,java and madura;java and madura (dutch east indies),iso,name,0,0,no
+IDN-1800-1945,IDN-JVM-1800-1949,mitchell,1900,1944,indonesia,Java and Madura (Dutch East Indies);java and madura (dutch east indies),iso,alias;applied_alias,0,0,no
 IDN-1949-1963,IDN-BLB-1949-1951,fao1952,1949,1951,indonesia,Indonesia Bali and Lombok;indonesia bali and lombok,name,alias;applied_alias,2,6,no
 IDN-1949-1963,IDN-JVM-1949-1951,fao1952,1949,1951,indonesia,Indonesia Java and Madura;indonesia java and madura,name,alias;applied_alias,2,6,no
 IDN-1949-1963,IDN-OTH-1949-1951,fao1952,1949,1951,indonesia,Indonesia Other islands;indonesia other islands,name,alias;applied_alias,2,6,no
 IND-1937-1947,PAK-1937-1947,mitchell,1945,1946,india,pakistan,iso,iso,26,245,no
+JPN-1895-1945,KAR-1905-1945,iia,1914,1935,japan,karafuto (japanese south sakhalin),iso,name,0,0,no
 JPN-1895-1945,RYU-1937-1945,iia,1937,1944,japan,Ryukyu Islands,iso,alias,0,0,no
 JPN-1895-1945,RYU-1937-1945,mitchell,1937,1944,japan,Ryukyu Islands,iso,alias,0,0,no
-KORP-1948-1953,PRK-1948-2025,fao1952,1948,1951,Korea;korea,Korea North;korea north,alias;applied_alias,alias;applied_alias,1,1,yes
 NGBC-1916-1960,BCM-1916-1961,fao1952,1950,1951,Nigeria and Br Cameroons;Nigeria and British cameroon;Nigeria and British cameroons;Nigeria and british cameroon,british cameroons,alias;applied_alias,name,0,0,no
 NGBC-1916-1960,NGA-1914-1960,fao1952,1950,1951,Nigeria and Br Cameroons;Nigeria and British cameroon;Nigeria and British cameroons;Nigeria and british cameroon,nigeria,alias;applied_alias,name,2,0,no
 NGBC-1916-1960,NGA-1914-1960,mitchell,1920,1959,Nigeria and British Cameroons (combined reporting unit);nigeria and british cameroons (combined reporting unit),nigeria,alias;applied_alias,iso,0,0,no
 SYL-1920-1944,LBN-1920-1944,fao1952,1937,1938,Syria and Lebanon,lebanon,alias,name,0,0,no
+SYL-1920-1944,LBN-1920-1944,iia,1922,1938,"syria and lebanon;syria and lebanon (french mandate, combined reporting unit)",lebanon;lebanon (1920-1944),name,iso;name,0,0,no
 SYL-1920-1944,LBN-1920-1944,mitchell,1940,1940,"Syria and Lebanon (French Mandate, combined reporting unit);syria and lebanon (french mandate, combined reporting unit)",lebanon,alias;applied_alias,iso,0,0,no
 SYL-1920-1944,SYR-1922-1946,fao1952,1937,1938,Syria and Lebanon,syria,alias,name,0,0,no
+SYL-1920-1944,SYR-1922-1946,iia,1922,1938,"syria and lebanon;syria and lebanon (french mandate, combined reporting unit)",syrian arab republic,name,iso,0,0,no
 SYL-1920-1944,SYR-1922-1946,mitchell,1922,1940,"Syria and Lebanon (French Mandate, combined reporting unit);syria and lebanon (french mandate, combined reporting unit)",syrian arab republic,alias;applied_alias,iso,0,0,no
 SYL-1944-1953,LBN-1944-2025,fao1952,1949,1951,Syria and Lebanon;syria and lebanon,lebanon,alias;applied_alias,name,0,0,no
 SYL-1944-1953,LBN-1944-2025,mitchell,1944,1952,Syria and Lebanon;syria and lebanon,lebanon,alias;applied_alias,iso,0,0,no
-AEF-1910-1960,CAF-1919-1960,whep-normalize,1939,1951,French Equat Africa,french central african republic;french ubangi shari,alias,alias,0,0,yes
-AEF-1910-1960,COG-1919-1960,whep-normalize,1939,1951,French Equat Africa,french congo;french middle congo,alias,alias,0,0,yes
-AEF-1910-1960,GAB-1919-1960,whep-normalize,1939,1951,French Equat Africa,french gabon,alias,alias,0,0,yes
-AEF-1910-1960,TCD-1919-1960,whep-normalize,1939,1951,French Equat Africa,french chad,alias,alias,0,0,yes
+AEF-1910-1960,CAF-1919-1960,whep-normalize,1921,1959,French Equat Africa,french central african republic;french central african republic (former);french ubangi shari,alias,alias,0,0,yes
+AEF-1910-1960,COG-1919-1960,whep-normalize,1919,1959,French Equat Africa,french congo;french middle congo,alias,alias,0,0,yes
+AEF-1910-1960,GAB-1919-1960,whep-normalize,1919,1959,French Equat Africa,french gabon,alias,alias,0,0,yes
+AEF-1910-1960,TCD-1919-1960,whep-normalize,1921,1959,French Equat Africa,french chad,alias,alias,0,0,yes
+AOF-1895-1960,BEN-1898-1960,whep-normalize,1909,1959,French W Africa;French West Africa;french west africa (former),french dahomey,alias,alias,0,0,yes
+AOF-1895-1960,BFA-1947-1960,iia,1934,1940,French W Africa;French West Africa;french west africa,burkina faso,alias;applied_alias,alias,0,0,yes
+AOF-1895-1960,BFA-1947-1960,whep-normalize,1932,1959,French W Africa;French West Africa;french west africa (former),french upper volta,alias,alias,0,0,yes
+AOF-1895-1960,CIV-1947-1960,whep-normalize,1947,1959,French W Africa;French West Africa;french west africa (former),french ivory coast,alias,alias,0,0,yes
+AOF-1895-1960,GIN-1894-1958,whep-normalize,1909,1957,French W Africa;French West Africa,french guinea;french guinea (former),alias,alias,0,0,yes
+AOF-1895-1960,MLI-1944-1960,fishstat,1950,1959,French W Africa;French West Africa,Mali,alias,alias,0,0,yes
+AOF-1895-1960,MLI-1944-1960,whep-normalize,1959,1959,French W Africa;French West Africa;french west africa (former),mali,alias,alias,0,0,yes
+AOF-1895-1960,MRT-1944-1960,fishstat,1950,1959,French W Africa;French West Africa,Mauritania,alias,alias,0,0,yes
+AOF-1895-1960,NER-1947-1960,whep-normalize,1948,1959,French W Africa;French West Africa;french west africa (former),french niger,alias,alias,0,0,yes
+AOF-1895-1960,SEN-1886-1960,whep-normalize,1909,1959,French W Africa;French West Africa;french west africa (former),french dakar; french senegal;french senegal,alias,alias,0,0,yes
 AOI-1936-1941,ERI-1889-1952,whep-normalize,1928,1941,Africa Orientale Italiana;Ethiopia;Italian East Africa;ethiopia; italian eritrea; italian somaliland,british eritrea;italian eritrea,alias,alias,0,0,yes
 AOI-1936-1941,ETH-1936-1941,fao1952,1936,1941,Africa Orientale Italiana;Ethiopia;Italian East Africa,ethiopia,alias,alias;applied_alias,56,136,yes
 AOI-1936-1941,ETH-1936-1941,iia,1936,1941,Africa Orientale Italiana;Ethiopia;Italian East Africa,ethiopia;ethiopia pdr,alias,alias;iso,1,1,yes
@@ -65,7 +89,7 @@ BWI-1833-1962,BHS-1800-2025,fao1952,1937,1951,British West Indies;british west i
 BWI-1833-1962,BRB-1800-2025,fao1952,1937,1951,British West Indies;british west indies,Br West Indies Barbados;British West Indies Barbados;br west indies barbados;british west indies  barbados,alias;applied_alias,alias;applied_alias,1,2,yes
 BWI-1833-1962,DMA-1800-2025,fao1952,1938,1951,British West Indies;british west indies,British West Indies Dominica;british west indies dominica,alias;applied_alias,alias;applied_alias,0,0,yes
 BWI-1833-1962,GRD-1800-2025,fao1952,1937,1951,British West Indies;british west indies,Br West Indies Grenada;British West Indies Grenada;Windward Islands  Grenada;br west indies grenada,alias;applied_alias,alias;applied_alias,0,0,yes
-BWI-1833-1962,JAM-1800-2025,fao1952,1937,1951,British West Indies;british west indies,Br W Indies Jamaica;British W Indies Jamaica;British West Indies Jamaica and Dependencies;br w indies jamaica,alias;applied_alias,alias;applied_alias;name,1,2,yes
+BWI-1833-1962,JAM-1800-2025,fao1952,1937,1951,British West Indies;british west indies,Br W Indies Jamaica;Br West Indies Jamaica;British W Indies Jamaica;British West Indies Jamaica and Dependencies,alias;applied_alias,alias;applied_alias;name,1,2,yes
 BWI-1833-1962,KNA-1800-2025,fao1952,1949,1951,British West Indies;british west indies,Br West Indies St Kitts-Nevis Anguilla;British West Indies St Kitts-Nevis;Leeward Islands  St Kitts & Nevis;br west indies st kitts-nevis anguilla,alias;applied_alias,alias;applied_alias,0,0,yes
 BWI-1833-1962,LCA-1838-2025,fao1952,1937,1951,British West Indies;british west indies,Br West Indies St Lucia;British West Indies St L cia;British West Indies St Lucia;Jamaica St Lucia,alias;applied_alias,alias;applied_alias,0,0,yes
 BWI-1833-1962,MSR-1800-2025,fao1952,1949,1951,British West Indies;british west indies,Br West Indies Montserrat;British West Indies Montserrat;Leeward Islands  Montserrat;br west indies montserrat,alias;applied_alias,alias;applied_alias,0,0,yes
@@ -87,7 +111,6 @@ CHL-OTR-1976-2025,CHL-AP-2007-2025,juan-subnational,1935,2023,Otras Regiones,Ari
 CHL-OTR-1976-2025,CHL-MA-1976-2025,juan-subnational,1935,2023,Otras Regiones,Magallanes,alias,alias,0,0,yes
 CHL-OTR-1976-2025,CHL-TA-1976-2025,juan-subnational,1935,2023,Otras Regiones,Tarapaca,alias,alias,0,0,yes
 CHN-1921-1932,MAN-1921-1932,(any),1921,1931,"china, mainland","china, manchuria province of",alias,alias,,,yes
-CHN-1921-1932,MAN-1921-1932,mitchell,1921,1931,"china, mainland","china, manchuria province of",alias;applied_alias,alias;applied_alias,11,56,yes
 CHN-1921-1932,MAN-1921-1932,trade-sources,1921,1931,China,"china, manchuria province of",alias,alias,0,0,yes
 CHN-1921-1932,MAN-1921-1932,whep-normalize,1925,1931,"china, mainland",china: manchuria;japanese manchukuo,alias,alias,0,0,yes
 CHN-1932-1945,CHN-P22-1939-1953,fao1952,1937,1944,"china;china, mainland",China 22 provinces;china 22 provinces,alias;name,alias;applied_alias,5,5,yes
@@ -116,27 +139,35 @@ CHN-1950-2025,CHN-P22-1939-1953,fao1952,1950,1952,China 22 provinces and Manchur
 CHN-1950-2025,CHN-P22-1939-1953,whep-normalize,1950,1952,"china, mainland","china: 22 provinces, mainland",alias,alias,0,0,yes
 CHT-1949-1950,CHN-1949-1950,whep-normalize,1949,1949,china; taiwan,"china, mainland",alias,alias,0,0,yes
 CHT-1949-1950,TWN-1945-2025,whep-normalize,1949,1949,china; taiwan,china taiwan,alias,alias,0,0,yes
-CHT-1950-2025,CHN-1950-2025,whep-normalize,1950,1960,"china: mainland, pescadores, taiwan;china; taiwan","china, mainland",alias,alias,0,0,yes
-CHT-1950-2025,TWN-1945-2025,whep-normalize,1950,1960,"china: mainland, pescadores, taiwan;china; taiwan",china taiwan,alias,alias,0,0,yes
+CHT-1950-2025,CHN-1950-2025,whep-normalize,1950,1960,"china (incl manchuria); taiwan;china: mainland, pescadores, taiwan;china; taiwan","china, mainland",alias,alias,0,0,yes
+CHT-1950-2025,TWN-1945-2025,whep-normalize,1950,1960,"china (incl manchuria); taiwan;china: mainland, pescadores, taiwan;china; taiwan",china taiwan,alias,alias,0,0,yes
+COD-1910-1960,COD-LEO-1933-1962,whep-normalize,1933,1959,Belgian Congo;Belgian Congo (fao1952),belgian congo: leopoldville,alias,alias,0,0,yes
+CODRU-1922-1960,COD-1910-1960,whep-normalize,1934,1948,belgian congo; belgian ruanda-urundi,Belgian Congo;Belgian Congo (fao1952),alias,alias,0,0,yes
 DEU-1949-1990,BRL-1949-1990,whep-normalize,1949,1959,germany,germany: berlin,alias,alias,0,0,yes
 F237-1954-1975,DRV-1954-1975,whep-normalize,1954,1957,viet nam;vietnam north; vietnam south,vietnam north,alias,alias,0,0,yes
 F237-1954-1975,RVN-1954-1975,faostat,1961,1974,Viet Nam,viet nam,alias,alias,0,0,yes
 F237-1954-1975,RVN-1954-1975,mitchell,1954,1960,Vietnam (combined reporting: DRV and RVN);viet nam;vietnam (combined reporting: drv and rvn),viet nam,alias;applied_alias,alias;applied_alias,18,184,yes
 F237-1954-1975,RVN-1954-1975,whep-normalize,1954,1957,viet nam;vietnam north; vietnam south,viet nam;vietnam south,alias,alias,0,0,yes
+FID-1887-1954,KHM-1907-1953,(any),1907,1953,indochina,indochina cambodia,alias,alias,,,yes
 FID-1887-1954,KHM-1907-1953,fao1952,1937,1951,"Indochina Cambodia, Laos and Viet Nam;indochina;indochina cambodia, laos and viet nam",cambodia;indochina cambodia;indochina: cambodia,alias;applied_alias,alias;applied_alias;name,3,5,yes
-FID-1887-1954,KHM-1907-1953,whep-normalize,1948,1953,french cambodia; french laos; french vietnam,french cambodia;indochina cambodia,alias,alias,0,0,yes
-FID-1887-1954,LAO-1893-1954,fao1952,1937,1951,"Indochina Cambodia, Laos and Viet Nam;indochina;indochina cambodia, laos and viet nam",indochina laos;laos,alias;applied_alias,alias;applied_alias;name,3,5,yes
-FID-1887-1954,LAO-1893-1954,whep-normalize,1948,1953,french cambodia; french laos; french vietnam,french laos;indochina laos,alias,alias,0,0,yes
+FID-1887-1954,KHM-1907-1953,whep-normalize,1913,1953,french cambodia; french laos; french vietnam;indochina,french cambodia;indochina cambodia,alias,alias,0,0,yes
+FID-1887-1954,LAO-1893-1954,(any),1936,1951,indochina,indochina laos,alias,alias,,,yes
+FID-1887-1954,LAO-1893-1954,fao1952,1936,1951,"Indochina Cambodia, Laos and Viet Nam;indochina;indochina cambodia, laos and viet nam",indochina laos;laos,alias;applied_alias,alias;applied_alias;name,3,5,yes
+FID-1887-1954,LAO-1893-1954,fishstat,1950,1953,indochina,Lao People's Democratic Republic,alias,alias,0,0,yes
+FID-1887-1954,LAO-1893-1954,whep-normalize,1913,1953,french cambodia; french laos; french vietnam;indochina,french laos;indochina laos,alias,alias,0,0,yes
+FID-1887-1954,VNM-1887-1954,(any),1887,1953,indochina,indochina viet nam;viet nam,alias,alias,,,yes
+FID-1887-1954,VNM-1887-1954,fao,1937,1953,indochina,Indochina Viet Nam,alias,alias,0,0,yes
 FID-1887-1954,VNM-1887-1954,fao1952,1937,1951,"Indochina Cambodia, Laos and Viet Nam;indochina;indochina cambodia, laos and viet nam",Indochina Viet Nam;Indochina: Viet Nam;indochina viet nam;indochina: viet nam,alias;applied_alias,alias;applied_alias,3,5,yes
-FID-1887-1954,VNM-1887-1954,whep-normalize,1948,1953,french cambodia; french laos; french vietnam,french vietnam;indochina viet nam;viet nam,alias,alias,0,0,yes
+FID-1887-1954,VNM-1887-1954,iia,1887,1953,indochina,viet nam,alias,alias;applied_alias,0,0,yes
+FID-1887-1954,VNM-1887-1954,whep-normalize,1934,1953,french cambodia; french laos; french vietnam;indochina,french annam; french cochinchina; french tonkin;french vietnam;indochina viet nam;viet nam,alias,alias,0,0,yes
 FMS-1909-1946,MYS-05-1909-1946,whep-normalize,1909,1939,british federated malay states,british negri sembilan,alias,alias,0,0,yes
 FMS-1909-1946,MYS-06-1909-1946,whep-normalize,1909,1939,british federated malay states,british pahang,alias,alias,0,0,yes
 FMS-1909-1946,MYS-08-1909-1946,whep-normalize,1909,1939,british federated malay states,british perak,alias,alias,0,0,yes
 FMS-1909-1946,MYS-10-1909-1946,whep-normalize,1909,1939,british federated malay states,british selangor,alias,alias,0,0,yes
 FNA-1912-1956,DZA-1919-1962,fao1952,1934,1955,French North Africa;french north africa,French North Africa Algeria;algeria;french north africa algeria,alias;applied_alias,alias;applied_alias,3,6,yes
 FNA-1912-1956,DZA-1919-1962,whep-normalize,1934,1954,french algeria; french morocco; french tunisia,algeria;french algeria,alias,alias,0,0,yes
-FNA-1912-1956,MAR-1911-1956,fao1952,1934,1955,French North Africa;french north africa,French Morocco;French North Africa Morocco;french morocco;french north africa morocco,alias;applied_alias,alias;applied_alias;name,3,6,yes
-FNA-1912-1956,MAR-1911-1956,whep-normalize,1934,1954,french algeria; french morocco; french tunisia,French Morocco;french morocco,alias,alias,0,0,yes
+FNA-1912-1956,MAR-1911-1956,fao1952,1934,1955,French North Africa;french north africa,French Morocco;French North Africa Morocco;Morocco;french morocco,alias;applied_alias,alias;applied_alias,3,6,yes
+FNA-1912-1956,MAR-1911-1956,whep-normalize,1934,1954,french algeria; french morocco; french tunisia,French Morocco;french morocco;french morocco (former),alias,alias,0,0,yes
 FNA-1912-1956,TUN-1881-2025,fao1952,1937,1951,French North Africa;french north africa,French North Africa Tunisia;french north africa tunisia;tunisia,alias;applied_alias,alias;applied_alias;name,3,6,yes
 FNA-1912-1956,TUN-1881-2025,whep-normalize,1934,1954,french algeria; french morocco; french tunisia,french tunisia,alias,alias,0,0,yes
 GBM-1895-1946,FMS-1909-1946,whep-normalize,1909,1939,british malaya,british federated malay states,alias,alias,0,0,yes
@@ -149,8 +180,8 @@ GCT-1919-1956,BTL-1920-1957,mitchell,1920,1955,Gold Coast and British Togoland;g
 GCT-1919-1956,BTL-1920-1957,whep-normalize,1934,1954,british gold coast; british togoland,British Togoland,alias,alias,0,0,yes
 GCT-1919-1956,GHA-1898-1957,fao1952,1919,1956,Gold Coast & Br Togoland;Gold Coast and Br Tog;Gold Coast and Br Togoland;Gold Coast and British Togoland,Gold Coast;gold coast,alias;applied_alias,alias;applied_alias,4,0,yes
 GCT-1919-1956,GHA-1898-1957,whep-normalize,1934,1954,british gold coast; british togoland,british gold coast,alias,alias,0,0,yes
-GKMT-1884-1912,GKM-1884-1912,mitchell,1900,1911,cameroon,cameroon,alias,alias,0,0,yes
-GKMT-1912-1916,GKM-1912-1916,mitchell,1912,1915,cameroon,cameroon,alias,alias,0,0,yes
+GKMT-1884-1912,GKM-1884-1912,mitchell,1900,1911,cameroon,cameroon,alias;applied_alias,alias,16,340,yes
+GKMT-1912-1916,GKM-1912-1916,mitchell,1912,1915,cameroon,cameroon,alias;applied_alias,alias,16,340,yes
 IDN-1800-1945,IDN-JVM-1800-1949,whep-normalize,1900,1944,dutch east indies;dutch east indies; dutch new guinea,dutch java; dutch madura,alias,alias,0,0,yes
 IDN-1800-1945,IDN-OUT-1800-1949,whep-normalize,1909,1944,dutch east indies;dutch east indies; dutch new guinea,dutch east indies: other islands,alias,alias,0,0,yes
 IDN-1949-1963,IDN-BLB-1949-1951,whep-normalize,1949,1950,dutch east indies,dutch bali; dutch lombok;indonesia: bali and lombok,alias,alias,0,0,yes
@@ -164,17 +195,19 @@ IDN-OUT-1800-1949,IDN-BLB-1800-1949,whep-normalize,1934,1948,dutch east indies: 
 IDN-OUT-1800-1949,IDN-SUM-1800-1949,whep-normalize,1922,1948,dutch east indies: other islands,dutch sumatra,alias,alias,0,0,yes
 IND-1937-1947,INU-1937-1947,fao1952,1934,1940,India (incl;India and Pakistan;India and pakistan;india (incl,India;india,alias;applied_alias,alias;applied_alias,1,1,yes
 IND-1937-1947,PAK-1937-1947,fao1952,1937,1940,India (incl;India and Pakistan;India and pakistan;india (incl,Pakistan;pakistan,alias;applied_alias,alias;applied_alias,1,1,yes
-IND-1937-1947,PAK-1937-1947,whep-normalize,1934,1946,british india;british india; british pakistan,british pakistan,alias,alias,0,0,yes
+IND-1937-1947,PAK-1937-1947,whep-normalize,1934,1946,british india;british india (excl burma);british india; british pakistan,british pakistan,alias,alias,0,0,yes
+JPN-1895-1945,KAR-1905-1945,whep-normalize,1909,1939,japan;japan; japan: ryukyu,japanese karafuto,alias,alias,0,0,yes
 JPN-1895-1945,RYU-1937-1945,federico_tena,1937,1938,Japan,Ryukyu Islands,alias,alias,0,0,yes
 JPN-1895-1945,RYU-1937-1945,whep-normalize,1937,1944,japan;japan; japan: ryukyu,Ryukyu Islands;japan: ryukyu,alias,alias,0,0,yes
 KOR-1945-1948,KRS-1945-1948,whep-normalize,1945,1947,japanese korea;korea north; korea south,japanese korea: south;korea south,alias,alias,0,0,yes
 KORP-1948-1953,KOR-1948-2025,fao1952,1948,1951,Korea;korea,*korea south;Korea South;korea south,alias;applied_alias,alias;applied_alias,6,4,yes
 KORP-1948-1953,KOR-1948-2025,whep-normalize,1948,1952,korea north; korea south,korea south,alias,alias,0,0,yes
+KORP-1948-1953,PRK-1948-2025,fao1952,1948,1951,Korea;korea,Korea North;korea north,alias;applied_alias,alias;applied_alias,1,1,yes
 MASG-1946-1963,MYS-1946-1957,fao1952,1946,1957,Malaya Federation of and Singapore;malaya federation of and singapore,Federation of Malaya;Malaya Fed of;Malaya Federation;Malaya Federation of,alias;applied_alias,alias;applied_alias,1,2,yes
 MASG-1946-1963,MYS-1946-1957,whep-normalize,1946,1956,british malaya;british malaya federation; british singapore;british malaya; british singapore,british malaya federation;malaya federation,alias,alias,0,0,yes
 MASG-1946-1963,SGP-1946-1963,fao1952,1946,1951,Malaya Federation of and Singapore;malaya federation of and singapore,Singapore including Christmas and Cocos Islands;singapore;singapore including christmas and cocos islands,alias;applied_alias,alias;applied_alias;name,1,2,yes
 MASG-1946-1963,SGP-1946-1963,whep-normalize,1946,1960,british malaya;british malaya federation; british singapore;british malaya; british singapore;british singapore; malaya federation,british singapore,alias,alias,0,0,yes
-MMR-1885-2025,MMR-LWR-1885-1890,mitchell,1885,1889,burma,myanmar,alias,alias,0,0,yes
+MMR-1885-2025,MMR-LWR-1885-1890,mitchell,1885,1889,burma,myanmar,alias,alias;applied_alias,0,0,yes
 MYS-1963-1965,SGP-1963-1965,faostat,1963,1964,Malaysia,Singapore,alias,alias,0,0,yes
 MYS-1963-1965,SGP-1963-1965,lassaletta-grassland-share,1963,1964,Malaysia,Singapore,alias,alias,0,0,yes
 NGA-1914-1960,NGA-N-1914-1961,whep-normalize,1914,1959,british nigeria;british nigeria: north; british nigeria: south;nigeria federation,british nigeria: north,alias,alias,0,0,yes
@@ -183,6 +216,8 @@ NGBC-1916-1960,BCM-1916-1961,whep-normalize,1934,1954,british nigeria: north; br
 NGBC-1916-1960,NGA-1914-1960,whep-normalize,1934,1954,british nigeria: north; british nigeria: south; british north cameroon; british south cameroon;british nigeria; british north cameroon; british south cameroon,british nigeria;british nigeria: north; british nigeria: south;nigeria federation,alias,alias,0,0,yes
 PRT-AZM-1800-2025,PRT-20-1800-2025,whep-normalize,1948,1960,"portugal: azores, madeira",portugal: azores,alias,alias,0,0,yes
 PRT-AZM-1800-2025,PRT-30-1800-2025,whep-normalize,1925,1952,"portugal: azores, madeira",portugal: madeira,alias,alias,0,0,yes
+RPM-1934-1952,RYU-1937-1945,fao1952,1937,1944,Ryukyus Palau and Marianas,Ryukyu Islands;ryukyu islands,alias,alias;applied_alias,0,0,yes
+RPM-1934-1952,RYU-1945-1972,fao1952,1945,1951,Ryukyus Palau and Marianas;ryukyus palau and marianas,Ruyukyu Is;Ryukyu Is;Ryukyu Islands;ruyukyu is,alias;applied_alias,alias;applied_alias,0,0,yes
 SJM-1930-2025,JMY-1930-2025,whep-normalize,1937,1948,"norway: jan mayen, svalbard;norway: svalbard and jan mayen",norway: jan mayen,alias,alias,0,0,yes
 SJM-1930-2025,SVB-1925-2025,whep-normalize,1937,1949,"norway: jan mayen, svalbard;norway: svalbard and jan mayen",norway: svalbard,alias,alias,0,0,yes
 SSM-1914-1945,CAR-1920-1945,whep-normalize,1921,1940,japanese caroline islands; japanese mariana islands; japanese marshall islands; japanese palau;japanese south pacific;us pacific islands,japanese caroline islands,alias,alias,0,0,yes
@@ -212,6 +247,3 @@ WIN-1833-1960,LCA-1838-2025,fao1952,1937,1951,British West Indies Windward Islan
 WIN-1833-1960,LCA-1838-2025,whep-normalize,1925,1954,british windward islands,british saint lucia,alias,alias,0,0,yes
 WIN-1833-1960,VCT-1833-2025,fao1952,1939,1951,British West Indies Windward Islands;Windward Islands;british west indies  windward islands;british west indies windward islands,Br West Indies St Vincent;British West Indies St Vincent;Jamaica St Vincent;Windward Islands  St Vincent,alias;applied_alias,alias;applied_alias,4,4,yes
 WIN-1833-1960,VCT-1833-2025,whep-normalize,1925,1954,british windward islands,british saint vincent,alias,alias,0,0,yes
-JPN-1895-1945,KAR-1905-1945,whep-normalize,1909,1939,japan,japanese karafuto,alias,alias,,,yes
-RPM-1934-1952,RYU-1937-1945,fao1952,1937,1944,Ryukyus Palau and Marianas,Ryukyu Islands,alias,alias,,,yes
-RPM-1934-1952,RYU-1945-1972,fao1952,1945,1951,Ryukyus Palau and Marianas,Ruyukyu Is;Ryukyu Is;Ryukyu Islands,alias,alias,,,yes
