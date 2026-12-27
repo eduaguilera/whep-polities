@@ -112,3 +112,24 @@ Classify every PR in its description:
 - **Science decision.** Changes where defensible alternatives exist and territorial assignments or areas differ, such as a historical border split, a reporting-unit scope choice, or a conflicting source claim not already settled by WP-P1 through WP-P8. State the alternatives and the affected rows explicitly.
 
 Never guess or invent historical border dates, areas, references, or polygon bindings. Verify each claim against primary or published sources and cite it on the polity page.
+
+## Unified research sources wiki
+
+Before searching the web for a historical territorial source, statistical yearbook, or archive—or adding a new scan to `dig-a`—check the unified WHEP research sources catalog, which indexes `whep-polities` (`wiki/sources/`), `eduaguilera/whep` pins, `dig-a` books, `saco:whep-extract/`, and `saco:research-sources/`:
+
+- **Git repo (private).** `lbm364dl/whep-wiki` (local checkout: `~/whep-wiki`).
+- **Unified SACO hub.** `saco:agents/dig-a-online/` (`sources.jsonl`, `sources.csv`, `summary.json`, `index.md`, and `manifest_wiki.json` sit beside `dig-a`'s `manifest.json`, `blobs/`, `books/`, `runs/`, and `exports.tar.gz`).
+- **Shared raw scan blobs (`dig-a` compatible).** `saco:agents/dig-a-online/blobs/<sha256>.<ext>`.
+
+Quick commands (from `~/whep-wiki`):
+
+```bash
+# Search across all indexed WHEP sources
+python3 -m scripts.query --text "..." --polity ESP --year 1932
+
+# Propose a new source (and optionally upload a raw PDF to shared blobs)
+python3 -m scripts.propose --title "..." --kind candidate --url "..."
+
+# Refresh when dig-a pushes new work
+python3 -m scripts.harvest_all --if-diga-changed --log && python3 -m scripts.validate && python3 -m scripts.sync_saco
+```
