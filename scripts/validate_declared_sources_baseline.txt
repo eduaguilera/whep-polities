@@ -41,7 +41,6 @@ decolonization_events           #  6 pages,  6 data-receiving, 1,181 rows
 cow_state_system                #  6 pages,  6 data-receiving, 1,181 rows -- almost certainly the registered cow-state-system-v2024 under its underscore name, but the six pages predate that record and none of them says which vintage, so the rename is not evidence-free
 iia-agricultural-statistics     #  1 page,   1 data-receiving,   573 rows -- SER-1918-1945, which rests 573 rows on this and mitchell alone
 mitchell-international-historical-statistics  # 1 page, 1 data-receiving, 573 rows -- same page
-cshapes-europe                  #  2 pages,  2 data-receiving,   373 rows -- scripts/sources/cshapes-europe/ exists; distinct dataset from cshapes-2.0, so it needs its own record, not a rename
 histogis-1860-habsburg          #  2 pages,  2 data-receiving,    96 rows -- the Habsburg extract; same record as histogis-1860 above would serve both
 iia                             #  1 page,   1 data-receiving,    58 rows
 fao-1952                        #  1 page,   1 data-receiving,    47 rows -- spelling variant of fao1952
