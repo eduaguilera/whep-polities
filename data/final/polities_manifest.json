@@ -267,9 +267,9 @@
  },
  "iso3_successor_map": {
   "path": "data/final/iso3_successor_map.csv",
-  "sha256": "e2e6073941e03b3473a2f07e4312d7001859a877a1f54faff40387523556d1f9",
-  "relations": 5359,
-  "modern_iso3": 77
+  "sha256": "02c6f16e769e9b746db7f0903b2b8e707408ede00abc1e1f1ee0b724cf1e0c0b",
+  "relations": 5302,
+  "modern_iso3": 76
  },
  "stated_area_basis": {
   "path": "data/final/source_stated_area_basis.csv",
@@ -599,9 +599,9 @@
     "year_max": 1944
    },
    {
-    "family": "MHL",
-    "year_min": 1874,
-    "year_max": 2024
+    "family": "SSM",
+    "year_min": 1914,
+    "year_max": 1919
    }
   ],
   "PRK": [

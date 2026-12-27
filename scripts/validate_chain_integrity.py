@@ -10,7 +10,7 @@ backwards, or close a cycle, and stay green forever.
 
     A. DEAD TARGET      — a predecessor/successor naming a code that is not in the database
     B. IMPOSSIBLE ORDER — a successor whose span ENDS at or before the row's span STARTS
-    C. CYCLE            — a cycle in the successor graph, i.e. a chronology that loops
+    C. CYCLE            — a cycle in the successor, predecessor, or combined chronology graph
     D. LIVE CEILING     — a LIVE row ending at the 2025 ceiling that declares a successor
     E. BROKEN PAGE LINK — a wiki page linking to a `slug.md` that does not exist
     F. ASYMMETRY        — A says `successor: B` while B does not say `predecessor: A`, or vice versa
@@ -218,7 +218,9 @@ BASELINE_ASYMMETRY = {
     # NER-1922-1947, MRT-1920-1960, and MLI-1890-1960 added symmetric predecessor/successor edges
     # across each split chain and its adjacent polities (e.g. MOR-1904-1911 <-> MAR-1911-1956,
     # NER-1911-1922 <-> NER-1922-1932, NER-1932-1947 <-> NER-1947-1960).
-    "successor_only": 158,
+    # LOWERED 158 -> 157 on 2026-12-27 (issue 790): removed leftover MHL-1874-2025 successor
+    # edge on TTPI-1947-1994 (already represented in data/final/polity_containment.csv).
+    "successor_only": 157,
     # RAISED 81 -> 83 on 2026-08-13 (issue 171). BFA-1919-1932 and BFA-1947-1960 each gained
     # `predecessor: AOF-1895-1960` and the federation names neither back, deliberately. Upper Volta
     # was carved OUT of French West Africa in 1919 and reconstituted inside it in 1947; AOF ran to
@@ -247,7 +249,9 @@ BASELINE_ASYMMETRY = {
     # RAISED 77 -> 78 on 2026-12-24 (WP-P8, issue 197): IND-XFP-1949-1954 <- IND-1947-1949
     # follows the exact same reporting-area rule; IND-1947-1949 keeps state-level successor
     # [IND-1949-2025], while IND-XFP-1949-1954 <-> IND-XPT-1954-1961 is symmetric.
-    "predecessor_only": 78,
+    # LOWERED 78 -> 77 on 2026-12-27 (issue 790): removed leftover MHL-1874-2025 predecessor
+    # edge on TTPI-1947-1994 (already represented in data/final/polity_containment.csv).
+    "predecessor_only": 77,
 }
 
 BASELINE_LINKS = {
@@ -335,6 +339,16 @@ def main() -> int:
     pred_adj = {
         r["polity_code"]: [t for t in links(r.get("predecessor")) if t in by] for r in rows
     }
+    combined_adj = {r["polity_code"]: [] for r in rows}
+    for code, targets in adj.items():
+        for t in targets:
+            if t not in combined_adj[code]:
+                combined_adj[code].append(t)
+    for code, targets in pred_adj.items():
+        for t in targets:
+            if code not in combined_adj[t]:
+                combined_adj[t].append(code)
+
     cycles = []
     sys.setrecursionlimit(10000)
 
@@ -346,7 +360,13 @@ def main() -> int:
             stack.append(n)
             for m in graph.get(n, ()):
                 if colour[m] == 1:
-                    cycles.append((label, stack[stack.index(m):] + [m]))
+                    cycle = stack[stack.index(m):] + [m]
+                    if label == "combined":
+                        in_adj = all(v in adj.get(u, ()) for u, v in zip(cycle, cycle[1:]))
+                        in_pred = all(u in pred_adj.get(v, ()) for u, v in zip(cycle, cycle[1:]))
+                        if in_adj or in_pred:
+                            continue
+                    cycles.append((label, cycle))
                 elif colour[m] == 0:
                     walk(m, stack)
             stack.pop()
@@ -358,11 +378,14 @@ def main() -> int:
 
     find_cycles(adj, "successor")
     find_cycles(pred_adj, "predecessor")
+    find_cycles(combined_adj, "combined")
     for label, c in cycles:
         if label == "successor":
             problems.append("CYCLE: " + " -> ".join(c))
-        else:
+        elif label == "predecessor":
             problems.append("CYCLE (predecessor): " + " <- ".join(c))
+        else:
+            problems.append("CYCLE (combined): " + " -> ".join(c))
 
     # D -------------------------------------------------------------------------------------
     ceiling = set()

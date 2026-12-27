@@ -1393,6 +1393,38 @@ def mutate_succession_cycle(root, gpd, make_valid, affinity):
     return a["polity_code"]
 
 
+def mutate_combined_chronology_cycle(root, gpd, make_valid, affinity):
+    """Put MHL-1874-2025 back in both predecessor and successor of TTPI-1947-1994 (#790).
+
+    Neither the successor graph alone nor the predecessor graph alone has a cycle here,
+    and the overlapping spans (1947-1994 vs 1874-2025) prevent Signal B (impossible order)
+    from firing. Only the combined chronological graph (successor union reversed
+    predecessor) closes the 2-cycle TTPI-1947-1994 -> MHL-1874-2025 -> TTPI-1947-1994.
+    """
+    path = os.path.join(root, "data/final/polities_database.csv")
+    with open(path, encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+        fields = rows[0].keys()
+    hit = 0
+    for r in rows:
+        if r["polity_code"] == "TTPI-1947-1994":
+            preds = [x.strip() for x in re.split(r"[;,]", r["predecessor"]) if x.strip()]
+            succs = [x.strip() for x in re.split(r"[;,]", r["successor"]) if x.strip()]
+            if "MHL-1874-2025" not in preds:
+                preds.append("MHL-1874-2025")
+            if "MHL-1874-2025" not in succs:
+                succs.append("MHL-1874-2025")
+            r["predecessor"] = "; ".join(preds)
+            r["successor"] = "; ".join(succs)
+            hit += 1
+    assert hit == 1, f"expected one TTPI-1947-1994 row, found {hit}"
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(fields))
+        writer.writeheader()
+        writer.writerows(rows)
+    return "restored MHL-1874-2025 in both predecessor and successor of TTPI-1947-1994"
+
+
 def mutate_untyped_national(root, gpd, make_valid, affinity):
     """Retype the single `national` member of an overlapping ISO family, so the tie-break that
     was deciding the route stops discriminating and family ORDER decides instead.
@@ -4676,6 +4708,13 @@ CASES = (
         mutate_containment_renamed_column,
         "data/final/polity_containment.csv: columns changed",
         "a renamed column in data/final/polity_containment.csv, part of the WP-P1 consumer contract (#791)",
+    ),
+    (
+        "validate_chain_integrity.py",
+        mutate_combined_chronology_cycle,
+        "CYCLE (combined):",
+        "a mixed predecessor/successor chronology cycle (#790) that neither the successor "
+        "graph nor the predecessor graph alone detects",
     ),
 )
 
