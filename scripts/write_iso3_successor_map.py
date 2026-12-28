@@ -187,7 +187,7 @@ def build() -> list:
         code = (r.get("polity_code") or "").strip()
         if not code:
             continue
-        if (r.get("wiki_status") or "").strip() in DEAD_STATUS:
+        if (r.get("wiki_status") or "").strip().lower() in DEAD_STATUS:
             continue
         live[code] = r
 

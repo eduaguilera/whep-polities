@@ -291,7 +291,7 @@ def main(argv=None) -> int:
     if not A.skip_checks:
         section("5. PLACEHOLDER polygon_area_km2")
         p = pd.read_csv(POLDB, keep_default_na=False, na_values=[""])
-        live = p[~p.wiki_status.astype(str).str.strip().isin(DEAD)].copy()
+        live = p[~p.wiki_status.fillna("").astype(str).str.strip().str.lower().isin(DEAD)].copy()
         live["area"] = pd.to_numeric(live.polygon_area_km2, errors="coerce")
         ar = live[live.area.notna() & live.area.map(math.isfinite) & (live.area > 0)]
         place = ar[ar.area % 100_000 == 0]
