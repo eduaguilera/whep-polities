@@ -152,9 +152,18 @@ MATCHED = os.path.join(REPO, "pipelines/polity-autoimprove/state/matched_rows.pa
 # `use agricultural area arable land orchards`, `use builton wasteland`, 1 row each -> SHN-RA-1938-2025), proven
 # three-territory composite (33 thousand ha = 330 km2, explicitly expanded to `St. Helena, Ascension, Tristan da Cunha`
 # on the same 1946 survey in FAO 1955/1958 Table 1 p. 7). Unscoped, so BASELINE_SCOPED_RULES stays 27.
-BASELINE_RULES = 142
-BASELINE_ROWS = 1649
-BASELINE_SCOPED_RULES = 27
+# 142/1649 -> 159/1793 on 2026-12-28 (issues 315, 372, 706): Part A unambiguous IIA item-level mixtures verified
+# cell by cell against original IIA tables and cleaning_geography.xlsx -- `papua new guinea` cacao/coffee/rubber
+# 1909-1940 (4 rules, 41 rows -> GNG-1900-1920 [11], TNGU-1920-1949 [30]), `ghana` post-1920 cotton/groundnuts
+# (3 rules, 54 rows -> FTO-1920-1960), `malaysia` rubber ha/tonnes and 1939-1940 tobacco ha (3 unit-scoped rules,
+# 13 rows -> BSW-1841-1963 [10], GBM-1895-1946 [3]), `congo` cacao 1925-1929 and 1930-1932 (2 rules, 7 rows ->
+# COG-1919-1960, preserving 1928-1932 on AEF-1910-1960), `mozambique` cotton lint 1930-1936 and eggs 1930-1937
+# (2 rules, 21 rows -> MOZ-CMP-1891-1942), `united states of america` cacao 1909-1938 (1 rule, 5 rows ->
+# PRI-1800-2025) and Hawaii-only coffee ha 1924/1944-1945 (2 unit-scoped rules, 3 rows -> HAWI-1898-1959). Five of
+# the 17 new rules are unit-scoped: BASELINE_SCOPED_RULES 27 -> 32.
+BASELINE_RULES = 159
+BASELINE_ROWS = 1793
+BASELINE_SCOPED_RULES = 32
 
 # Units a scope may name, per source: layer B's own `unit` vocabulary, measured 2026-09-25 over
 # consolidated_layer_b.parquet (every non-null value of the column, by source). A scope outside it
@@ -236,6 +245,54 @@ OFFLINE_PROBES = (
      "SHN-ASC-1922-2025", False, "issue 743: 1937 total population routes to Saint Helena and Ascension"),
     ("fao1952", "St Helena & Dependencies", "SHN", "r_fao_population_1952_10_18", "1000 people", "population:population total", 1951, None,
      "SHN-ASC-1922-2025", False, "issue 743: 1951 total population routes to Saint Helena and Ascension"),
+    ("iia", "papua new guinea", "PNG", "cacao, beans", "ha", None, 1912, None,
+     "GNG-1900-1920", True, "issues 315/372: 1909-1914 cacao routes to German New Guinea"),
+    ("iia", "papua new guinea", "PNG", "coffee, green", "ha", None, 1913, None,
+     "GNG-1900-1920", True, "issues 315/372: 1910-1914 coffee routes to German New Guinea"),
+    ("iia", "papua new guinea", "PNG", "cacao, beans", "tonnes", None, None, "1934-1938",
+     "TNGU-1920-1949", True, "issues 315/372: 1922-1938 cacao routes to Territory of New Guinea"),
+    ("iia", "papua new guinea", "PNG", "rubber, natural", "ha", None, 1939, None,
+     "TNGU-1920-1949", True, "issues 315/372: 1934-1940 rubber routes to Territory of New Guinea"),
+    ("iia", "papua new guinea", "PNG", "tobacco, unmanufactured", "ha", None, 1914, None,
+     "TPAP-1906-1949", False, "issues 315/372: tobacco stays on Territory of Papua"),
+    ("iia", "ghana", "GHA", "cotton lint", "tonnes", None, 1924, None,
+     "FTO-1920-1960", True, "issues 315/372: post-1920 cotton lint routes to French Togoland"),
+    ("iia", "ghana", "GHA", "cotton seed", "ha", None, None, "1934-1938",
+     "FTO-1920-1960", True, "issues 315/372: post-1920 cotton seed routes to French Togoland"),
+    ("iia", "ghana", "GHA", "groundnuts, with shell", "tonnes", None, 1935, None,
+     "FTO-1920-1960", True, "issues 315/372: 1922-1937 groundnuts route to French Togoland"),
+    ("iia", "ghana", "GHA", "cotton lint", "ha", None, 1915, None,
+     "GHA-1898-1957", False, "issues 315/372: pre-1920 cotton lint left untouched for PI decision"),
+    ("iia", "malaysia", "MYS", "rubber, natural", "ha", None, 1935, None,
+     "BSW-1841-1963", True, "issues 315/372/706: rubber ha routes to Sarawak"),
+    ("iia", "malaysia", "MYS", "rubber, natural", "tonnes", None, None, "1934-1938",
+     "GBM-1895-1946", True, "issues 315/372/706: 1934-1938 rubber tonnes routes to British Malaya"),
+    ("iia", "malaysia", "MYS", "tobacco, unmanufactured", "ha", None, 1939, None,
+     "GBM-1895-1946", True, "issues 315/372/706: 1939-1940 tobacco ha routes to British Malaya"),
+    ("iia", "malaysia", "MYS", "tobacco, unmanufactured", "ha", None, 1935, None,
+     "BNB-1881-1963", False, "issues 315/372/706: 1909-1937 tobacco stays on British North Borneo"),
+    ("iia", "congo", "COG", "cacao, beans", "tonnes", None, None, "1925-1929",
+     "COG-1919-1960", True, "issues 315/372: 1925-1929 cacao routes to French Middle Congo"),
+    ("iia", "congo", "COG", "cacao, beans", "ha", None, 1931, None,
+     "COG-1919-1960", True, "issues 315/372: 1930-1932 cacao routes to French Middle Congo"),
+    ("iia", "congo", "COG", "cacao, beans", "ha", None, None, "1928-1932",
+     "AEF-1910-1960", False, "issues 315/372: 1928-1932 federation cacao stays on AEF-1910-1960"),
+    ("iia", "mozambique", "MOZ", "cotton lint", "ha", None, 1933, None,
+     "MOZ-CMP-1891-1942", True, "issues 315/372: 1930-1936 cotton lint routes to Mozambique Company"),
+    ("iia", "mozambique", "MOZ", "eggs, hen, in shell", "tonnes", None, 1935, None,
+     "MOZ-CMP-1891-1942", True, "issues 315/372: 1930-1937 eggs route to Mozambique Company"),
+    ("iia", "mozambique", "MOZ", "cotton lint", "ha", None, None, "1934-1938",
+     "MOZ-1891-1975", False, "issues 315/372: 1934-1938 cotton lint sum stays on Mozambique"),
+    ("iia", "united states of america", "USA", "cacao, beans", "tonnes", None, 1922, None,
+     "PRI-1800-2025", True, "issues 315/372: 1909-1938 cacao routes to Puerto Rico"),
+    ("iia", "united states of america", "USA", "coffee, green", "ha", None, 1924, None,
+     "HAWI-1898-1959", True, "issues 315/372: 1924 coffee ha routes to Hawaii"),
+    ("iia", "united states of america", "USA", "coffee, green", "tonnes", None, 1924, None,
+     "USA-1867-1959", False, "issues 315/372: 1924 coffee tonnes stays untouched (unit=ha scope)"),
+    ("iia", "united states of america", "USA", "coffee, green", "ha", None, 1945, None,
+     "HAWI-1898-1959", True, "issues 315/372: 1944-1945 coffee ha routes to Hawaii"),
+    ("iia", "united states of america", "USA", "coffee, green", "tonnes", None, 1945, None,
+     "USA-1867-1959", False, "issues 315/372: 1945 coffee tonnes stays untouched (unit=ha scope)"),
 )
 
 

@@ -171,7 +171,6 @@ israel		ISR-1948-1967
 israel/palestine		PAL-1920-1948
 italy	iia	SAR-1800-1860
 pacific is us trust	fao1952	TTPI-1947-1994
-palau	iia	GCAR-1899-1914
 panama canal zone	fao1952	CZN-1903-1979
 reunion		REU-1816-1946
 russian federation		F228-1920-1921
