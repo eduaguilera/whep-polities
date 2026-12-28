@@ -1032,6 +1032,50 @@ class TestStructuralChangeCheckInvariants:
         assert "rounded placeholder" in out_fail
         assert "suspiciously round area(s)" in out_fail
 
+    def test_placeholder_area_ignores_mixed_case_and_padded_dead_statuses(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+    ):
+        matched_rows = [{"whep_code": "AAA-1800-2025", "country": "Alpha", "iso3c": "AAA"}]
+        polities_before = [
+            _polity_csv_row("AAA-1800-2025", name="Alpha", iso3="AAA", status="Reviewed", polygon_area_km2="12345.67"),
+            _polity_csv_row("RET-1800-2025", name="DeadRet", iso3="RET", status="Retired", polygon_area_km2="2000000"),
+            _polity_csv_row("SUP-1800-2025", name="DeadSup", iso3="SUP", status="  SUPERSEDED  ", polygon_area_km2="500000"),
+            _polity_csv_row("MIX-1800-2025", name="DeadMix", iso3="MIX", status="Superseded", polygon_area_km2="40000"),
+        ]
+        _, _, poldb = self._setup_env(tmp_path, monkeypatch, matched_rows, polities_before)
+        assert scc.main(["--snapshot", "--no-rematch"]) == 0
+
+        monkeypatch.setattr(
+            scc.subprocess,
+            "run",
+            lambda *a, **kw: SimpleNamespace(returncode=0, stdout="PASS\n", stderr=""),
+        )
+
+        # Mutate placeholder areas on mixed-case/padded dead rows -> must be ignored as dead
+        polities_after = [
+            _polity_csv_row("AAA-1800-2025", name="Alpha", iso3="AAA", status="Reviewed", polygon_area_km2="12345.67"),
+            _polity_csv_row("RET-1800-2025", name="DeadRet", iso3="RET", status="Retired", polygon_area_km2="3000000"),
+            _polity_csv_row("SUP-1800-2025", name="DeadSup", iso3="SUP", status="  SUPERSEDED  ", polygon_area_km2="600000"),
+            _polity_csv_row("MIX-1800-2025", name="DeadMix", iso3="MIX", status="Superseded", polygon_area_km2="70000"),
+        ]
+        _write_csv(poldb, list(bd.CSV_COLUMNS), polities_after)
+        capsys.readouterr()
+        assert scc.main(["--compare", "--no-rematch"]) == 0
+        out = capsys.readouterr().out
+        assert "PASS: 0 blocking problem(s), 0 item(s)" in out
+        for dead_code in ("RET-1800-2025", "SUP-1800-2025", "MIX-1800-2025"):
+            assert dead_code not in out
+
+        # A non-dead mixed-case status with a newly introduced round area MUST still block
+        polities_after_live = [
+            _polity_csv_row("AAA-1800-2025", name="Alpha", iso3="AAA", status="Reviewed", polygon_area_km2="500000"),
+            _polity_csv_row("RET-1800-2025", name="DeadRet", iso3="RET", status="Retired", polygon_area_km2="3000000"),
+        ]
+        _write_csv(poldb, list(bd.CSV_COLUMNS), polities_after_live)
+        capsys.readouterr()
+        assert scc.main(["--compare", "--no-rematch"]) == 1
+        assert "rounded placeholder" in capsys.readouterr().out
+
     def test_followup_script_failure_propagates_as_blocking_failure(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
     ):
@@ -2087,6 +2131,25 @@ class TestWriteManifestInvariants:
         assert set(m["live_polity_codes"]).isdisjoint(m["dead_polity_codes"])
         assert set(m["live_polity_codes"]) | set(m["dead_polity_codes"]) == {r["polity_code"] for r in rows}
 
+    def test_counts_partition_case_folds_and_strips_dead_statuses(self, tmp_path: Path):
+        rows = [
+            _polity_csv_row("L1-1800-2025", status="draft"),
+            _polity_csv_row("L2-1800-2025", status="Reviewed"),
+            _polity_csv_row("R1-1800-2025", status="Retired"),
+            _polity_csv_row("R2-1800-2025", status="  RETIRED  "),
+            _polity_csv_row("S1-1800-2025", status="SUPERSEDED"),
+            _polity_csv_row("S2-1800-2025", status=" Superseded "),
+        ]
+        _write_csv(tmp_path / "data/final/polities_database.csv", list(bd.CSV_COLUMNS), rows)
+        m, _ = wm.build_manifest(repo=str(tmp_path))
+        assert m["counts"] == {"total": 6, "live": 2, "dead": 4}
+        assert m["live_polity_codes"] == ["L1-1800-2025", "L2-1800-2025"]
+        assert m["dead_polity_codes"] == [
+            "R1-1800-2025", "R2-1800-2025", "S1-1800-2025", "S2-1800-2025",
+        ]
+        assert set(m["live_polity_codes"]).isdisjoint(m["dead_polity_codes"])
+        assert set(m["live_polity_codes"]) | set(m["dead_polity_codes"]) == {r["polity_code"] for r in rows}
+
     def test_all_companion_tables_fingerprinted_with_exact_sha256_and_aggregates(self, tmp_path: Path):
         _write_csv(
             tmp_path / "data/final/polities_database.csv",
@@ -2336,6 +2399,31 @@ class TestCoreWritersDeterminismInvariants:
         dest.write_text(first + "extra\n", encoding="utf-8")
         assert wism.main(["--check"]) == 1
 
+    def test_iso3_successor_map_excludes_mixed_case_and_padded_dead_statuses(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        rows = [
+            _polity_csv_row("LIVE-1900-1960", start=1900, end=1960, iso3="OLD", status="Reviewed"),
+            _polity_csv_row("MOD-1960-2025", start=1960, end=2025, iso3="MOD", status="reviewed", predecessor="LIVE-1900-1960"),
+            # Mixed-case / uppercase / whitespace-padded dead rows must never enter `live`
+            _polity_csv_row("DEAD1-1850-1960", start=1850, end=1960, iso3="DED", status="Retired", successor="MOD-1960-2025"),
+            _polity_csv_row("DEAD2-1850-1960", start=1850, end=1960, iso3="DSU", status="  SUPERSEDED  ", successor="MOD-1960-2025"),
+            # Same iso3 as MOD: if leaked as live, it would mask MOD's 1900-1959 gap completely
+            _polity_csv_row("DEAD3-1850-1960", start=1850, end=1960, iso3="MOD", status="Superseded"),
+        ]
+        csv_path = _write_csv(tmp_path / "polities.csv", list(bd.CSV_COLUMNS), rows)
+        monkeypatch.setattr(wism, "REPO", str(tmp_path))
+        monkeypatch.setattr(wism, "CSV_PATH", str(csv_path))
+        monkeypatch.setattr(wism, "FIRST_YEAR", 1850)
+        monkeypatch.setattr(wism, "LAST_YEAR", 1965)
+
+        out = wism.build()
+        assert {r["modern_iso3"] for r in out} == {"MOD"}
+        assert {r["polity_code"] for r in out} == {"LIVE-1900-1960"}
+        mod_map = {r["year"]: (r["polity_code"], r["hop_depth"]) for r in out}
+        assert set(mod_map.keys()) == set(range(1900, 1960))
+        assert all(v == ("LIVE-1900-1960", 1) for v in mod_map.values())
+
     def test_faostat_area_map_filtering_quoting_permutation_invariance_and_roundtrip(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
@@ -2450,6 +2538,26 @@ class TestCoreWritersDeterminismInvariants:
             monkeypatch.setattr(wpc, "WIKI", wiki)
             monkeypatch.setattr(wpc, "DEST", sub / "out.csv")
             assert wpc.main([]) == 1
+
+    def test_polity_containment_excludes_mixed_case_and_padded_dead_pages(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        wiki = tmp_path / "wiki/polities"
+        dest = tmp_path / "data/final/polity_containment.csv"
+        edge = [{"code": "CONT-1900-2025", "start_year": 1900, "end_year": 2025, "basis": "test"}]
+        _write_wiki_page(wiki / "live-1900-2025.md", {"polity_code": "LIVE-1900-2025", "status": "Reviewed", "container": edge})
+        _write_wiki_page(wiki / "ret-1900-2025.md", {"polity_code": "RET-1900-2025", "status": "Retired", "container": edge})
+        _write_wiki_page(wiki / "sup-1900-2025.md", {"polity_code": "SUP-1900-2025", "status": "  SUPERSEDED  ", "container": edge})
+        _write_wiki_page(wiki / "sup2-1900-2025.md", {"polity_code": "SUP2-1900-2025", "wiki_status": "Superseded", "container": edge})
+
+        monkeypatch.setattr(wpc, "REPO", tmp_path)
+        monkeypatch.setattr(wpc, "WIKI", wiki)
+        monkeypatch.setattr(wpc, "DEST", dest)
+
+        assert wpc.main([]) == 0
+        with dest.open(encoding="utf-8", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        assert [r["member_code"] for r in rows] == ["LIVE-1900-2025"]
 
     def test_source_flow_flags_wildcard_source_resolution_and_production_filtering(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

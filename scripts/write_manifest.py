@@ -231,8 +231,8 @@ def build_manifest(repo: str = REPO):
             exit_code=1,
         )
 
-    live = [r for r in rows if _cell(r, "wiki_status") not in DEAD_STATUS]
-    dead = [r for r in rows if _cell(r, "wiki_status") in DEAD_STATUS]
+    live = [r for r in rows if _cell(r, "wiki_status").strip().lower() not in DEAD_STATUS]
+    dead = [r for r in rows if _cell(r, "wiki_status").strip().lower() in DEAD_STATUS]
 
     # Polities whose status asserts a polygon the GeoPackage does not carry. Read
     # from the baseline the polygon validator maintains, which is the authoritative

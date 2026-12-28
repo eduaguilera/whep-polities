@@ -142,7 +142,7 @@ def collect() -> tuple[list[dict], list[str]]:
             continue
         if not fm:
             continue
-        status = str(fm.get("status") or fm.get("wiki_status") or "").strip()
+        status = str(fm.get("status") or fm.get("wiki_status") or "").strip().lower()
         if status in DEAD_STATUS:
             continue
         member = str(fm.get("polity_code") or "").strip()
