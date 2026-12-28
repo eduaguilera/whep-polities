@@ -385,7 +385,10 @@ def overlaps_by_year(live: dict) -> dict:
     }
     g = gpd.read_file(GPKG)
     g = g[~g.geometry.isna() & ~g.geometry.is_empty]
-    g = g[g.polity_code.isin(active_any)].to_crs(EQUAL_AREA).copy()
+    g = g[g.polity_code.isin(active_any)]
+    if g.empty:
+        return {year: [] for year in YEARS}
+    g = g.to_crs(EQUAL_AREA).copy()
     g["geometry"] = g.geometry.buffer(0)
 
     out = {}
@@ -396,6 +399,9 @@ def overlaps_by_year(live: dict) -> dict:
                 for c in g.polity_code
             ]
         ]
+        if len(sel) < 2:
+            out[year] = []
+            continue
         geo = dict(zip(sel.polity_code, sel.geometry))
         area = {c: v.area / 1e6 for c, v in geo.items()}
         hits = gpd.sjoin(
