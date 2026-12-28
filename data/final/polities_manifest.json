@@ -217,9 +217,9 @@
  },
  "label_alias_map": {
   "path": "data/final/label_alias_map.csv",
-  "sha256": "e2e8ac0e640fc51e962c962bb14b668a8197e48a8046619c4daaaf7bdd0ade81",
-  "aliases": 3693,
-  "labels": 2085,
+  "sha256": "2e1b4e872d8e9adfbd8b4eea327984efd5c1fed7d14e42131ac2146521341c03",
+  "aliases": 3700,
+  "labels": 2091,
   "sources": [
    "crops-manure-n",
    "eurostat-nuts2013",
@@ -259,10 +259,10 @@
  },
  "label_item_corrections": {
   "path": "data/final/source_label_item_corrections.csv",
-  "sha256": "8a4a4d15eb38a3a7413093fa38640d794b97d5c99ff7a793f469d7006b58cff0",
-  "rules": 142,
-  "observed_rows": 1649,
-  "scoped_rules": 27,
+  "sha256": "e28127a73ddd97c4105c288c05fdd465d2518b44b77b58a2c1a20864341ad9c1",
+  "rules": 159,
+  "observed_rows": 1793,
+  "scoped_rules": 32,
   "why": "Rows a source files under ANOTHER territory's label for one item. Before resolving a row's label with label_alias_map, replace it with `correct_label` when source, source_label and item match exactly and the row's year lies in [year_start, year_end] (inclusive; a period-average row with no year is corrected only when BOTH ends of its period lie in that range), AND, where the rule's `unit` or `indicator` is non-blank, the row's own unit / indicator equals it exactly (blank = any unit / indicator; a consumer that cannot supply the row's unit must not apply a unit-scoped rule). `polity_code` is where the corrected label then resolves, possibly as a `back_cast` before the polity begins. `polity_code` = `UNROUTED` means the rows belong to NO polity (a wrong territory with no right one to land on): drop them rather than resolving `correct_label`. Rules do not chain: test each against the ORIGINAL label."
  },
  "iso3_successor_map": {

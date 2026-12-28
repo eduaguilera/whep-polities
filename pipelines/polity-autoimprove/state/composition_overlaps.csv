@@ -54,6 +54,7 @@ SYL-1920-1944,SYR-1922-1946,mitchell,1922,1940,"Syria and Lebanon (French Mandat
 SYL-1944-1953,LBN-1944-2025,fao1952,1949,1951,Syria and Lebanon;syria and lebanon,lebanon,alias;applied_alias,name,0,0,no
 SYL-1944-1953,LBN-1944-2025,mitchell,1944,1952,Syria and Lebanon;syria and lebanon,lebanon,alias;applied_alias,iso,0,0,no
 AEF-1910-1960,CAF-1919-1960,whep-normalize,1921,1959,French Equat Africa,french central african republic;french central african republic (former);french ubangi shari,alias,alias,0,0,yes
+AEF-1910-1960,COG-1919-1960,iia,1919,1959,French Equat Africa;congo,french middle congo,alias,alias,0,0,yes
 AEF-1910-1960,COG-1919-1960,whep-normalize,1919,1959,French Equat Africa,french congo;french middle congo,alias,alias,0,0,yes
 AEF-1910-1960,GAB-1919-1960,whep-normalize,1919,1959,French Equat Africa,french gabon,alias,alias,0,0,yes
 AEF-1910-1960,TCD-1919-1960,whep-normalize,1921,1959,French Equat Africa,french chad,alias,alias,0,0,yes
@@ -203,6 +204,7 @@ KOR-1945-1948,KRS-1945-1948,whep-normalize,1945,1947,japanese korea;korea north;
 KORP-1948-1953,KOR-1948-2025,fao1952,1948,1951,Korea;korea,*korea south;Korea South;korea south,alias;applied_alias,alias;applied_alias,6,4,yes
 KORP-1948-1953,KOR-1948-2025,whep-normalize,1948,1952,korea north; korea south,korea south,alias,alias,0,0,yes
 KORP-1948-1953,PRK-1948-2025,fao1952,1948,1951,Korea;korea,Korea North;korea north,alias;applied_alias,alias;applied_alias,1,1,yes
+KORP-1948-1953,PRK-1948-2025,whep-normalize,1948,1952,korea north; korea south,korea north,alias,alias,0,0,yes
 MASG-1946-1963,MYS-1946-1957,fao1952,1946,1957,Malaya Federation of and Singapore;malaya federation of and singapore,Federation of Malaya;Malaya Fed of;Malaya Federation;Malaya Federation of,alias;applied_alias,alias;applied_alias,1,2,yes
 MASG-1946-1963,MYS-1946-1957,whep-normalize,1946,1956,british malaya;british malaya federation; british singapore;british malaya; british singapore,british malaya federation;malaya federation,alias,alias,0,0,yes
 MASG-1946-1963,SGP-1946-1963,fao1952,1946,1951,Malaya Federation of and Singapore;malaya federation of and singapore,Singapore including Christmas and Cocos Islands;singapore;singapore including christmas and cocos islands,alias;applied_alias,alias;applied_alias;name,1,2,yes
