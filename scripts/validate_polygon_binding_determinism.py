@@ -305,7 +305,14 @@ def main() -> int:
         cfg = yaml.safe_load(fh).get("sources", {})
 
     with open(CSV_PATH, encoding="utf-8") as fh:
-        rows = [r for r in csv.DictReader(fh) if r["wiki_status"] not in DEAD]
+        all_rows = list(csv.DictReader(fh))
+    rows = [r for r in all_rows if r["wiki_status"] not in DEAD]
+    live_codes = {r["polity_code"] for r in rows}
+    dead_status_by_code = {
+        r["polity_code"]: r["wiki_status"]
+        for r in all_rows
+        if r["wiki_status"] in DEAD
+    }
 
     # PREFER THE COMMITTED INDEX (issue 103). data/geodata/** is gitignored, so reading the
     # shapefiles makes this gate inert in CI -- it verified nothing there, exited 0, and had
@@ -467,11 +474,19 @@ def main() -> int:
         problems.append(
             f"{code} is baselined as order-dependent but is not any more -- remove it"
         )
-    unverifiable = sorted(set(BASELINE) - checkable)
+    for code in sorted(set(BASELINE) - live_codes):
+        if code in dead_status_by_code:
+            reason = f"is {dead_status_by_code[code]}"
+        else:
+            reason = "is absent from polities_database.csv"
+        problems.append(
+            f"{code} is baselined as order-dependent but {reason} -- remove it"
+        )
+    unverifiable = sorted((set(BASELINE) & live_codes) - checkable)
     if unverifiable:
         print(f"baselined but unverifiable, source not fetched: {len(unverifiable)}")
 
-    if checked == 0:
+    if checked == 0 and not problems:
         print("SKIP: no polygon source is fetched, so no binding could be resolved.")
         print("  This gate needs data/geodata/**, which is GITIGNORED -- it verifies each")
         print("  declared binding against the features it could have matched, and the")
