@@ -137,7 +137,7 @@ def main() -> int:
     if not os.path.exists(PANEL):
         print(f"SKIP arm B: panel absent ({PANEL}); shared cells are checked on a maintainer's "
               "machine, not here")
-    else:
+    elif pairs:
         import pandas as pd
         units = sorted({u for k in pairs for u in k[1:]})
         p = pd.read_parquet(PANEL, columns=["admin_unit_id", "item_clean", "indicator",
